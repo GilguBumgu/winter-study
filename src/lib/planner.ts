@@ -5,9 +5,9 @@ import { busyRanges } from './events';
 import { INITIAL_DONE, PERIOD } from '../data/seed';
 import type { AppState, CalEvent, Course, Plan, PlanDays, Settings, TrackId } from '../types';
 
-export const TRACKS: TrackId[] = ['math', 'sci', 'soc', 'kor-ksr', 'kor-ydj'];
+export const TRACKS: TrackId[] = ['math', 'mathwb', 'sci', 'soc', 'kor-ksr', 'kor-ydj'];
 export const TRACK_NAME: Record<TrackId, string> = {
-  math: '수학', sci: '통합과학', soc: '통합사회', 'kor-ksr': '국어(김승리)', 'kor-ydj': '국어(유대종)',
+  math: '수학', mathwb: '수학 워크북·실모', sci: '통합과학', soc: '통합사회', 'kor-ksr': '국어(김승리)', 'kor-ydj': '국어(유대종)',
 };
 
 interface Item { courseId: string; n: number }
@@ -50,6 +50,11 @@ function fixedCap(track: TrackId, type: DayType, s: Settings, baselineMode: bool
     if (type === 'semester') return 1;
     return 0;
   }
+  if (track === 'mathwb') {
+    // 워크북은 본강 속도(하루 세트 수 × 2강분)에 맞춘다. 종일 공부하는 날만
+    if (isFullDay(type)) return pre && baselineMode ? 0 : Math.max(1, s.mathSetsPerDay ?? 1) * 2;
+    return 0;
+  }
   if (track === 'sci') {
     if (isFullDay(type)) return pre && baselineMode ? 0 : s.sciPerDay;
     if (type === 'school') return baselineMode ? 0 : 1;
@@ -90,7 +95,7 @@ export interface GenerateResult {
 }
 
 function buildQueues(courses: Course[], state: Pick<AppState, 'progress'>, s: Settings, criticalFirst: boolean, exclude?: Set<string>) {
-  const queues: Record<TrackId, Item[]> = { math: [], sci: [], soc: [], 'kor-ksr': [], 'kor-ydj': [] };
+  const queues = Object.fromEntries(TRACKS.map((t) => [t, [] as Item[]])) as Record<TrackId, Item[]>;
   const ordered = courses.filter(isPlannable).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   for (const c of ordered) {
     const done = doneSet(state, c.id);
@@ -133,6 +138,7 @@ export function generatePlan(
   const queues = buildQueues(courses, state, s, criticalFirst, opt.exclude);
   const byId = new Map(courses.map((c) => [c.id, c]));
   const days: PlanDays = {};
+  const lastDay = new Map<string, ISODate>();
   const assignedCount = new Map<string, number>();
   const target = s.spreadTarget;
   const counter = opt.baseline ? baselineCounter(opt.baseline, opt.baselineInitial) : null;
@@ -141,7 +147,21 @@ export function generatePlan(
     (days[d] ??= {});
     (days[d][it.courseId] ??= []).push(it.n);
     assignedCount.set(it.courseId, (assignedCount.get(it.courseId) ?? 0) + 1);
+    lastDay.set(it.courseId, d);
   };
+
+  // 강좌별 마지막 배치일(완강 판단용)
+  /** d 전날까지 그 강좌를 다 마쳤는지(이미 들은 것 + 계획에 넣은 것) */
+  const finishedBefore = (cid: string, d: ISODate): boolean => {
+    const c = byId.get(cid);
+    if (!c || !isPlannable(c)) return true;
+    const left = TRACKS.some((t) => queues[t].some((x) => x.courseId === cid));
+    if (left) return false;
+    const last = lastDay.get(cid);
+    return !last || last < d;
+  };
+  const gateOk = (c: Course, d: ISODate) =>
+    (!c.after || finishedBefore(c.after, d)) && (!c.until || !finishedBefore(c.until, d)) && (!c.weekdays || c.weekdays.includes(weekday(d)));
 
   // 같은 강좌 안에서는 순서대로만 꺼낸다(앞 강이 막히면 그 강좌는 그날 건너뜀)
   const take = (track: TrackId, d: ISODate, cap: number, filter: (c: Course) => boolean) => {
@@ -200,10 +220,14 @@ export function generatePlan(
     }
     for (const track of TRACKS) {
       if (alive && !alive.has(track)) continue;
-      if (track === 'math' || track === 'sci') {
+      if (track === 'math' || track === 'mathwb' || track === 'sci') {
         const cap = fixedCap(track, type, s, !!opt.baselineMode, d);
         if (cap <= 0) continue;
-        if (track === 'math' && isFullDay(type)) {
+        if (track === 'mathwb') {
+          // 워크북(본강 끝난 다음 날부터) 먼저, 없으면 실모(요일·하루 1회)
+          const got = take('mathwb', d, cap, (c) => !c.perDay && gateOk(c, d));
+          if (!got) take('mathwb', d, 1, (c) => !!c.perDay && gateOk(c, d));
+        } else if (track === 'math' && isFullDay(type)) {
           let left = cap;
           while (left > 0) { const g = takeChunk('math', d, () => Math.min(2, left)); if (!g) break; left -= g; }
         } else if (track === 'sci' && isFullDay(type)) {
@@ -226,6 +250,7 @@ export function generatePlan(
       for (let k = 0; k < s.sundayCatchup; k++) {
         let best: { track: TrackId; it: Item; p: number } | null = null;
         for (const track of TRACKS) {
+          if (track === 'mathwb') continue; // 워크북·실모는 순서가 있어서 보충에 끼우지 않음
           const it = queues[track].find((x) => available(byId.get(x.courseId)!, x.n, d));
           if (!it) continue;
           const c = byId.get(it.courseId)!;
@@ -244,7 +269,11 @@ export function generatePlan(
   }
 
   const overflow: Record<string, number[]> = {};
-  for (const track of TRACKS) for (const it of queues[track]) (overflow[it.courseId] ??= []).push(it.n);
+  for (const track of TRACKS) for (const it of queues[track]) {
+    // 기간이 정해진 항목(실모: IDEA 미적 동안만)은 남아도 '밀림'이 아님
+    if (byId.get(it.courseId)?.until) continue;
+    (overflow[it.courseId] ??= []).push(it.n);
+  }
 
   // 학평 범위가 3/24 뒤로 밀리면 → 학평 범위 먼저 배치하는 모드로 다시
   if (!criticalFirst && !opt.baselineMode) {

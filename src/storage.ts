@@ -4,6 +4,7 @@ import {
 } from './data/seed';
 import { buildBaseline, rebuildPlan } from './lib/planner';
 import { todayISO } from './lib/date';
+import { studyDay } from './lib/studyday';
 import type { AppState, CourseProgress } from './types';
 
 const KEY = 'winter-study:v1';
@@ -53,7 +54,8 @@ export function isValidState(x: unknown): x is AppState {
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
 function migrate(s: AppState): AppState {
   const ids = new Set(s.courses.map((c) => c.id));
-  for (const c of COURSES) if (!ids.has(c.id)) { s.courses.push({ ...c }); s.progress[c.id] ??= { done: {} }; }
+  let added = false;
+  for (const c of COURSES) if (!ids.has(c.id)) { s.courses.push({ ...c }); s.progress[c.id] ??= { done: {} }; if (c.track) added = true; }
   const bids = new Set(s.books.map((b) => b.id));
   for (const b of BOOKS) if (!bids.has(b.id)) s.books.push({ ...b });
   const tids = new Set(s.todos.map((t) => t.id));
@@ -65,6 +67,8 @@ function migrate(s: AppState): AppState {
   s.sessions ??= [];
   s.events ??= [];
   s.news ??= [];
+  // 계획에 들어가는 새 강좌(워크북·실모 등)가 생기면 오늘부터 계획을 다시 짠다
+  if (added) s.plan = rebuildPlan(s, studyDay(Date.now()));
   return s;
 }
 

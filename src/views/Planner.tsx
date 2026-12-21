@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { useStore } from '../store';
-import { Icon, Seg, Sheet, fmtLectures, shortName } from '../components/ui';
+import { Icon, Seg, Sheet, fmtLectures, fmtUnits, shortName } from '../components/ui';
 import { MonthCal, fmtMonth, monthOf, shiftMonth, type DayMark } from '../components/MonthCal';
 import { EXAMS, SCHOOL_EVENTS } from '../data/seed';
 import { eventsOn, evTime } from '../lib/events';
@@ -61,7 +61,7 @@ function MonthView({ openDay }: { openDay: (d: ISODate) => void }) {
       for (const [cid, ns] of Object.entries(v)) {
         const done = doneSet(state, cid);
         const all = ns.every((n) => done.has(n));
-        m.items!.push({ text: `${shortName(byId.get(cid))} ${fmtLectures(ns)}`, tone: all ? 'done' : d < today ? 'late' : 'plan' });
+        m.items!.push({ text: `${shortName(byId.get(cid))} ${fmtUnits(byId.get(cid), ns)}`, tone: all ? 'done' : d < today ? 'late' : 'plan' });
       }
     }
     if (school) m.note = school.label;
@@ -216,7 +216,7 @@ function WeekView({ week, setWeek, openDay }: { week: string; setWeek: (w: strin
                     const late = !all && d < today;
                     return (
                       <span key={cid} className="small" style={{ color: all ? 'var(--ink-56)' : undefined, textDecoration: all ? 'line-through' : undefined }}>
-                        {shortName(byId.get(cid))} <span className="num">{fmtLectures(ns)}</span>{late ? <span className="strong"> · 밀림</span> : ''}
+                        {shortName(byId.get(cid))} <span className="num">{fmtUnits(byId.get(cid), ns)}</span>{late ? <span className="strong"> · 밀림</span> : ''}
                       </span>
                     );
                   })}
@@ -286,7 +286,7 @@ function DayView({ day, setDay }: { day: ISODate; setDay: (d: ISODate) => void }
             {blocks.map((b) => {
               const start = drag?.key === b.key ? drag.cur : b.start;
               const h = Math.max(b.minutes * PX - 3, 26);
-              const lectures = groupByCourse(b.lectures).map((g) => `${shortName(byId.get(g.courseId))} ${fmtLectures(g.ns)}`).join(', ');
+              const lectures = groupByCourse(b.lectures).map((g) => `${shortName(byId.get(g.courseId))} ${fmtUnits(byId.get(g.courseId), g.ns)}`).join(', ');
               return (
                 <div key={b.key} className={`tl-block${b.kind === 'meal' || b.kind === 'event' ? ' meal' : ''}${drag?.key === b.key ? ' dragging' : ''}`}
                   style={{ top: (start - top) * PX + 1, height: h }}

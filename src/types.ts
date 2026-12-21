@@ -1,7 +1,7 @@
 import type { ISODate } from './lib/date';
 
 export type SubjectId = 'kor' | 'math' | 'eng' | 'sci' | 'soc';
-export type TrackId = 'math' | 'sci' | 'soc' | 'kor-ksr' | 'kor-ydj';
+export type TrackId = 'math' | 'mathwb' | 'sci' | 'soc' | 'kor-ksr' | 'kor-ydj';
 
 export interface Course {
   id: string;
@@ -37,6 +37,16 @@ export interface Course {
   critical?: 'all' | number | 'setting';
   /** 소단원 마지막 강 번호들(과학: 한 번에 소단원 하나씩) */
   unitEnds?: number[];
+  /** 이 강좌(본강)를 다 들은 다음 날부터 시작(워크북·실모 순서) */
+  after?: string;
+  /** 이 강좌가 끝나면 더 넣지 않음(실모는 IDEA 미적 기간에만) */
+  until?: string;
+  /** 이 요일에만(0=일 … 6=토) */
+  weekdays?: number[];
+  /** 하루 최대 개수(실모 1회 등) */
+  perDay?: number;
+  /** 진도 단위 이름(기본 '강') */
+  unit?: string;
   /** 선택 수강 */
   optional?: boolean;
   note?: string;

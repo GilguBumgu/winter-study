@@ -6,7 +6,7 @@ import { diffDays, fmtLong, fmtMD, fmtMDW, minToHM, type ISODate } from '../lib/
 import { EXAMS } from '../data/seed';
 import { overdueItems } from '../lib/planner';
 import { fmtClock, setBlockDone, setLectures, startTimer, stopTimer, pauseTimer, resumeTimer, timerElapsedMs, toggleLecture } from '../lib/actions';
-import { Check, Icon, Sheet, fmtLectures, shortName } from '../components/ui';
+import { Check, Icon, Sheet, fmtUnits, shortName } from '../components/ui';
 import { SUBJECT_NAME, type AppState, type SubjectId } from '../types';
 import { msOn, dayStartMs, sessionMsOn } from '../lib/studyday';
 import { TodoSection, NewsSection } from '../components/Todos';
@@ -86,7 +86,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
               <>
                 <p className="muted small">지금 · {minToHM(current.start)}–{minToHM(current.end)}</p>
                 <p className="strong" style={{ fontSize: 20, marginTop: 2 }}>
-                  {current.label}{current.lectures.length ? ` · ${groupByCourse(current.lectures).map((g) => `${shortName(byId.get(g.courseId))} ${fmtLectures(g.ns)}`).join(', ')}` : ''}
+                  {current.label}{current.lectures.length ? ` · ${groupByCourse(current.lectures).map((g) => `${shortName(byId.get(g.courseId))} ${fmtUnits(byId.get(g.courseId), g.ns)}`).join(', ')}` : ''}
                 </p>
               </>
             ) : (
@@ -129,7 +129,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
               <div style={{ flex: 1 }}>
                 <p className="strong">밀린 강의 {overdue.length}개</p>
                 <p className="small muted">
-                  {groupByCourse(overdue).map((g) => `${shortName(byId.get(g.courseId))} ${fmtLectures(g.ns)}`).join(' · ')}
+                  {groupByCourse(overdue).map((g) => `${shortName(byId.get(g.courseId))} ${fmtUnits(byId.get(g.courseId), g.ns)}`).join(' · ')}
                 </p>
               </div>
               <button className="link-btn" onClick={() => go('plan?resched=1')}>재배치</button>
@@ -198,7 +198,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
                           const on = !!state.progress[it.courseId]?.done[it.n];
                           return (
                             <button key={`${it.courseId}-${it.n}`} className="lec" aria-pressed={on} onClick={() => update((d) => toggleLecture(d, it.courseId, it.n, today))}>
-                              <span className="muted tiny">{shortName(byId.get(it.courseId))}</span>{it.n}강
+                              <span className="muted tiny">{shortName(byId.get(it.courseId))}</span>{it.n}{byId.get(it.courseId)?.unit ?? '강'}
                             </button>
                           );
                         })}

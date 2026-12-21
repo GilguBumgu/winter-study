@@ -104,6 +104,10 @@ const SHORT: Record<string, string> = {
   'idea-algebra': 'IDEA 대수',
   'idea-calc1': 'IDEA 미적Ⅰ',
   'idea-stat': 'IDEA 확통',
+  'kickoff-wb-algebra': '워크북 대수',
+  'kickoff-wb-calc1': '워크북 미적Ⅰ',
+  'kickoff-wb-stat': '워크북 확통',
+  'math-mock': '전체범위 실모',
   'jnb-master': 'J&B 개념완성',
   crossout: 'CROSS OUT',
   'ajg-real-concept': '진짜 개념이다',
@@ -119,13 +123,16 @@ export function shortName(c: Course | undefined): string {
 }
 
 /** [7,8,9] → '7–9강', [3,5] → '3·5강' */
-export function fmtLectures(ns: number[]): string {
+/** 강좌 단위로 '3–4강분' · '2회' 등 */
+export const fmtUnits = (c: Course | undefined, ns: number[]) => fmtLectures(ns, c?.unit ?? '강');
+
+export function fmtLectures(ns: number[], unit = '강'): string {
   if (!ns.length) return '';
   const s = [...ns].sort((a, b) => a - b);
   const contiguous = s.every((n, i) => i === 0 || n === s[i - 1] + 1);
-  if (s.length === 1) return `${s[0]}강`;
-  if (contiguous) return `${s[0]}–${s[s.length - 1]}강`;
-  return `${s.join('·')}강`;
+  if (s.length === 1) return `${s[0]}${unit}`;
+  if (contiguous) return `${s[0]}–${s[s.length - 1]}${unit}`;
+  return `${s.join('·')}${unit}`;
 }
 
 export function signed(n: number): string {

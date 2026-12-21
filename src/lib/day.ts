@@ -26,6 +26,7 @@ function fallbackText(state: AppState, b: Block): string | undefined {
     return c && (!c.released || !c.totalLectures) ? '진짜 개념이다 강 수 입력 대기 · 이것이 시작이다 이어서' : '개념 복습 · 문제 풀이';
   }
   if (b.track === 'math') return '오답 · 워크북';
+  if (b.track === 'mathwb') return '오답 정리 · 틀린 문제 다시 풀기';
   if (b.track === 'sci') return '문제편 · 복습';
   if (b.kind === 'catchup') return '밀린 강의 없음 · 수학 오답';
   return undefined;

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
-import { Bar, Icon, Seg, Sheet, fmtLectures, pct, shortName } from '../components/ui';
+import { Bar, Icon, Seg, Sheet, fmtUnits, pct, shortName } from '../components/ui';
 import { MonthCal, fmtMonth, monthOf, shiftMonth, type DayMark } from '../components/MonthCal';
 import { PERIOD } from '../data/seed';
 import { courseStat } from '../lib/stats';
@@ -123,7 +123,7 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
         </div>
         {st.total != null && !c.upcoming && !c.noLectures && (
           <div style={{ textAlign: 'right' }}>
-            <p className="strong num">{st.done}<span className="muted" style={{ fontWeight: 400 }}>/{st.total}강</span></p>
+            <p className="strong num">{st.done}<span className="muted" style={{ fontWeight: 400 }}>/{st.total}{c.unit ?? '강'}</span></p>
             <p className="small muted num">{pct(st.pct)}</p>
           </div>
         )}
@@ -145,7 +145,7 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
               prog?.sitePercent != null ? `사이트 ${prog.sitePercent}%${prog.siteCheckedAt ? ` (${fmtMD(prog.siteCheckedAt.slice(0, 10) as ISODate)} 확인)` : ''}` : null,
               c.endDate ? `수강 종료 ${c.endDate.slice(0, 4) === '2026' ? fmtMD(c.endDate) : c.endDate}` : null,
               c.openDate && c.openDate > today ? `${fmtMD(c.openDate)} 개강` : null,
-              plannedToday.size ? `오늘 ${fmtLectures([...plannedToday])}` : null,
+              plannedToday.size ? `오늘 ${fmtUnits(c, [...plannedToday])}` : null,
             ].filter(Boolean).join(' · ')}
           </p>
           {isPlannable(c) && !c.skip && (
@@ -347,7 +347,7 @@ function DeadlineSheet({ c, onClose }: { c: Course; onClose: () => void }) {
     const ns = v[c.id];
     if (!ns) continue;
     const all = ns.every((n) => done.has(n));
-    marks[d] = { items: [{ text: fmtLectures(ns), tone: all ? 'done' : d < today ? 'late' : 'plan' }] };
+    marks[d] = { items: [{ text: fmtUnits(c, ns), tone: all ? 'done' : d < today ? 'late' : 'plan' }] };
   }
   (marks[target] ??= {}).hl = true;
   marks[target].note = '목표';

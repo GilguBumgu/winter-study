@@ -75,7 +75,7 @@ function vacationTemplate(w: number): Tpl[] {
       t('enghw', '영어 숙제', 'eng', 'task', 90, 0, { sub: '내일 코칭 대비' }),
       t('math1', '수학 개념', 'math', 'track', 75, 0, { track: 'math', split: true, sub: '세트 앞 강' }),
       t('math2', '수학 문풀', 'math', 'track', 105, 1, { track: 'math', split: true, sub: '세트 뒤 강 + 문제' }),
-      t('mathwb', '수학 워크북 · 오답', 'math', 'task', 60, 1),
+      t('mathwb', '수학 워크북', 'math', 'track', 60, 1, { track: 'mathwb', sub: '본강 한 단계 뒤 · 실모' }),
       t('runner', '러너 독서', 'kor', 'task', 35, 1),
       t('kor', '유대종', 'kor', 'track', 55, 2, { track: 'kor-ydj' }),
       t('sci', '통합과학', 'sci', 'track', 90, 2, { track: 'sci' }),
@@ -86,7 +86,7 @@ function vacationTemplate(w: number): Tpl[] {
   const list: Tpl[] = [
     t('vocab', '영어 단어', 'eng', 'task', 45, 0, { sub: '매일 시험' }),
     t('math1', '수학 세트', 'math', 'track', 165, 0, { track: 'math', split: true, sub: '개념 강 → 문풀 강' }),
-    t('math2', '수학 워크북 · 오답', 'math', 'task', 105, 1),
+    t('mathwb', '수학 워크북', 'math', 'track', 105, 1, { track: 'mathwb', sub: '본강 한 단계 뒤 · 실모' }),
     t('runner', '러너 문학', 'kor', 'task', 25, 1),
     t('kor', '김승리', 'kor', 'track', 70, 1, { track: 'kor-ksr' }),
     t('review', '복습', null, 'task', 25, 2),

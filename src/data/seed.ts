@@ -74,6 +74,13 @@ export const COURSES: Course[] = [
     openDate: '2026-12-22', track: 'math', order: 6, mode: 'fixed', critical: 'setting',
     note: '순열과 조합 범위는 3/24 전 완료(끝 강 번호는 설정에서 조정).',
   },
+  // 워크북·실모: 본강 한 단계 뒤에서 따라감
+  //   킥오프 대수 → 킥오프 미적 + 워크북 대수 → 킥오프 확통 + 워크북 미적 → 워크북 확통 + IDEA 대수
+  //   → IDEA 미적 + 전체범위 실모 → IDEA 확통 → 3모
+  { id: 'kickoff-wb-algebra', subject: 'math', teacher: '김기현', stage: '워크북', name: '수능 KICK-OFF 워크북 대수', platform: 'none', totalLectures: 22, released: true, track: 'mathwb', order: 1, mode: 'fixed', after: 'kickoff-algebra', unit: '강분', note: '본강 강 번호에 맞춰 풀기.' },
+  { id: 'kickoff-wb-calc1', subject: 'math', teacher: '김기현', stage: '워크북', name: '수능 KICK-OFF 워크북 미적분Ⅰ', platform: 'none', totalLectures: 19, released: true, track: 'mathwb', order: 2, mode: 'fixed', after: 'kickoff-calc1', unit: '강분' },
+  { id: 'kickoff-wb-stat', subject: 'math', teacher: '김기현', stage: '워크북', name: '수능 KICK-OFF 워크북 확률과 통계', platform: 'none', totalLectures: 16, released: true, track: 'mathwb', order: 3, mode: 'fixed', after: 'kickoff-stat', unit: '강분' },
+  { id: 'math-mock', subject: 'math', teacher: '', stage: '실모', name: '수학 전체범위 실모', platform: 'none', totalLectures: 4, released: true, track: 'mathwb', order: 4, mode: 'fixed', after: 'kickoff-wb-stat', until: 'idea-calc1', weekdays: [3, 6], perDay: 1, unit: '회', note: 'IDEA 미적 기간 수·토. 회 수는 강 수 칸에서 바꾸기.' },
   { id: 'kgsj4-algebra', subject: 'math', teacher: '김기현', stage: '기출', name: '2028 기출생각집 4점 대수', platform: 'mega', totalLectures: null, released: true, endDate: '2027-11-30', openDate: '2027-03-02', track: 'math', order: 7, mode: 'fixed', note: '3월부터 기출 시작.' },
   { id: 'kgsj4-calc1', subject: 'math', teacher: '김기현', stage: '기출', name: '2028 기출생각집 4점 미적분Ⅰ', platform: 'mega', totalLectures: null, released: true, endDate: '2027-11-30', openDate: '2027-03-02', track: 'math', order: 8, mode: 'fixed' },
   { id: 'kgsj4-stat', subject: 'math', teacher: '김기현', stage: '기출', name: '2028 기출생각집 4점 확률과 통계', platform: 'mega', totalLectures: null, released: true, endDate: '2027-11-30', openDate: '2027-03-02', track: 'math', order: 9, mode: 'fixed' },

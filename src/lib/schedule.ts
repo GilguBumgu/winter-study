@@ -1,12 +1,17 @@
 // 요일·날짜별 하루 시간표(블록) 만들기
 import { hmToMin, weekday, type ISODate } from './date';
-import type { Settings, SubjectId, TrackId } from '../types';
+import type { CalEvent, Settings, SubjectId, TrackId } from '../types';
+import { busyRanges } from './events';
 
-export type DayType = 'school' | 'vac' | 'sun' | 'febschool' | 'holiday' | 'semester' | 'exam' | 'out';
+export type DayType = 'school' | 'vac' | 'off' | 'sun' | 'febschool' | 'holiday' | 'semester' | 'exam' | 'out';
+
+/** 학교 안 가고 종일 공부하는 날(방학·방학 전 휴일·학기 중 토요일) */
+export const isFullDay = (t: DayType) => t === 'vac' || t === 'off';
 
 export const DAY_TYPE_LABEL: Record<DayType, string> = {
   school: '등교일',
   vac: '방학',
+  off: '쉬는 날 · 종일 공부',
   sun: '일요일 · 밀린 것 처리',
   febschool: '등교 · 신규 진도 없음',
   holiday: '설 연휴 · 신규 진도 없음',
@@ -21,13 +26,13 @@ export function dayType(d: ISODate): DayType {
   if (d === '2027-03-24') return 'exam';
   if (d >= '2027-02-06' && d <= '2027-02-08') return 'holiday';
   if (w === 0) return 'sun';
-  if (d < '2026-12-30') return d === '2026-12-25' || d === '2026-12-26' ? 'vac' : 'school';
+  if (d < '2026-12-30') return d === '2026-12-25' || d === '2026-12-26' ? 'off' : 'school';
   if (d >= '2027-02-03' && d <= '2027-02-05') return 'febschool';
-  if (d >= '2027-03-02') return w === 6 ? 'vac' : 'semester';
+  if (d >= '2027-03-02') return w === 6 ? 'off' : 'semester';
   return 'vac';
 }
 
-export type BlockKind = 'track' | 'task' | 'meal' | 'coach' | 'catchup';
+export type BlockKind = 'track' | 'task' | 'meal' | 'coach' | 'catchup' | 'event';
 
 export interface Block {
   key: string;
@@ -68,8 +73,9 @@ function vacationTemplate(w: number): Tpl[] {
     return [
       t('vocab', '영어 단어', 'eng', 'task', 45, 0, { sub: '매일 시험' }),
       t('enghw', '영어 숙제', 'eng', 'task', 90, 0, { sub: '내일 코칭 대비' }),
-      t('math1', '수학', 'math', 'track', 75, 0, { track: 'math', split: true }),
-      t('math2', '수학', 'math', 'track', 165, 1, { track: 'math', split: true, sub: '강의 + 문제 + 워크북' }),
+      t('math1', '수학 개념', 'math', 'track', 75, 0, { track: 'math', split: true, sub: '세트 앞 강' }),
+      t('math2', '수학 문풀', 'math', 'track', 105, 1, { track: 'math', split: true, sub: '세트 뒤 강 + 문제' }),
+      t('mathwb', '수학 워크북 · 오답', 'math', 'task', 60, 1),
       t('runner', '러너 독서', 'kor', 'task', 35, 1),
       t('kor', '유대종', 'kor', 'track', 55, 2, { track: 'kor-ydj' }),
       t('sci', '통합과학', 'sci', 'track', 90, 2, { track: 'sci' }),
@@ -79,8 +85,8 @@ function vacationTemplate(w: number): Tpl[] {
   // 화·목·금
   const list: Tpl[] = [
     t('vocab', '영어 단어', 'eng', 'task', 45, 0, { sub: '매일 시험' }),
-    t('math1', '수학', 'math', 'track', 165, 0, { track: 'math', split: true }),
-    t('math2', '수학', 'math', 'track', 105, 1, { track: 'math', split: true, sub: '문제 + 워크북' }),
+    t('math1', '수학 세트', 'math', 'track', 165, 0, { track: 'math', split: true, sub: '개념 강 → 문풀 강' }),
+    t('math2', '수학 워크북 · 오답', 'math', 'task', 105, 1),
     t('runner', '러너 문학', 'kor', 'task', 25, 1),
     t('kor', '김승리', 'kor', 'track', 70, 1, { track: 'kor-ksr' }),
     t('review', '복습', null, 'task', 25, 2),
@@ -129,7 +135,8 @@ function holidayTemplate(): Tpl[] {
 export function templateFor(d: ISODate): Tpl[] {
   const type = dayType(d);
   switch (type) {
-    case 'vac': return vacationTemplate(weekday(d));
+    case 'vac':
+    case 'off': return vacationTemplate(weekday(d));
     case 'sun': return sundayTemplate();
     case 'school':
     case 'febschool':
@@ -140,7 +147,20 @@ export function templateFor(d: ISODate): Tpl[] {
 }
 
 /** 하루 블록 목록(시간 계산 + 드래그로 옮긴 시간 반영) */
-export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>): Block[] {
+export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, events?: CalEvent[]): Block[] {
+  const blocks = baseBlocks(d, settings, moves);
+  const busy = busyRanges(events, d);
+  if (!busy.length) return blocks;
+  // 일정과 겹치는 공부 블록은 빼고, 일정 자체를 블록으로 보여 준다
+  const kept = blocks.filter((b) => !busy.some((r) => b.start < r.end && b.end > r.start));
+  const evBlocks: Block[] = busy.map((r, i) => ({
+    key: `ev-${r.ev.id}-${i}`, label: r.ev.title, sub: r.ev.calendar ? `내 일정 · ${r.ev.calendar}` : '내 일정',
+    subject: null, kind: 'event', minutes: r.end - r.start, start: r.start, end: r.end,
+  }));
+  return [...kept, ...evBlocks].sort((a, b) => a.start - b.start);
+}
+
+function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>): Block[] {
   const type = dayType(d);
   const tpl = templateFor(d);
   if (!tpl.length) return [];
@@ -149,31 +169,49 @@ export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string,
   const dinner = hmToMin(settings.dinnerStart);
   const cursor: number[] = [hmToMin(settings.startTime), lunch + meal, dinner + meal];
   const out: Block[] = [];
-  const hasDayMeals = type === 'vac' || type === 'holiday';
+  const hasDayMeals = isFullDay(type) || type === 'holiday';
   if (hasDayMeals) {
     out.push({ key: 'lunch', label: '점심', subject: null, kind: 'meal', minutes: meal, start: lunch, end: lunch + meal });
     out.push({ key: 'dinner', label: '저녁', subject: null, kind: 'meal', minutes: meal, start: dinner, end: dinner + meal });
   }
+  // 고정 블록(식사·고정 시각·직접 옮긴 블록)을 먼저 두고, 나머지는 각 구간에서 순서대로 흘려 넣되
+  // 고정 블록과 겹치면 그 뒤로 민다 → 어떤 설정값에서도 블록끼리 겹치지 않음
+  const anchors: { start: number; end: number }[] = out.map((b) => ({ start: b.start, end: b.end }));
+  const flow: Tpl[] = [];
   for (const b of tpl) {
-    let start: number;
-    if (typeof b.seg === 'string') start = hmToMin(b.seg);
-    else {
-      start = cursor[b.seg];
-      cursor[b.seg] += b.minutes;
+    const { seg: _seg, ...rest } = b;
+    void _seg;
+    const mv = moves?.[b.key];
+    if (typeof mv === 'number') {
+      out.push({ ...rest, start: mv, end: mv + b.minutes, moved: true });
+      anchors.push({ start: mv, end: mv + b.minutes });
+    } else if (typeof b.seg === 'string') {
+      const st = hmToMin(b.seg);
+      out.push({ ...rest, start: st, end: st + b.minutes });
+      anchors.push({ start: st, end: st + b.minutes });
+    } else flow.push(b);
+  }
+  // 식사 블록도 옮길 수 있게
+  for (const blk of out) {
+    const m = moves?.[blk.key];
+    if (blk.kind === 'meal' && typeof m === 'number') {
+      const a = anchors.find((x) => x.start === blk.start && x.end === blk.end);
+      blk.start = m; blk.end = m + blk.minutes; blk.moved = true;
+      if (a) { a.start = blk.start; a.end = blk.end; }
+    }
+  }
+  for (const b of flow) {
+    let st = cursor[b.seg as number];
+    for (let guard = 0; guard < 20; guard++) {
+      const hit = anchors.find((a) => st < a.end && st + b.minutes > a.start);
+      if (!hit) break;
+      st = hit.end;
     }
     const { seg: _seg, ...rest } = b;
     void _seg;
-    out.push({ ...rest, start, end: start + b.minutes });
-  }
-  if (moves) {
-    for (const blk of out) {
-      const m = moves[blk.key];
-      if (typeof m === 'number') {
-        blk.start = m;
-        blk.end = m + blk.minutes;
-        blk.moved = true;
-      }
-    }
+    out.push({ ...rest, start: st, end: st + b.minutes });
+    anchors.push({ start: st, end: st + b.minutes });
+    cursor[b.seg as number] = st + b.minutes;
   }
   return out.sort((a, b) => a.start - b.start);
 }

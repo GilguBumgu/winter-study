@@ -5,7 +5,8 @@ const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLineca
 
 export type IconName =
   | 'today' | 'curriculum' | 'achieve' | 'plan' | 'time' | 'book' | 'settings'
-  | 'check' | 'play' | 'pause' | 'stop' | 'alert' | 'chev-l' | 'chev-r' | 'chev-d' | 'plus' | 'grip' | 'close';
+  | 'check' | 'play' | 'pause' | 'stop' | 'alert' | 'chev-l' | 'chev-r' | 'chev-d' | 'plus' | 'grip' | 'close'
+  | 'desk' | 'sound' | 'edit' | 'trash' | 'sun' | 'moon' | 'inbox';
 
 export function Icon({ name, title }: { name: IconName; title?: string }) {
   const paths: Record<IconName, ReactNode> = {
@@ -27,6 +28,13 @@ export function Icon({ name, title }: { name: IconName; title?: string }) {
     plus: <path d="M12 5v14M5 12h14" {...P} strokeWidth={2} />,
     grip: <><circle cx="9" cy="7" r="1.3" fill="currentColor" /><circle cx="15" cy="7" r="1.3" fill="currentColor" /><circle cx="9" cy="12" r="1.3" fill="currentColor" /><circle cx="15" cy="12" r="1.3" fill="currentColor" /><circle cx="9" cy="17" r="1.3" fill="currentColor" /><circle cx="15" cy="17" r="1.3" fill="currentColor" /></>,
     close: <path d="M6 6l12 12M18 6L6 18" {...P} strokeWidth={2} />,
+    desk: <><rect x="3" y="4" width="18" height="12.5" rx="2.2" {...P} /><path d="M9 20.5h6M12 16.5v4" {...P} /></>,
+    sound: <><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" {...P} /><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" {...P} /></>,
+    edit: <><path d="M4 20h4L19 9l-4-4L4 16z" {...P} /><path d="M13.5 6.5l4 4" {...P} /></>,
+    trash: <><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" {...P} /></>,
+    sun: <><circle cx="12" cy="12" r="4" {...P} /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" {...P} /></>,
+    moon: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" {...P} />,
+    inbox: <><path d="M3.5 13.5l2.5-8h12l2.5 8v5h-17z" {...P} /><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5" {...P} /></>,
   };
   return (
     <svg viewBox="0 0 24 24" aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}>

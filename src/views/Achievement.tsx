@@ -6,6 +6,10 @@ import { baselineCounter, isPlannable } from '../lib/planner';
 import { diffDays, fmtMD } from '../lib/date';
 import { EXAM_RANGE_0324, PERIOD } from '../data/seed';
 import { SUBJECTS } from '../types';
+import { msOn } from '../lib/studyday';
+import { addDays, eachDay, fmtMDW, mondayOf, type ISODate } from '../lib/date';
+import { buildDay } from '../lib/day';
+import { useNow } from '../store';
 
 export default function Achievement() {
   const { state, today } = useStore();
@@ -58,6 +62,9 @@ export default function Achievement() {
           </div>
         </div>
       </section>
+
+      <TodaySummary />
+      <Grass />
 
       <section className="section">
         <h2>과목별 진도</h2>
@@ -117,5 +124,71 @@ export default function Achievement() {
         <p className="tiny muted">출처: EBSi 공식 안내 (2026-12-21 기준)</p>
       </section>
     </div>
+  );
+}
+
+function TodaySummary() {
+  const { state, today } = useStore();
+  const now = useNow(!!state.timer?.runningSince, 30_000);
+  const ms = msOn(state.sessions, today, state.timer, now);
+  const goal = state.settings.dailyTargetHours * 3600_000;
+  const blocks = buildDay(state, today).filter((b) => b.kind !== 'meal' && b.kind !== 'event');
+  const doneBlocks = blocks.filter((b) => b.lectures.length ? b.lectures.every((it) => state.progress[it.courseId]?.done[it.n]) : state.blockDone[today]?.[b.key]).length;
+  return (
+    <section className="section" aria-label="오늘">
+      <h2>오늘</h2>
+      <div className="card kv-row">
+        <div>
+          <p className="small muted">목표 시간 달성</p>
+          <p className="display num" style={{ fontSize: 30 }}>{Math.round((ms / goal) * 100)}%</p>
+          <p className="small muted num">{Math.floor(ms / 3600_000)}시간 {Math.floor((ms % 3600_000) / 60000)}분 / {state.settings.dailyTargetHours}시간</p>
+        </div>
+        <div>
+          <p className="small muted">계획 항목 완료</p>
+          <p className="display num" style={{ fontSize: 30 }}>{blocks.length ? Math.round((doneBlocks / blocks.length) * 100) : 0}%</p>
+          <p className="small muted num">{doneBlocks}/{blocks.length}개</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const LEVELS = [0, 3, 6, 10];
+const levelOf = (h: number) => (h <= 0 ? 0 : h < LEVELS[1] ? 1 : h < LEVELS[2] ? 2 : h < LEVELS[3] ? 3 : 4);
+
+/** 잔디 달력: 하루 공부 시간이 많을수록 진하게(0 / ~3 / ~6 / ~10 / 10시간 이상) */
+function Grass() {
+  const { state, today } = useStore();
+  const now = useNow(!!state.timer?.runningSince, 60_000);
+  const start = mondayOf(PERIOD.start);
+  const end = addDays(mondayOf(PERIOD.examDay), 6);
+  const days = [...eachDay(start, end)];
+  const weeks: ISODate[][] = [];
+  for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
+  const hours = (d: ISODate) => msOn(state.sessions, d, d === today ? state.timer : null, now) / 3600_000;
+  return (
+    <section className="section" aria-label="잔디 달력">
+      <div className="section-head"><h2>잔디</h2><span className="small muted">12/21 – 3/24</span></div>
+      <div className="card stack" style={{ gap: 12 }}>
+        <div className="grass" role="grid" aria-label="날짜별 공부 시간">
+          <div className="grass-days" aria-hidden><span>월</span><span /><span>수</span><span /><span>금</span><span /><span>일</span></div>
+          {weeks.map((w) => (
+            <div key={w[0]} className="grass-col" role="row">
+              {w.map((d) => {
+                const h = d <= today ? hours(d) : 0;
+                const lv = levelOf(h);
+                return <span key={d} role="gridcell" className={`g g${lv}${d === today ? ' today' : ''}${d > today ? ' future' : ''}`}
+                  title={`${fmtMDW(d)} ${h.toFixed(1)}시간`} aria-label={`${fmtMDW(d)} ${Math.floor(h)}시간 ${Math.round((h % 1) * 60)}분`} />;
+              })}
+            </div>
+          ))}
+        </div>
+        <div className="cal-legend" aria-hidden>
+          <span>적음</span>
+          {[0, 1, 2, 3, 4].map((l) => <span key={l}><i className={`g g${l}`} style={{ display: 'inline-block', width: 14, height: 14 }} /></span>)}
+          <span>많음 (0 · ~3 · ~6 · ~10 · 10시간+)</span>
+        </div>
+      </div>
+    </section>
   );
 }

@@ -1,6 +1,9 @@
 import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { useStore } from '../store';
 import { Icon, Seg, Sheet, fmtLectures, shortName } from '../components/ui';
+import { MonthCal, fmtMonth, monthOf, shiftMonth, type DayMark } from '../components/MonthCal';
+import { EXAMS, SCHOOL_EVENTS } from '../data/seed';
+import { eventsOn, evTime } from '../lib/events';
 import { PERIOD, WEEKS } from '../data/seed';
 import { addDays, eachDay, fmtMD, fmtMDW, minToHM, type ISODate } from '../lib/date';
 import { DAY_TYPE_LABEL, dayType } from '../lib/schedule';
@@ -10,7 +13,8 @@ import type { AppState, Course } from '../types';
 
 export default function Planner({ params, go }: { params: URLSearchParams; go: (r: string) => void }) {
   const { today } = useStore();
-  const [view, setView] = useState<'week' | 'day'>(params.get('view') === 'day' ? 'day' : 'week');
+  const v0 = params.get('view');
+  const [view, setView] = useState<'month' | 'week' | 'day'>(v0 === 'day' ? 'day' : v0 === 'month' ? 'month' : 'week');
   const initialWeek = WEEKS.find((w) => today >= w.from && today <= w.to)?.id ?? 'W0';
   const [week, setWeek] = useState(initialWeek);
   const [day, setDay] = useState<ISODate>(today < PERIOD.start ? PERIOD.start : today);
@@ -24,21 +28,123 @@ export default function Planner({ params, go }: { params: URLSearchParams; go: (
           <p>못 한 강의는 자동 재배치로 뒤로 밀고, 우선순위가 낮은 것부터 3월로 넘깁니다.</p>
         </div>
         <div className="row wrap">
-          <Seg label="보기" value={view} onChange={setView} options={[{ value: 'week', label: '주간' }, { value: 'day', label: '일간' }]} />
+          <Seg label="보기" value={view} onChange={setView} options={[{ value: 'month', label: '월간' }, { value: 'week', label: '주간' }, { value: 'day', label: '일간' }]} />
           <button className="btn" onClick={() => setResched(true)}>자동 재배치</button>
         </div>
       </div>
-      {view === 'week'
-        ? <WeekView week={week} setWeek={setWeek} openDay={(d) => { setDay(d); setView('day'); }} />
-        : <DayView day={day} setDay={setDay} />}
+      {view === 'month'
+        ? <MonthView openDay={(d) => { setDay(d); setView('day'); }} />
+        : view === 'week'
+          ? <WeekView week={week} setWeek={setWeek} openDay={(d) => { setDay(d); setView('day'); }} />
+          : <DayView day={day} setDay={setDay} />}
       {resched && <ReschedSheet onClose={() => { setResched(false); if (params.get('resched')) go('plan'); }} />}
     </div>
   );
 }
 
+function MonthView({ openDay }: { openDay: (d: ISODate) => void }) {
+  const { state, today } = useStore();
+  const [month, setMonth] = useState(monthOf(today < PERIOD.start ? PERIOD.start : today));
+  const [layer, setLayer] = useState<'all' | 'study' | 'mine'>('all');
+  const byId = useMemo(() => new Map(state.courses.map((c) => [c.id, c])), [state.courses]);
+  const marks: Record<ISODate, DayMark> = {};
+  const first = `${month}-01`;
+  const from = addDays(first, -7), to = addDays(first, 42);
+  for (const d of eachDay(from, to)) {
+    const m: DayMark = { items: [] };
+    const school = SCHOOL_EVENTS.find((e) => d >= e.from && d <= e.to && e.from === e.to);
+    const exam = EXAMS.find((e) => e.date === d);
+    if (exam) m.items!.push({ text: exam.name, tone: 'exam' });
+    if (layer !== 'study') for (const e of eventsOn(state.events, d)) m.items!.push({ text: `${e.start ? `${e.start} ` : ''}${e.title}`, tone: 'event' });
+    if (layer !== 'mine') {
+      const v = state.plan.days[d] ?? {};
+      for (const [cid, ns] of Object.entries(v)) {
+        const done = doneSet(state, cid);
+        const all = ns.every((n) => done.has(n));
+        m.items!.push({ text: `${shortName(byId.get(cid))} ${fmtLectures(ns)}`, tone: all ? 'done' : d < today ? 'late' : 'plan' });
+      }
+    }
+    if (school) m.note = school.label;
+    else if (d === PERIOD.vacationStart) m.note = '방학 시작';
+    if (m.items!.length || m.note) marks[d] = m;
+  }
+  const mine = state.events.filter((e) => e.date.slice(0, 7) === month || (e.endDate ?? e.date).slice(0, 7) === month);
+  return (
+    <>
+      <div className="row wrap" style={{ gap: 12 }}>
+        <div className="week-nav" style={{ flex: '1 1 260px' }}>
+          <button className="icon-btn" aria-label="이전 달" onClick={() => setMonth(shiftMonth(month, -1))}><Icon name="chev-l" /></button>
+          <h2 style={{ flex: 1, textAlign: 'center' }}>{fmtMonth(month)}</h2>
+          <button className="icon-btn" aria-label="다음 달" onClick={() => setMonth(shiftMonth(month, 1))}><Icon name="chev-r" /></button>
+        </div>
+        <Seg label="표시" value={layer} onChange={setLayer} options={[{ value: 'all', label: '전부' }, { value: 'study', label: '공부 계획' }, { value: 'mine', label: '내 일정' }]} />
+      </div>
+      <div className="card flush" style={{ padding: 12 }}>
+        <MonthCal month={month} marks={marks} today={today} onDay={openDay} maxItems={4} />
+      </div>
+      <div className="cal-legend">
+        <span><i style={{ background: 'var(--blue-tint)' }} />공부 계획(강의)</span>
+        <span><i style={{ background: 'transparent' }} />내 일정(캘린더)</span>
+        <span><i style={{ background: 'var(--ink)' }} />시험</span>
+        <span>날짜를 누르면 그날 시간표</span>
+      </div>
+      <section className="section">
+        <h2>이번 달 내 일정</h2>
+        {mine.length === 0
+          ? <p className="small muted">아직 없어요. 설정 → 외부 연결에서 캘린더 AI가 일정을 보내게 하거나, 직접 추가하세요.</p>
+          : (
+            <div className="card flush list">
+              {mine.sort((a, b) => (a.date + (a.start ?? '') < b.date + (b.start ?? '') ? -1 : 1)).map((e) => (
+                <div key={e.id} className="row small" style={{ padding: '12px 20px', gap: 12 }}>
+                  <span className="num muted" style={{ width: 110, flex: 'none' }}>{fmtMDW(e.date)}{e.endDate && e.endDate !== e.date ? `–${fmtMD(e.endDate)}` : ''}</span>
+                  <span className="num muted" style={{ width: 92, flex: 'none' }}>{evTime(e)}</span>
+                  <span className="strong" style={{ flex: 1, minWidth: 0 }}>{e.title}</span>
+                  <span className="muted">{e.calendar ?? ''}{e.busy === false ? ' · 표시만' : ''}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        <EventAdder />
+      </section>
+    </>
+  );
+}
+
+function EventAdder() {
+  const { update, today, toast } = useStore();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ title: '', date: today, start: '', end: '', calendar: '개인', busy: true });
+  if (!open) return <button className="btn quiet" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}><Icon name="plus" />일정 직접 추가</button>;
+  return (
+    <Sheet title="내 일정 추가" onClose={() => setOpen(false)}>
+      <form className="stack" style={{ gap: 12 }} onSubmit={(e) => {
+        e.preventDefault();
+        if (!f.title.trim()) return;
+        update((d) => {
+          d.events.push({ id: `e${Date.now()}`, title: f.title.trim(), date: f.date, start: f.start || undefined, end: f.end || undefined, calendar: f.calendar || undefined, busy: f.busy, source: 'manual' });
+          if (f.busy && f.date >= today) d.plan = rebuildPlan(d, today, today);
+        });
+        toast(f.busy ? '일정을 넣고 그 시간 공부를 다른 날로 옮겼어요.' : '일정을 넣었어요.');
+        setOpen(false);
+      }}>
+        <label className="field">제목<input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} autoFocus /></label>
+        <div className="form-grid">
+          <label className="field">날짜<input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
+          <label className="field">시작 (비우면 종일)<input className="input" type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
+          <label className="field">끝<input className="input" type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></label>
+          <label className="field">캘린더<input className="input" value={f.calendar} onChange={(e) => setF({ ...f, calendar: e.target.value })} /></label>
+        </div>
+        <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={f.busy} onChange={(e) => setF({ ...f, busy: e.target.checked })} style={{ width: 20, height: 20 }} />이 시간엔 공부 못 함(계획에서 빼고 다른 날로)</label>
+        <div className="row"><button className="btn" type="submit">추가</button></div>
+      </form>
+    </Sheet>
+  );
+}
+
 function WeekView({ week, setWeek, openDay }: { week: string; setWeek: (w: string) => void; openDay: (d: ISODate) => void }) {
   const { state, today } = useStore();
-  const w = WEEKS.find((x) => x.id === week)!;
+  const wi = Math.max(0, WEEKS.findIndex((x) => x.id === week));
+  const w = WEEKS[wi];
   const byId = useMemo(() => new Map(state.courses.map((c) => [c.id, c])), [state.courses]);
   const counter = useMemo(() => baselineCounter(state.baseline, state.baselineInitial), [state.baseline]);
   const end = w.to;
@@ -60,10 +166,14 @@ function WeekView({ week, setWeek, openDay }: { week: string; setWeek: (w: strin
 
   return (
     <>
-      <Seg label="주 선택" value={week} onChange={setWeek} options={WEEKS.map((x) => ({ value: x.id, label: x.label }))} />
       <section className="section">
-        <div className="section-head">
-          <h2>{w.label} <span className="muted small" style={{ fontFamily: 'var(--font-body)', fontWeight: 400 }}>{fmtMD(w.from)}–{fmtMD(w.to)}{w.note ? ` · ${w.note}` : ''}</span></h2>
+        <div className="week-nav">
+          <button className="icon-btn" aria-label="이전 주" disabled={wi === 0} onClick={() => setWeek(WEEKS[wi - 1].id)}><Icon name="chev-l" /></button>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <h2>{w.label}</h2>
+            <p className="small muted">{fmtMDW(w.from)} – {fmtMDW(w.to)}{w.note ? ` · ${w.note}` : ''}</p>
+          </div>
+          <button className="icon-btn" aria-label="다음 주" disabled={wi === WEEKS.length - 1} onClick={() => setWeek(WEEKS[wi + 1].id)}><Icon name="chev-r" /></button>
         </div>
         <div className="card flush table-wrap">
           <table className="table">
@@ -178,11 +288,12 @@ function DayView({ day, setDay }: { day: ISODate; setDay: (d: ISODate) => void }
               const h = Math.max(b.minutes * PX - 3, 26);
               const lectures = groupByCourse(b.lectures).map((g) => `${shortName(byId.get(g.courseId))} ${fmtLectures(g.ns)}`).join(', ');
               return (
-                <div key={b.key} className={`tl-block${b.kind === 'meal' ? ' meal' : ''}${drag?.key === b.key ? ' dragging' : ''}`}
+                <div key={b.key} className={`tl-block${b.kind === 'meal' || b.kind === 'event' ? ' meal' : ''}${drag?.key === b.key ? ' dragging' : ''}`}
                   style={{ top: (start - top) * PX + 1, height: h }}
                   tabIndex={0}
                   aria-label={`${b.label} ${minToHM(start)}부터 ${b.minutes}분`}
                   onKeyDown={(e) => {
+                    if (b.kind === 'event') return;
                     if (e.key === 'ArrowUp') { e.preventDefault(); nudge(b.key, b.start, -SNAP); }
                     if (e.key === 'ArrowDown') { e.preventDefault(); nudge(b.key, b.start, SNAP); }
                   }}>
@@ -190,7 +301,7 @@ function DayView({ day, setDay }: { day: ISODate; setDay: (d: ISODate) => void }
                     <p className="small"><span className="num muted">{minToHM(start)}–{minToHM(start + b.minutes)}</span> <span className="strong">{b.label}</span>{b.moved ? <span className="tiny muted"> · 옮김</span> : ''}</p>
                     {h > 40 && (lectures || b.fallback) && <p className="tiny muted" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lectures || b.fallback}</p>}
                   </div>
-                  <span className="tl-grip" aria-hidden onPointerDown={(e) => onDown(e, b.key, b.start)}><Icon name="grip" /></span>
+                  {b.kind !== 'event' && <span className="tl-grip" aria-hidden onPointerDown={(e) => onDown(e, b.key, b.start)}><Icon name="grip" /></span>}
                 </div>
               );
             })}

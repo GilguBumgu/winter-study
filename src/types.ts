@@ -35,6 +35,8 @@ export interface Course {
   mode?: 'fixed' | 'spread';
   /** 3/24 학평 범위 강: 'all' | 끝 강 번호 | 'setting'(설정값) */
   critical?: 'all' | number | 'setting';
+  /** 소단원 마지막 강 번호들(과학: 한 번에 소단원 하나씩) */
+  unitEnds?: number[];
   /** 선택 수강 */
   optional?: boolean;
   note?: string;
@@ -62,19 +64,40 @@ export interface Plan {
 export interface Session {
   id: string;
   subject: SubjectId;
+  /** 공부일(새벽 5시 기준). 시각 없는 직접 입력은 이 날짜로만 센다 */
   date: ISODate;
   /** epoch ms */
   start: number;
+  /** epoch ms. 있으면 시간은 start~end로 계산(5시 경계에서 나눔) */
+  end?: number;
+  /** 예전 기록·직접 입력용 분 */
   minutes: number;
   manual?: boolean;
+  courseId?: string;
+  lecture?: number;
+  memo?: string;
 }
 
 export interface TimerState {
   subject: SubjectId;
-  /** 마지막으로 재생을 시작한 시각(epoch ms). null이면 일시정지 */
+  courseId?: string;
+  lecture?: number;
+  memo?: string;
+  /** 지금 구간을 시작한 시각(epoch ms). null이면 일시정지 */
   runningSince: number | null;
+  /** 이 타이머에서 이미 끝난 구간들의 합 */
   accumulatedMs: number;
   firstStart: number;
+  /** 타이머를 켠 기기(자리 비움 감지는 이 기기에서만) */
+  device?: string;
+  /** 화면을 벗어난 시각 */
+  hiddenAt?: number | null;
+  /** 마지막으로 화면을 본 시각(9시간 경고용) */
+  lastSeen?: number;
+  /** 이 구간에 대해 '잠들지 않았어요'를 누름 */
+  warnDismissed?: number;
+  /** 자동으로 멈춘 이유(화면에 한 번 알려 줌) */
+  autoPaused?: { at: number; awayMs: number };
 }
 
 export type BookStatus = 'owned' | 'ordered' | 'cart' | 'none' | 'deciding' | 'optional';
@@ -101,12 +124,51 @@ export interface Settings {
   dinnerStart: string;
   mealMinutes: number;
   speed: number;
-  mathPerDay: number;
+  /** 수학 하루 세트 수(1세트 = 개념 강 + 문풀 강, 약 3시간) */
+  mathSetsPerDay: number;
+  /** 예전 값(안 씀) */
+  mathPerDay?: number;
   sciPerDay: number;
   sundayCatchup: number;
   ideaStatPermUpTo: number;
   dailyTargetHours: number;
+  /** 화면을 벗어나고 이 초가 지나면 자동 일시정지(인강 선택 시 제외). 0이면 끔 */
+  idlePauseSec: number;
+  /** 한 구간이 이 시간을 넘으면 '잠드셨나요?' */
+  longSessionWarnHours: number;
+  /** 'light' | 'dark' | 'system' */
+  theme?: 'light' | 'dark' | 'system';
+  /** 바깥에서 들어온 변경: 'auto' 바로 반영, 'review' 확인 후 반영 */
+  inboxMode?: 'auto' | 'review';
   spreadTarget: ISODate;
+}
+
+/** 내 일정(애플 캘린더 등). busy면 그 시간 공부 블록을 빼고 계획을 다시 짠다 */
+export interface CalEvent {
+  id: string;
+  date: ISODate;
+  /** 여러 날 일정의 마지막 날 */
+  endDate?: ISODate;
+  /** 'HH:MM'. 없으면 종일 */
+  start?: string;
+  end?: string;
+  title: string;
+  /** 캘린더 이름(예: 개인, 학교) */
+  calendar?: string;
+  /** false면 표시만(공부 시간에 영향 없음) */
+  busy?: boolean;
+  source?: 'apple' | 'manual' | 'claude';
+  note?: string;
+}
+
+/** 외부(캘린더 AI·Claude)에서 들어온 소식(배송·입고·선생님 공지 등) */
+export interface NewsItem {
+  id: string;
+  at: string;
+  kind: 'delivery' | 'book' | 'teacher' | 'progress' | 'calendar' | 'note';
+  title: string;
+  detail?: string;
+  read?: boolean;
 }
 
 export interface AppState {
@@ -125,6 +187,8 @@ export interface AppState {
   vocab: Record<ISODate, { score: number | null; total: number | null }>;
   books: Book[];
   todos: Todo[];
+  events: CalEvent[];
+  news: NewsItem[];
   settings: Settings;
 }
 
@@ -142,4 +206,13 @@ export const SUBJECT_NAME: Record<SubjectId, string> = {
   eng: '영어',
   sci: '통합과학',
   soc: '통합사회',
+};
+
+/** 과목 색(타임라인·막대). 배경 위 대비 3:1 이상 */
+export const SUBJECT_COLOR: Record<SubjectId, string> = {
+  kor: '#d14343',
+  math: '#0066cc',
+  eng: '#1a8a5f',
+  sci: '#b77400',
+  soc: '#7a5cc7',
 };

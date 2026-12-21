@@ -1,0 +1,382 @@
+// 공부 타이머(지시서 4-1~4-5, 4-8): 과목 버튼, 15초 이어가기, 자리 비움, 9시간 경고, 탁상모드, 하루 타임라인, 백색소음
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useNow, useStore } from '../store';
+import { Bar, Icon, Sheet, shortName } from './ui';
+import { endAtLastSeen, fmtClock, pauseTimer, resumeTimer, startTimer, stopTimer, timerElapsedMs, toggleLecture } from '../lib/actions';
+import { addDays, fmtDuration, fmtMDW, hmToMin, minToHM, type ISODate } from '../lib/date';
+import { currentFocusMs, dayStartMs, maxFocusMs, msOn, sessionEnd, studyDay } from '../lib/studyday';
+import { doneSet } from '../lib/planner';
+import { deviceId } from '../lib/device';
+import { NOISE_LABEL, noiseState, onNoise, playNoise, setNoiseVolume, stopNoise, type NoiseKind } from '../lib/noise';
+import { SUBJECTS, SUBJECT_COLOR, SUBJECT_NAME, type AppState, type Session, type SubjectId } from '../types';
+
+const lectureCourses = (state: AppState, subj: SubjectId) =>
+  state.courses.filter((c) => c.subject === subj && !c.hidden && !c.skip && !c.upcoming && !c.noLectures && c.totalLectures);
+
+const nextLecture = (state: AppState, cid: string) => {
+  const c = state.courses.find((x) => x.id === cid);
+  const done = doneSet(state, cid);
+  for (let n = 1; n <= (c?.totalLectures ?? 0); n++) if (!done.has(n)) return n;
+  return c?.totalLectures ?? 1;
+};
+
+/** 공부시간 화면 맨 위: 과목 버튼을 누르면 바로 측정 */
+export function TimerPanel() {
+  const { state, update, today, toast } = useStore();
+  const timer = state.timer;
+  const now = useNow(true, 1000);
+  const [desk, setDesk] = useState(false);
+  const [lec, setLec] = useState<{ courseId: string; lecture: number } | null>(null);
+  const [asked, setAsked] = useState<{ courseId: string; lecture: number } | null>(null);
+  const elapsed = timerElapsedMs(state, now);
+  const todayMs = msOn(state.sessions, today, timer, now);
+  const best = maxFocusMs(state.sessions, today, timer, now);
+  const focus = currentFocusMs(state.sessions, timer, now);
+  const goal = state.settings.dailyTargetHours * 3600_000;
+  const subj = timer?.subject ?? null;
+
+  const start = (s: SubjectId) => {
+    const opts = lec && state.courses.find((c) => c.id === lec.courseId)?.subject === s ? { ...lec, memo: `${shortName(state.courses.find((c) => c.id === lec.courseId))} ${lec.lecture}강` } : {};
+    update((d) => startTimer(d, s, Date.now(), { ...opts, device: deviceId() }));
+  };
+  const stop = () => {
+    const t = state.timer;
+    let m = 0;
+    update((d) => { m = stopTimer(d); });
+    if (t?.courseId && t.lecture) setAsked({ courseId: t.courseId, lecture: t.lecture });
+    toast(m >= 1 ? `${SUBJECT_NAME[t!.subject]} ${fmtDuration(m)} 기록했어요.` : '1분이 안 돼서 짧게만 남겼어요.');
+  };
+
+  return (
+    <section className="card stack timer-panel" style={{ gap: 18 }} aria-label="타이머">
+      <div className="subj-row" role="group" aria-label="과목을 누르면 바로 측정 시작">
+        {SUBJECTS.map((s) => {
+          const on = subj === s.id;
+          return (
+            <button key={s.id} className={`subj-btn${on ? ' on' : ''}`} aria-pressed={on} onClick={() => (on && timer?.runningSince ? update((d) => pauseTimer(d)) : start(s.id))}
+              style={{ ['--c' as string]: SUBJECT_COLOR[s.id] }}>
+              <i aria-hidden />{s.name}
+              {on && <span className="num tiny">{timer?.runningSince ? fmtClock(elapsed) : '멈춤'}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      {timer?.autoPaused && (
+        <div className="notice" role="status">
+          <Icon name="alert" />
+          <p className="small">화면을 {Math.round(timer.autoPaused.awayMs / 60000)}분 벗어나서 {minToHM(new Date(timer.autoPaused.at).getHours() * 60 + new Date(timer.autoPaused.at).getMinutes())}에 멈췄어요. 떠나 있던 시간은 빠졌어요.</p>
+          <button className="btn small" onClick={() => update((d) => resumeTimer(d))}>다시 시작</button>
+        </div>
+      )}
+
+      <div className="timer-stats">
+        <div>
+          <p className="tiny muted">{subj ? `지금 ${SUBJECT_NAME[subj]}` : '지금 과목'}</p>
+          <p className="display num timer-big" aria-live="off">{fmtClock(elapsed)}</p>
+          <p className="small muted">{timer ? (timer.runningSince ? (timer.memo ? `${timer.memo} 듣는 중` : '기록 중') : '일시정지 · 15초 안에 다시 누르면 집중이 이어져요') : '과목을 누르면 바로 시작돼요'}</p>
+        </div>
+        <dl className="kv">
+          <div><dt>오늘 총</dt><dd className="num">{fmtClock(todayMs)}</dd></div>
+          <div><dt>최대 집중</dt><dd className="num">{fmtClock(best)}</dd></div>
+          <div><dt>지금 집중</dt><dd className="num">{fmtClock(focus)}</dd></div>
+        </dl>
+      </div>
+      <div>
+        <div className="row small" style={{ marginBottom: 6 }}><span className="muted">목표 {state.settings.dailyTargetHours}시간</span><span className="spacer" /><span className="num strong">{Math.round((todayMs / goal) * 100)}%</span></div>
+        <Bar value={todayMs / goal} thick label="오늘 목표 대비" />
+      </div>
+
+      <LecturePicker subject={subj ?? (lec ? state.courses.find((c) => c.id === lec.courseId)?.subject ?? null : null)} value={timer?.courseId ? { courseId: timer.courseId, lecture: timer.lecture ?? 1 } : lec}
+        onChange={(v) => {
+          setLec(v);
+          if (timer && v) update((d) => { if (d.timer) { d.timer.courseId = v.courseId; d.timer.lecture = v.lecture; d.timer.memo = `${shortName(d.courses.find((c) => c.id === v.courseId))} ${v.lecture}강`; } });
+          if (timer && !v) update((d) => { if (d.timer) { delete d.timer.courseId; delete d.timer.lecture; delete d.timer.memo; } });
+        }} />
+
+      <div className="row wrap">
+        {timer?.runningSince && <button className="btn ghost" onClick={() => update((d) => pauseTimer(d))}><Icon name="pause" />일시정지</button>}
+        {timer && !timer.runningSince && <button className="btn ghost" onClick={() => update((d) => resumeTimer(d))}><Icon name="play" />계속</button>}
+        {timer && <button className="btn" onClick={stop}><Icon name="stop" />종료</button>}
+        <button className="btn quiet" onClick={() => setDesk(true)}><Icon name="desk" />탁상모드</button>
+        <NoiseButton />
+      </div>
+
+      {asked && (
+        <div className="notice">
+          <p className="small"><span className="strong">{shortName(state.courses.find((c) => c.id === asked.courseId))} {asked.lecture}강</span> 다 들었나요?</p>
+          <button className="btn small" onClick={() => { update((d) => { if (!d.progress[asked.courseId]?.done[asked.lecture]) toggleLecture(d, asked.courseId, asked.lecture, today); }); setAsked(null); toast('진도에 체크했어요.'); }}>완료 체크</button>
+          <button className="btn small quiet" onClick={() => setAsked(null)}>아직</button>
+        </div>
+      )}
+      {desk && <DeskMode onClose={() => setDesk(false)} />}
+    </section>
+  );
+}
+
+function LecturePicker({ subject, value, onChange }: {
+  subject: SubjectId | null; value: { courseId: string; lecture: number } | null; onChange: (v: { courseId: string; lecture: number } | null) => void;
+}) {
+  const { state } = useStore();
+  const list = subject ? lectureCourses(state, subject) : SUBJECTS.flatMap((s) => lectureCourses(state, s.id));
+  if (!list.length) return null;
+  return (
+    <div className="row wrap" style={{ gap: 8 }}>
+      <label className="field" style={{ flex: '1 1 220px', minWidth: 0 }}>인강 듣는 중이면 (선택)
+        <select className="input" value={value?.courseId ?? ''} onChange={(e) => onChange(e.target.value ? { courseId: e.target.value, lecture: nextLecture(state, e.target.value) } : null)}>
+          <option value="">강의 없이 공부</option>
+          {list.map((c) => <option key={c.id} value={c.id}>{SUBJECT_NAME[c.subject]} · {c.teacher} {shortName(c)}</option>)}
+        </select>
+      </label>
+      {value && (
+        <label className="field" style={{ width: 96 }}>강 번호
+          <input className="input num" type="number" inputMode="numeric" min={1} value={value.lecture} onChange={(e) => onChange({ ...value, lecture: Math.max(1, Number(e.target.value) || 1) })} />
+        </label>
+      )}
+      {value && <p className="tiny muted" style={{ flexBasis: '100%' }}>인강을 고르면 다른 앱에서 강의를 봐도 자동 일시정지하지 않아요.</p>}
+    </div>
+  );
+}
+
+function useNoise() {
+  return useSyncExternalStore(onNoise, () => JSON.stringify(noiseState()));
+}
+export function NoiseButton() {
+  const raw = useNoise();
+  const n = JSON.parse(raw) as { kind: NoiseKind | null; volume: number };
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className={`btn quiet${n.kind ? ' active' : ''}`} aria-pressed={!!n.kind} onClick={() => setOpen(true)}><Icon name="sound" />{n.kind ? NOISE_LABEL[n.kind] : '백색소음'}</button>
+      {open && (
+        <Sheet title="백색소음" onClose={() => setOpen(false)}>
+          <div className="stack" style={{ gap: 16 }}>
+            <div className="row wrap" role="group" aria-label="소리 고르기">
+              {(Object.keys(NOISE_LABEL) as NoiseKind[]).map((k) => (
+                <button key={k} className={`btn ${n.kind === k ? '' : 'quiet'}`} aria-pressed={n.kind === k} onClick={() => (n.kind === k ? stopNoise() : playNoise(k))}>{NOISE_LABEL[k]}</button>
+              ))}
+            </div>
+            <label className="field">볼륨
+              <input type="range" min={0} max={1} step={0.05} value={n.volume} onChange={(e) => setNoiseVolume(Number(e.target.value))} />
+            </label>
+            <p className="tiny muted">파일 없이 기기에서 직접 만든 소리라 인터넷이 없어도 됩니다. 아이패드 무음 스위치가 켜져 있으면 안 들릴 수 있어요.</p>
+            {n.kind && <button className="btn quiet" onClick={() => stopNoise()}>끄기</button>}
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+/** 탁상모드: 큰 시계만. 탭 = 일시정지/재개, 길게 누르기 = 종료. 11초마다 위치를 조금씩 옮겨 번인 방지 */
+export function DeskMode({ onClose }: { onClose: () => void }) {
+  const { state, update } = useStore();
+  const now = useNow(true, 1000);
+  const [off, setOff] = useState({ x: 0, y: 0 });
+  const press = useRef<number | undefined>(undefined);
+  const long = useRef(false);
+  const t = state.timer;
+  useEffect(() => {
+    let lock: { release: () => Promise<void> } | null = null;
+    const el = document.documentElement;
+    el.requestFullscreen?.().catch(() => { /* 아이폰 사파리는 전체화면 미지원: 그냥 화면 가득 */ });
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } };
+    const getLock = () => nav.wakeLock?.request('screen').then((l) => { lock = l; }).catch(() => { /* 미지원 */ });
+    void getLock();
+    const vis = () => { if (document.visibilityState === 'visible') void getLock(); };
+    document.addEventListener('visibilitychange', vis);
+    const mv = window.setInterval(() => setOff({ x: Math.round((Math.random() - 0.5) * 48), y: Math.round((Math.random() - 0.5) * 48) }), 11_000);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', key);
+    return () => {
+      window.clearInterval(mv);
+      document.removeEventListener('visibilitychange', vis);
+      window.removeEventListener('keydown', key);
+      void lock?.release().catch(() => {});
+      if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+    };
+  }, [onClose]);
+  const down = () => { long.current = false; press.current = window.setTimeout(() => { long.current = true; onClose(); }, 700); };
+  const up = () => {
+    window.clearTimeout(press.current);
+    if (long.current || !t) return;
+    update((d) => (d.timer?.runningSince ? pauseTimer(d) : resumeTimer(d)));
+  };
+  return (
+    <div className="desk" role="dialog" aria-modal="true" aria-label="탁상모드. 탭하면 일시정지·재개, 길게 누르면 종료"
+      onPointerDown={down} onPointerUp={up} onPointerCancel={() => window.clearTimeout(press.current)} onContextMenu={(e) => e.preventDefault()}>
+      <div className="desk-inner" style={{ transform: `translate(${off.x}px, ${off.y}px)` }}>
+        <p className="desk-subj">{t ? `${SUBJECT_NAME[t.subject]}${t.memo ? ` · ${t.memo}` : ''}` : '타이머가 꺼져 있어요'}</p>
+        <p className="desk-clock num">{fmtClock(timerElapsedMs(state, now))}</p>
+        <p className="desk-hint">{t?.runningSince ? '탭하면 일시정지 · 길게 누르면 나가기' : t ? '일시정지됨 · 탭하면 계속' : '길게 누르면 나가기'}</p>
+      </div>
+    </div>
+  );
+}
+
+/** 한 구간이 9시간을 넘으면: 잠드셨나요? */
+export function LongSessionGuard() {
+  const { state, update, toast } = useStore();
+  const now = useNow(!!state.timer?.runningSince, 30_000);
+  const t = state.timer;
+  if (!t?.runningSince || (t.device && t.device !== deviceId())) return null;
+  if (now - t.runningSince < state.settings.longSessionWarnHours * 3600_000 || t.warnDismissed === t.runningSince) return null;
+  const seen = t.lastSeen ?? t.runningSince;
+  return (
+    <Sheet title="타이머 켜 두고 잠드셨나요?" onClose={() => update((d) => { if (d.timer) d.timer.warnDismissed = d.timer.runningSince ?? undefined; })}>
+      <div className="stack" style={{ gap: 16 }}>
+        <p>{SUBJECT_NAME[t.subject]} 타이머가 {Math.floor((now - t.runningSince) / 3600_000)}시간 넘게 쉬지 않고 돌았어요. 마지막으로 화면을 본 건 {minToHM(new Date(seen).getHours() * 60 + new Date(seen).getMinutes())}이에요.</p>
+        <div className="row wrap">
+          <button className="btn" onClick={() => { update((d) => { endAtLastSeen(d); }); toast(`${minToHM(new Date(seen).getHours() * 60 + new Date(seen).getMinutes())}까지만 기록하고 끝냈어요.`); }}>네, 그때 끝낼게요</button>
+          <button className="btn quiet" onClick={() => update((d) => { if (d.timer) d.timer.warnDismissed = d.timer.runningSince ?? undefined; })}>아니요, 계속 공부 중</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** 하루 타임라인(새벽 5시 ~ 다음 날 5시). 막대를 누르면 메모·강 번호·수정 */
+export function DayTimeline({ day }: { day: ISODate }) {
+  const { state } = useStore();
+  const now = useNow(!!state.timer?.runningSince, 30_000);
+  const [edit, setEdit] = useState<Session | null>(null);
+  const a = dayStartMs(day), b = dayStartMs(addDays(day, 1));
+  const live: Session | null = state.timer?.runningSince && state.timer.runningSince < b
+    ? { id: 'live', subject: state.timer.subject, date: day, start: state.timer.runningSince, end: now, minutes: 0, memo: state.timer.memo } : null;
+  const segs = useMemo(() => [...state.sessions, ...(live ? [live] : [])]
+    .filter((s) => s.end != null || s.manual)
+    .map((s) => {
+      const st = s.end != null ? s.start : s.start;
+      const en = s.end != null ? s.end : sessionEnd(s);
+      return { s, x: Math.max(st, a), y: Math.min(en, b) };
+    })
+    .filter((g) => g.y > g.x && (g.s.end != null || g.s.date === day)), [state.sessions, live?.end, a, b, day]);
+  const untimed = state.sessions.filter((s) => s.end == null && s.date === day && !segs.some((g) => g.s.id === s.id));
+  const H = 24 * 60;
+  const px = 0.75;
+  const first = segs.length ? Math.min(...segs.map((g) => g.x)) : a + 8 * 3600_000;
+  const last = segs.length ? Math.max(...segs.map((g) => g.y)) : a + 18 * 3600_000;
+  // 기록이 있는 구간 앞뒤 1시간만 보여 줘서 화면을 덜 쓰게
+  const top = Math.max(0, Math.floor((first - a) / 3600_000) - 1) * 60;
+  const bottom = Math.min(H, Math.ceil((last - a) / 3600_000) + 1) * 60;
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="dtl" style={{ height: (bottom - top) * px }}>
+        {Array.from({ length: (bottom - top) / 60 + 1 }, (_, i) => top + i * 60).filter((m) => m < bottom).map((m) => (
+          <div key={m} className="dtl-hour" style={{ top: (m - top) * px }}><span className="num">{minToHM(m + 5 * 60)}</span></div>
+        ))}
+        {segs.map(({ s, x, y }) => {
+          const t0 = (x - a) / 60000, t1 = (y - a) / 60000;
+          const h = Math.max(4, (t1 - t0) * px);
+          return (
+            <button key={s.id} className={`dtl-bar${s.id === 'live' ? ' live' : ''}`} style={{ top: (t0 - top) * px, height: h, ['--c' as string]: SUBJECT_COLOR[s.subject] }}
+              onClick={() => s.id !== 'live' && setEdit(s)} aria-label={`${SUBJECT_NAME[s.subject]} ${minToHM(t0 + 300)}–${minToHM(t1 + 300)}${s.memo ? ` ${s.memo}` : ''}${s.id === 'live' ? ' 기록 중' : ' 수정'}`}>
+              {h >= 18 && <span>{SUBJECT_NAME[s.subject]}{s.memo ? ` · ${s.memo}` : ''}{h >= 34 ? ` · ${fmtDuration((t1 - t0))}` : ''}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {untimed.length > 0 && <p className="tiny muted">시각 없이 직접 입력: {untimed.map((s) => `${SUBJECT_NAME[s.subject]} ${fmtDuration(s.minutes)}`).join(', ')}</p>}
+      {!segs.length && !untimed.length && <p className="small muted">{fmtMDW(day)} 기록이 아직 없어요.</p>}
+      {edit && <SessionSheet s={edit} onClose={() => setEdit(null)} />}
+    </div>
+  );
+}
+
+const hmOf = (ts: number) => { const d = new Date(ts); return minToHM(d.getHours() * 60 + d.getMinutes()); };
+/** 공부일 d의 'HH:MM' → 시각(5시 전이면 다음 날 새벽) */
+export function tsOn(d: ISODate, hm: string): number {
+  const m = hmToMin(hm);
+  return dayStartMs(d) + ((m - 300 + 1440) % 1440) * 60000;
+}
+
+export function SessionSheet({ s, onClose }: { s: Session; onClose: () => void }) {
+  const { update, toast } = useStore();
+  const timed = s.end != null;
+  const [subject, setSubject] = useState(s.subject);
+  const [from, setFrom] = useState(hmOf(s.start));
+  const [to, setTo] = useState(timed ? hmOf(s.end!) : '');
+  const [mins, setMins] = useState(String(s.minutes));
+  const [memo, setMemo] = useState(s.memo ?? '');
+  const day = s.date;
+  const save = () => {
+    update((d) => {
+      const x = d.sessions.find((y) => y.id === s.id);
+      if (!x) return;
+      x.subject = subject; x.memo = memo || undefined;
+      if (timed) {
+        const st = tsOn(day, from); let en = tsOn(day, to);
+        if (en <= st) en += 86400_000;
+        x.start = st; x.end = en; x.minutes = Math.round((en - st) / 60000); x.date = studyDay(st);
+      } else x.minutes = Math.max(1, Number(mins) || 0);
+    });
+    toast('기록을 고쳤어요.'); onClose();
+  };
+  return (
+    <Sheet title="공부 기록 수정" onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <label className="field">과목
+          <select className="input" value={subject} onChange={(e) => setSubject(e.target.value as SubjectId)}>
+            {SUBJECTS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </label>
+        {timed ? (
+          <div className="row" style={{ gap: 8 }}>
+            <label className="field" style={{ flex: 1, minWidth: 0 }}>시작<input className="input" type="time" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label className="field" style={{ flex: 1, minWidth: 0 }}>끝<input className="input" type="time" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+          </div>
+        ) : (
+          <label className="field">분<input className="input num" type="number" value={mins} onChange={(e) => setMins(e.target.value)} /></label>
+        )}
+        <label className="field">메모 · 강 번호<input className="input" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="예: 킥오프 12강" /></label>
+        <div className="row wrap">
+          <button className="btn" onClick={save}>저장</button>
+          <button className="btn quiet" onClick={() => { if (confirm('이 기록을 지울까요?')) { update((d) => { d.sessions = d.sessions.filter((x) => x.id !== s.id); }); toast('지웠어요.'); onClose(); } }}><Icon name="trash" />삭제</button>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** 공부시간 직접 입력(시작 시각을 넣으면 타임라인에도 그려짐) */
+export function ManualEntry({ onDone }: { onDone?: () => void }) {
+  const { update, today, toast } = useStore();
+  const [subject, setSubject] = useState<SubjectId>('math');
+  const [date, setDate] = useState<ISODate>(today);
+  const [from, setFrom] = useState('');
+  const [h, setH] = useState('');
+  const [m, setM] = useState('');
+  const [memo, setMemo] = useState('');
+  const add = () => {
+    const minutes = (Number(h) || 0) * 60 + (Number(m) || 0);
+    if (minutes <= 0 || minutes > 16 * 60) { toast('시간을 0분보다 크고 16시간 이하로 입력해 주세요.'); return; }
+    update((d) => {
+      if (from) {
+        const st = tsOn(date, from);
+        d.sessions.push({ id: `m${Date.now()}`, subject, date, start: st, end: st + minutes * 60000, minutes, manual: true, memo: memo || undefined });
+      } else d.sessions.push({ id: `m${Date.now()}`, subject, date, start: Date.now(), minutes, manual: true, memo: memo || undefined });
+    });
+    setH(''); setM(''); setMemo('');
+    toast(`${SUBJECT_NAME[subject]} ${fmtDuration(minutes)} 추가했어요.`);
+    onDone?.();
+  };
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      <div className="form-grid">
+        <label className="field">과목
+          <select className="input" value={subject} onChange={(e) => setSubject(e.target.value as SubjectId)}>
+            {SUBJECTS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </label>
+        <label className="field">날짜<input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+        <label className="field">시작 시각 (선택)<input className="input" type="time" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
+          <label className="field" style={{ flex: 1, minWidth: 0 }}>시간<input className="input num" type="number" inputMode="numeric" min={0} value={h} onChange={(e) => setH(e.target.value)} placeholder="0" /></label>
+          <label className="field" style={{ flex: 1, minWidth: 0 }}>분<input className="input num" type="number" inputMode="numeric" min={0} max={59} value={m} onChange={(e) => setM(e.target.value)} placeholder="0" /></label>
+        </div>
+      </div>
+      <label className="field">메모 (선택)<input className="input" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="예: 킥오프 대수 워크북" /></label>
+      <div className="row"><button className="btn" onClick={add}><Icon name="plus" />추가</button></div>
+    </div>
+  );
+}

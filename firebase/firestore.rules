@@ -1,0 +1,32 @@
+rules_version = '2';
+// 겨울방학 공부 관리 앱 — Firestore 보안 규칙
+// - 문서 이름이 '동기화 코드'의 SHA-256 해시(64자)라서, 코드를 모르면 찾을 수 없다(목록 보기 금지)
+// - spaces: 버전 번호가 1씩만 올라가게 해서 두 기기가 동시에 덮어쓰지 못하게 함
+// - inbox: 캘린더 AI·Claude가 보내는 항목. 상태(status)만 바꿀 수 있음
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /spaces/{sid} {
+      allow get: if sid.size() == 64;
+      allow list, delete: if false;
+      allow create: if sid.size() == 64 && valid() && request.resource.data.rev == 1;
+      allow update: if sid.size() == 64 && valid() && request.resource.data.rev == resource.data.rev + 1;
+      function valid() {
+        return request.resource.data.keys().hasOnly(['rev', 'data', 'device', 'updatedAt'])
+          && request.resource.data.rev is int
+          && request.resource.data.data is string
+          && request.resource.data.data.size() < 1000000;
+      }
+    }
+    match /inbox/{iid}/items/{item} {
+      allow get, list: if iid.size() == 64;
+      allow create: if iid.size() == 64
+        && request.resource.data.keys().hasOnly(['type', 'text', 'from', 'status', 'at'])
+        && request.resource.data.type is string
+        && request.resource.data.text is string && request.resource.data.text.size() < 20000
+        && request.resource.data.status == 'new';
+      allow update: if iid.size() == 64
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'appliedAt']);
+      allow delete: if iid.size() == 64;
+    }
+  }
+}

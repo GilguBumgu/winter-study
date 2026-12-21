@@ -1,5 +1,6 @@
 // 상태를 바꾸는 공통 동작(draft를 직접 수정)
-import { toISO, type ISODate } from './date';
+import { type ISODate } from './date';
+import { studyDay } from './studyday';
 import type { AppState, SubjectId } from '../types';
 
 export function toggleLecture(d: AppState, cid: string, n: number, date: ISODate) {
@@ -21,47 +22,91 @@ export function setBlockDone(d: AppState, date: ISODate, key: string, on: boolea
 }
 
 // ───── 타이머 ─────
+// 돌아가는 동안엔 '구간 시작 시각'만 들고 있고, 멈출 때 [시작, 끝]을 세션으로 저장한다.
 export function timerElapsedMs(d: Pick<AppState, 'timer'>, now = Date.now()): number {
   const t = d.timer;
   if (!t) return 0;
-  return t.accumulatedMs + (t.runningSince ? now - t.runningSince : 0);
+  return t.accumulatedMs + (t.runningSince ? Math.max(0, now - t.runningSince) : 0);
 }
 
-export function stopTimer(d: AppState, now = Date.now()) {
+/** 지금 구간을 at 시각에 닫고 세션으로 저장 */
+function closeSegment(d: AppState, at: number) {
+  const t = d.timer;
+  if (!t?.runningSince) return;
+  const end = Math.max(t.runningSince, at);
+  if (end - t.runningSince >= 1000) {
+    d.sessions.push({
+      id: `s${t.runningSince}`, subject: t.subject, date: studyDay(t.runningSince),
+      start: t.runningSince, end, minutes: Math.round((end - t.runningSince) / 60000),
+      ...(t.courseId ? { courseId: t.courseId } : {}), ...(t.lecture ? { lecture: t.lecture } : {}), ...(t.memo ? { memo: t.memo } : {}),
+    });
+  }
+  t.accumulatedMs += end - t.runningSince;
+  t.runningSince = null;
+}
+
+export function pauseTimer(d: AppState, now = Date.now()) {
+  closeSegment(d, now);
+}
+
+/** 멈춘 뒤 다시 시작(15초 안이면 최대 집중 시간이 이어진다 — 계산은 studyday.ts) */
+export function resumeTimer(d: AppState, now = Date.now()) {
+  const t = d.timer;
+  if (t && !t.runningSince) { t.runningSince = now; t.hiddenAt = null; t.lastSeen = now; t.autoPaused = undefined; }
+}
+
+/** 종료: 이 타이머의 총 시간(분)을 돌려준다 */
+export function stopTimer(d: AppState, now = Date.now()): number {
   const t = d.timer;
   if (!t) return 0;
-  const minutes = Math.round(timerElapsedMs(d, now) / 60000);
-  if (minutes >= 1) {
-    d.sessions.push({ id: `s${now}`, subject: t.subject, date: toISO(new Date(t.firstStart)), start: t.firstStart, minutes });
-  }
+  closeSegment(d, now);
+  const minutes = Math.round(t.accumulatedMs / 60000);
   d.timer = null;
   return minutes;
 }
 
-export function startTimer(d: AppState, subject: SubjectId, now = Date.now()) {
+export interface StartOpts { courseId?: string; lecture?: number; memo?: string; device?: string }
+
+/** 과목을 누르면 바로 시작. 다른 과목이 돌고 있으면 그건 닫고 새로(동시에 1개만) */
+export function startTimer(d: AppState, subject: SubjectId, now = Date.now(), opts: StartOpts = {}) {
   if (d.timer) {
-    if (d.timer.subject === subject) {
-      if (!d.timer.runningSince) d.timer.runningSince = now;
+    if (d.timer.subject === subject && !opts.courseId && !opts.lecture) {
+      resumeTimer(d, now);
       return;
     }
     stopTimer(d, now);
   }
-  d.timer = { subject, runningSince: now, accumulatedMs: 0, firstStart: now };
+  d.timer = { subject, runningSince: now, accumulatedMs: 0, firstStart: now, lastSeen: now, ...opts };
 }
 
-export function pauseTimer(d: AppState, now = Date.now()) {
+/** 화면을 벗어났다가 돌아왔을 때: 기준 초를 넘겼으면 떠난 시각에서 멈춤(떠나 있던 시간은 빠짐) */
+export function applyAway(d: AppState, now: number, limitSec: number): number {
   const t = d.timer;
-  if (!t || !t.runningSince) return;
-  t.accumulatedMs += now - t.runningSince;
-  t.runningSince = null;
+  if (!t?.runningSince || !t.hiddenAt) { if (t) t.hiddenAt = null; return 0; }
+  const away = now - t.hiddenAt;
+  if (limitSec > 0 && !t.courseId && away > limitSec * 1000) {
+    const at = t.hiddenAt;
+    closeSegment(d, at);
+    t.autoPaused = { at, awayMs: away };
+    t.hiddenAt = null;
+    return away;
+  }
+  t.hiddenAt = null;
+  t.lastSeen = now;
+  return 0;
 }
 
-export function resumeTimer(d: AppState, now = Date.now()) {
-  if (d.timer && !d.timer.runningSince) d.timer.runningSince = now;
+/** '잠드셨나요?'에서 '네': 마지막으로 화면을 본 시각에서 끝냄 */
+export function endAtLastSeen(d: AppState) {
+  const t = d.timer;
+  if (!t) return 0;
+  const at = t.lastSeen ?? t.runningSince ?? Date.now();
+  closeSegment(d, at);
+  return stopTimer(d, at);
 }
 
 export function fmtClock(ms: number): string {
-  const s = Math.floor(ms / 1000);
+  const s = Math.floor(Math.max(0, ms) / 1000);
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const ss = s % 60;

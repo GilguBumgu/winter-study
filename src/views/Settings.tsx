@@ -8,7 +8,7 @@ import { PERIOD } from '../data/seed';
 import { fmtMD } from '../lib/date';
 import type { AppState, Settings as S } from '../types';
 import { AcademySettings } from '../components/Academy';
-import { SyncSettings } from '../components/Sync';
+import { ExternalSettings, SyncSettings } from '../components/Sync';
 
 type Pending =
   | { kind: 'update'; data: ProgressUpdate; changes: Change[]; unknown: string[] }
@@ -69,7 +69,12 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
 
       <section className="section">
         <h2>기기 간 동기화</h2>
-        <SyncSettings initialCode={params?.get('sync')} />
+        <SyncSettings initialCode={params?.get('sync')} initialFb={params?.get('fb')} />
+      </section>
+
+      <section className="section">
+        <h2>외부 연결 · 캘린더 AI</h2>
+        <ExternalSettings />
       </section>
 
       <section className="section">
@@ -122,16 +127,25 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
             <label className="field">저녁 시작<input className="input" type="time" value={s.dinnerStart} onChange={(e) => setStr('dinnerStart', e.target.value)} /></label>
             <label className="field">식사 시간(분)<input className="input num" type="number" value={s.mealMinutes} onChange={(e) => setNum('mealMinutes', e.target.value, 30, 180)} /></label>
             <label className="field">배속<input className="input num" type="number" step="0.1" value={s.speed} onChange={(e) => setNum('speed', e.target.value, 1, 2.5)} /></label>
-            <label className="field">수학 하루 강 수<input className="input num" type="number" value={s.mathPerDay} onChange={(e) => setNum('mathPerDay', e.target.value, 1, 6)} /></label>
-            <label className="field">J&B·CROSS OUT 하루 강 수<input className="input num" type="number" value={s.sciPerDay} onChange={(e) => setNum('sciPerDay', e.target.value, 1, 5)} /></label>
+            <label className="field">수학 하루 세트 수<input className="input num" type="number" value={s.mathSetsPerDay} onChange={(e) => setNum('mathSetsPerDay', e.target.value, 1, 3)} /></label>
+            <label className="field">과학 소단원 미지정 시 강 수<input className="input num" type="number" value={s.sciPerDay} onChange={(e) => setNum('sciPerDay', e.target.value, 1, 5)} /></label>
             <label className="field">일요일 보충 최대 강 수<input className="input num" type="number" value={s.sundayCatchup} onChange={(e) => setNum('sundayCatchup', e.target.value, 0, 6)} /></label>
             <label className="field">IDEA 확통 순열과 조합 끝 강<input className="input num" type="number" value={s.ideaStatPermUpTo} onChange={(e) => setNum('ideaStatPermUpTo', e.target.value, 1, 27)} /></label>
             <label className="field">하루 목표 시간<input className="input num" type="number" value={s.dailyTargetHours} onChange={(e) => setNum('dailyTargetHours', e.target.value, 1, 16)} /></label>
             <label className="field">국어·통사 배분 목표일<input className="input" type="date" value={s.spreadTarget} onChange={(e) => setStr('spreadTarget', e.target.value)} /></label>
+            <label className="field">자리 비움 자동 정지(초)<input className="input num" type="number" value={s.idlePauseSec} onChange={(e) => setNum('idlePauseSec', e.target.value, 0, 600)} /></label>
+            <label className="field">'잠드셨나요?' 기준(시간)<input className="input num" type="number" value={s.longSessionWarnHours} onChange={(e) => setNum('longSessionWarnHours', e.target.value, 1, 16)} /></label>
+            <label className="field">화면 테마
+              <select className="input" value={s.theme ?? 'system'} onChange={(e) => update((d) => { d.settings.theme = e.target.value as 'light' | 'dark' | 'system'; })}>
+                <option value="system">기기 설정 따르기</option>
+                <option value="light">밝게</option>
+                <option value="dark">어둡게</option>
+              </select>
+            </label>
           </div>
           <p className="small muted" style={{ marginTop: 16 }}>
-            {s.speed}배속이면 킥오프 대수 1강 ≈ {lectureMin(61)}분, 수학 하루 {s.mathPerDay}강 ≈ {Math.round((lectureMin(60) * s.mathPerDay) / 6) / 10}시간 + 문제풀이.
-            강 수·우선순위 관련 값을 바꾸면 계획표에서 재배치해야 날짜에 반영됩니다.
+            {s.speed}배속이면 킥오프 대수 1강 ≈ {lectureMin(61)}분, 수학 1세트(개념 강 + 문풀 강) ≈ 강의 {lectureMin(60) * 2}분 + 문제풀이로 약 3시간. 과학은 커리큘럼에서 소단원을 나눠 두면 한 번에 소단원 하나씩 배치합니다.
+            자리 비움 0초 = 끔(인강을 골라 둔 타이머는 원래 안 멈춤). 하루 경계는 새벽 5시. 강 수·우선순위 관련 값을 바꾸면 계획표에서 재배치해야 날짜에 반영됩니다.
           </p>
           <div className="row wrap" style={{ marginTop: 12 }}>
             <button className="btn ghost small" onClick={() => go('plan?resched=1')}>재배치하러 가기</button>
@@ -173,7 +187,7 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
         </div>
       </section>
 
-      <p className="tiny muted">글꼴: 구름 산스(구름, SIL OFL 1.1) · SUIT(SUNN, SIL OFL 1.1). 데이터는 이 기기에 저장되고, 동기화를 켜면 같은 코드를 쓰는 기기끼리 서버(Supabase)로 맞춥니다.</p>
+      <p className="tiny muted">글꼴: 구름 산스(구름, SIL OFL 1.1) · SUIT(SUNN, SIL OFL 1.1). 데이터는 이 기기에 저장되고, 동기화를 켜면 같은 코드를 쓰는 기기끼리 Firebase로 맞춥니다.</p>
 
       {pending && (
         <Sheet title={pending.kind === 'update' ? '진도 업데이트 확인' : '백업 불러오기'} onClose={() => setPending(null)}>

@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { loadState, saveNow, saveState } from './storage';
+import { loadProblem, loadState, saveNow, saveState } from './storage';
+import { studyDay } from './lib/studyday';
+import { applyAway } from './lib/actions';
+import { deviceId } from './lib/device';
 import { attachStore, onLocalChange } from './lib/sync';
-import { todayISO, type ISODate } from './lib/date';
+import { type ISODate } from './lib/date';
 import type { AppState } from './types';
 
 interface Store {
@@ -18,7 +21,7 @@ const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(() => loadState());
-  const [today, setToday] = useState(todayISO());
+  const [today, setToday] = useState(() => studyDay(Date.now()));
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
   const latest = useRef(state);
@@ -29,14 +32,40 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // 앱을 닫거나 백그라운드로 보낼 때 바로 저장(아이패드 홈 화면 앱 대비)
   useEffect(() => {
     const flush = () => saveNow(latest.current);
-    const vis = () => { if (document.visibilityState === 'hidden') flush(); else setToday(todayISO()); };
+    const mine = (s: AppState) => !!s.timer?.runningSince && (!s.timer.device || s.timer.device === deviceId());
+    // 자리 비움: 이 기기에서 켠 타이머만, 화면을 벗어난 시각을 적어 두고 돌아왔을 때 판정
+    const vis = () => {
+      if (document.visibilityState === 'hidden') {
+        if (mine(latest.current)) {
+          const s = structuredClone(latest.current); s.timer!.hiddenAt = Date.now();
+          latest.current = s; setState(s);
+        }
+        flush();
+      } else {
+        setToday(studyDay(Date.now()));
+        if (latest.current.timer?.hiddenAt && mine(latest.current)) {
+          setState((prev) => { const s = structuredClone(prev); applyAway(s, Date.now(), s.settings.idlePauseSec); return s; });
+        }
+      }
+    };
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', vis);
-    const t = window.setInterval(() => setToday(todayISO()), 60_000);
+    const t = window.setInterval(() => setToday(studyDay(Date.now())), 60_000);
+    // 앱을 닫았다 다시 열었을 때도 자리 비움 판정
+    if (latest.current.timer?.hiddenAt && mine(latest.current)) setState((prev) => { const s = structuredClone(prev); applyAway(s, Date.now(), s.settings.idlePauseSec); return s; });
+    // 9시간 경고용 '마지막으로 본 시각'(5분에 한 번만 기록)
+    const seen = () => {
+      const t = latest.current.timer;
+      if (t?.runningSince && mine(latest.current) && Date.now() - (t.lastSeen ?? 0) > 300_000) setState((prev) => { const s = structuredClone(prev); if (s.timer) s.timer.lastSeen = Date.now(); return s; });
+    };
+    window.addEventListener('pointerdown', seen);
+    window.addEventListener('keydown', seen);
     return () => {
       window.removeEventListener('pagehide', flush);
       document.removeEventListener('visibilitychange', vis);
       window.clearInterval(t);
+      window.removeEventListener('pointerdown', seen);
+      window.removeEventListener('keydown', seen);
     };
   }, []);
 
@@ -53,8 +82,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const toast = useCallback((msg: string) => {
     setToastMsg(msg);
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToastMsg(null), 2400);
+    toastTimer.current = window.setTimeout(() => setToastMsg(null), Math.max(2400, msg.length * 70));
   }, []);
+
+  useEffect(() => { if (loadProblem) toast(loadProblem); }, [toast]);
 
   // 기기 간 동기화: 다른 기기 데이터가 오면 통째로 바꾸고 바로 저장
   useEffect(() => {

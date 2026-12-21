@@ -6,9 +6,12 @@ import { diffDays, fmtLong, fmtMD, fmtMDW, minToHM, type ISODate } from '../lib/
 import { EXAMS } from '../data/seed';
 import { overdueItems } from '../lib/planner';
 import { fmtClock, setBlockDone, setLectures, startTimer, stopTimer, pauseTimer, resumeTimer, timerElapsedMs, toggleLecture } from '../lib/actions';
-import { Check, Icon, fmtLectures, shortName } from '../components/ui';
+import { Check, Icon, Sheet, fmtLectures, shortName } from '../components/ui';
 import { SUBJECT_NAME, type AppState, type SubjectId } from '../types';
-import { minutesOn } from '../lib/stats';
+import { msOn, dayStartMs, sessionMsOn } from '../lib/studyday';
+import { TodoSection, NewsSection } from '../components/Todos';
+import { ManualEntry } from '../components/Timer';
+import { deviceId } from '../lib/device';
 import { AcademyHomework, AcademyWords } from '../components/Academy';
 
 function mockNumber(state: AppState, today: ISODate): string {
@@ -26,7 +29,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
   const current = blocks.find((b) => b.kind !== 'meal' && nowMin >= b.start && nowMin < b.end);
   const overdue = useMemo(() => overdueItems(state, today), [state, today]);
   const byId = useMemo(() => new Map(state.courses.map((c) => [c.id, c])), [state.courses]);
-  const [showAllTodos, setShowAllTodos] = useState(false);
+  const [manual, setManual] = useState(false);
 
   const nextExam = EXAMS.find((e) => e.date >= today);
   const dday = (d: ISODate) => { const n = diffDays(today, d); return n === 0 ? 'D-day' : n > 0 ? `D-${n}` : `D+${-n}`; };
@@ -34,8 +37,6 @@ export default function Today({ go }: { go: (r: string) => void }) {
   const extra = nextExam && !nextExam.key ? nextExam : null;
 
   const ending = state.courses.filter((c) => !c.hidden && !c.skip && c.endDate && diffDays(today, c.endDate) >= 0 && diffDays(today, c.endDate) <= 7);
-  const todos = state.todos.filter((t) => !t.done).sort((a, b) => (a.due ?? '9') < (b.due ?? '9') ? -1 : 1);
-  const shownTodos = showAllTodos ? todos : todos.slice(0, 4);
 
   const blockSubject = (b: DayBlock): SubjectId | null => b.subject ?? (b.lectures[0] ? byId.get(b.lectures[0].courseId)?.subject ?? null : null);
   const isBlockDone = (b: DayBlock) => {
@@ -52,7 +53,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
 
   const timer = state.timer;
   const elapsed = timerElapsedMs(state, now);
-  const studied = minutesOn(state, today) + (timer ? Math.floor(elapsed / 60000) : 0);
+  const studied = Math.round(msOn(state.sessions, today, timer, now) / 60000);
   const type = dayType(today);
 
   return (
@@ -78,7 +79,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
           <div style={{ flex: '1 1 240px', minWidth: 0 }}>
             {timer ? (
               <>
-                <p className="muted small">{SUBJECT_NAME[timer.subject]} 공부 중{timer.runningSince ? '' : ' · 일시정지'}</p>
+                <p className="muted small">{SUBJECT_NAME[timer.subject]}{timer.memo ? ` · ${timer.memo}` : ''} {timer.runningSince ? '공부 중' : timer.autoPaused ? '· 화면을 벗어나 자동 일시정지' : '· 일시정지'}</p>
                 <p className="display num" style={{ fontSize: 34, marginTop: 2 }}>{fmtClock(elapsed)}</p>
               </>
             ) : current ? (
@@ -108,7 +109,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
                 className="btn"
                 onClick={() => {
                   const s = (current && blockSubject(current)) || 'math';
-                  update((d) => startTimer(d, s));
+                  update((d) => startTimer(d, s, Date.now(), { device: deviceId() }));
                 }}
               >
                 <Icon name="play" />{current && blockSubject(current) ? `${SUBJECT_NAME[blockSubject(current)!]} 타이머 시작` : '타이머 시작'}
@@ -144,41 +145,19 @@ export default function Today({ go }: { go: (r: string) => void }) {
         </section>
       )}
 
-      {todos.length > 0 && (
-        <section className="section" aria-label="할 일">
-          <div className="section-head"><h2>할 일</h2><span className="muted small">{todos.length}개 남음</span></div>
-          <div className="card flush list">
-            {shownTodos.map((t) => {
-              const left = t.due ? diffDays(today, t.due) : null;
-              return (
-                <div key={t.id} className="row" style={{ padding: '6px 16px 6px 6px', alignItems: 'flex-start' }}>
-                  <Check on={t.done} label={`${t.text} 완료`} onToggle={() => update((d) => { const x = d.todos.find((y) => y.id === t.id); if (x) x.done = !x.done; })} />
-                  <div style={{ flex: 1, padding: '10px 0', minWidth: 0 }}>
-                    <p className="strong">{t.text}</p>
-                    <p className="small muted">
-                      {t.due && <span className={`num${left != null && left <= 3 ? ' strong' : ''}`} style={{ color: left != null && left <= 3 ? 'var(--ink)' : undefined }}>
-                        {fmtMD(t.due)}까지{left != null && left >= 0 ? ` · ${left === 0 ? '오늘' : `${left}일 남음`}` : ' · 지남'}
-                      </span>}
-                      {t.due && t.detail ? ' — ' : ''}{t.detail}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {todos.length > 4 && (
-            <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setShowAllTodos((v) => !v)}>
-              {showAllTodos ? '접기' : `${todos.length - 4}개 더 보기`}
-            </button>
-          )}
-        </section>
-      )}
+      <NewsSection />
+
+      <TodoSection />
 
       <section className="section" aria-label="오늘 시간표">
         <div className="section-head">
           <h2>오늘 시간표</h2>
-          <button className="link-btn" onClick={() => go('plan?view=day')}>시간 옮기기</button>
+          <div className="row" style={{ gap: 16 }}>
+            <button className="link-btn" onClick={() => setManual(true)}>공부시간 직접 입력</button>
+            <button className="link-btn" onClick={() => go('plan?view=day')}>시간 옮기기</button>
+          </div>
         </div>
+        {manual && <Sheet title="공부시간 직접 입력" onClose={() => setManual(false)}><ManualEntry onDone={() => setManual(false)} /></Sheet>}
         {blocks.length === 0 ? (
           <div className="card"><p className="muted">{fmtMDW(today)}은 계획 기간(12/21–3/24) 밖이에요.</p></div>
         ) : (
@@ -186,11 +165,11 @@ export default function Today({ go }: { go: (r: string) => void }) {
             {blocks.map((b) => {
               const isNow = current?.key === b.key;
               const done = isBlockDone(b);
-              if (b.kind === 'meal') {
+              if (b.kind === 'meal' || b.kind === 'event') {
                 return (
-                  <div key={b.key} className="blk meal small muted">
-                    <span className="blk-time num">{minToHM(b.start)}–{minToHM(b.end)}</span>
-                    <span className="blk-body">{b.label}</span>
+                  <div key={b.key} className={`blk meal small${b.kind === 'event' ? ' event' : ' muted'}`}>
+                    <span className="blk-time num">{b.end - b.start >= 1440 ? '종일' : `${minToHM(b.start)}–${minToHM(b.end)}`}</span>
+                    <span className="blk-body">{b.kind === 'event' ? <><span className="strong">{b.label}</span><span className="muted"> · {b.sub}</span></> : b.label}</span>
                   </div>
                 );
               }
@@ -207,6 +186,10 @@ export default function Today({ go }: { go: (r: string) => void }) {
                       {b.key === 'mock' ? <span className="muted small" style={{ fontWeight: 400 }}> · {mockNumber(state, today)}</span>
                         : b.sub && <span className="muted small" style={{ fontWeight: 400 }}> · {b.sub}</span>}
                     </p>
+                    {(() => {
+                      const ms = blockActualMs(state, today, b, now);
+                      return ms >= 60000 ? <p className="tiny muted num" style={{ marginTop: 2 }}>실제 {Math.round(ms / 60000)}분 기록</p> : null;
+                    })()}
                     {b.lectures.length > 0 ? (
                       <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
                         {b.lectures.map((it) => {
@@ -228,7 +211,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
                       <button
                         className={`icon-btn${timer?.subject === subj && timer.runningSince ? ' on' : ''}`}
                         aria-label={`${SUBJECT_NAME[subj]} 타이머 시작`}
-                        onClick={() => update((d) => startTimer(d, subj))}
+                        onClick={() => update((d) => startTimer(d, subj, Date.now(), { device: deviceId() }))}
                       >
                         <Icon name="play" />
                       </button>
@@ -243,6 +226,22 @@ export default function Today({ go }: { go: (r: string) => void }) {
       </section>
     </div>
   );
+}
+
+/** 계획 블록에 자동 연결: 블록 시간대에 같은 과목으로 잰 시간 */
+function blockActualMs(state: AppState, day: ISODate, b: DayBlock, now: number): number {
+  const subj = b.subject ?? (b.lectures[0] ? state.courses.find((c) => c.id === b.lectures[0].courseId)?.subject : null);
+  if (!subj) return 0;
+  const base = dayStartMs(day) - 5 * 3600_000;
+  const s0 = base + b.start * 60000, s1 = base + b.end * 60000;
+  let ms = 0;
+  const segs = [...state.sessions];
+  if (state.timer?.runningSince) segs.push({ id: 'live', subject: state.timer.subject, date: day, start: state.timer.runningSince, end: now, minutes: 0 });
+  for (const s of segs) {
+    if (s.subject !== subj || s.end == null || !sessionMsOn(s, day)) continue;
+    ms += Math.max(0, Math.min(s.end, s1) - Math.max(s.start, s0));
+  }
+  return ms;
 }
 
 function VocabInput({ date }: { date: ISODate }) {

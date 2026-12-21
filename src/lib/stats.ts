@@ -1,4 +1,5 @@
 // 진도율·계획 대비 실제·주간 달성률·연속 달성일·학평 준비율
+import { msOn, sessionMsOn } from './studyday';
 import { addDays, mondayOf, type ISODate } from './date';
 import { baselineCounter, doneSet, expectedFinish, isCritical, isPlannable } from './planner';
 import type { AppState, Course, SubjectId } from '../types';
@@ -118,10 +119,24 @@ export function streak(state: AppState, today: ISODate): number {
 
 export function minutesBySubject(state: AppState, from: ISODate, to: ISODate): Record<SubjectId, number> {
   const out: Record<SubjectId, number> = { kor: 0, math: 0, eng: 0, sci: 0, soc: 0 };
-  for (const s of state.sessions) if (s.date >= from && s.date <= to) out[s.subject] += s.minutes;
+  for (let d = from; d <= to; d = addDays(d, 1)) for (const s of state.sessions) out[s.subject] += sessionMsOn(s, d) / 60000;
+  for (const k of Object.keys(out) as SubjectId[]) out[k] = Math.round(out[k]);
   return out;
 }
 
+/** 공부일 d의 기록 시간(분, 새벽 5시 기준으로 나눔) */
 export function minutesOn(state: AppState, d: ISODate): number {
-  return state.sessions.filter((s) => s.date === d).reduce((a, s) => a + s.minutes, 0);
+  return Math.round(msOn(state.sessions, d) / 60000);
+}
+
+/** 강좌 상태: 같은 트랙에서 앞 강좌를 다 끝내면 다음 강좌가 '진행중' */
+export function courseStatus(state: AppState, c: Course): '완강' | '진행중' | '예정' {
+  const total = c.totalLectures ?? 0;
+  const done = doneSet(state, c.id).size;
+  if (total && done >= total) return '완강';
+  if (done > 0) return '진행중';
+  if (!c.track) return '예정';
+  const same = state.courses.filter((x) => x.track === c.track && isPlannable(x) && !x.optional).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const first = same.find((x) => doneSet(state, x.id).size < (x.totalLectures ?? 0));
+  return first?.id === c.id ? '진행중' : '예정';
 }

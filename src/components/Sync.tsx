@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { useStore, useNow } from '../store';
-import { Sheet } from './ui';
+import { Icon, Sheet } from './ui';
 import {
-  deviceName, disconnect, isCodeShape, join, joinLink, normalizeCode, peek, prettyCode, startNew, syncNow, useSync,
-  type SyncSnap,
+  applyInboxDoc, deviceName, disconnect, isCodeShape, join, joinLink, normalizeCode, peek, prettyCode, refreshConfigured,
+  startNew, syncNow, useSync, type SyncSnap,
 } from '../lib/sync';
+import { getFbConfig, parseFbConfig, setFbConfig, unpackFb, type FbConfig } from '../lib/fbconfig';
+import { applyInboxItem, parseInbox } from '../lib/inbox';
+import RULES from '../../firebase/firestore.rules?raw';
 
 const ago = (ms: number) => {
   const s = Math.round((Date.now() - ms) / 1000);
@@ -22,7 +25,6 @@ export function syncLine(s: SyncSnap): string {
   }
 }
 
-/** 사이드바 아래 한 줄 상태 */
 export function SyncBadge() {
   const s = useSync();
   useNow(s.enabled, 30_000);
@@ -48,9 +50,41 @@ function QR({ text }: { text: string }) {
   );
 }
 
-type Confirm = { code: string; device?: string; updated?: string };
+async function copyText(t: string, toast: (m: string) => void, ok: string) {
+  try { await navigator.clipboard.writeText(t); toast(ok); } catch { toast('복사가 막혔어요. 길게 눌러 직접 복사해 주세요.'); }
+}
 
-export function SyncSettings({ initialCode }: { initialCode?: string | null }) {
+/** Firebase 프로젝트 연결(처음 한 번) */
+function FirebaseSetup({ onDone }: { onDone?: () => void }) {
+  const { toast } = useStore();
+  const [text, setText] = useState('');
+  const parsed = text ? parseFbConfig(text) : null;
+  return (
+    <div className="stack" style={{ gap: 14 }}>
+      <ol className="steps small">
+        <li><span className="strong">console.firebase.google.com</span> → 프로젝트 추가(이름 아무거나, 애널리틱스는 꺼도 됨)</li>
+        <li>왼쪽 <span className="strong">빌드 → Firestore Database → 데이터베이스 만들기</span> · 위치 <span className="strong">asia-northeast3 (서울)</span> · 프로덕션 모드</li>
+        <li>Firestore의 <span className="strong">규칙</span> 탭에 아래 규칙을 통째로 붙여 넣고 <span className="strong">게시</span></li>
+        <li>톱니바퀴 <span className="strong">프로젝트 설정 → 내 앱 → 웹(&lt;/&gt;)</span>으로 앱 등록 → 나오는 <code>firebaseConfig</code>를 복사해서 아래에 붙여 넣기</li>
+      </ol>
+      <details>
+        <summary className="small strong">3번에 붙여 넣을 보안 규칙</summary>
+        <pre className="code-block">{RULES}</pre>
+        <button className="btn small quiet" onClick={() => copyText(RULES, toast, '보안 규칙을 복사했어요.')}>규칙 복사</button>
+      </details>
+      <label className="field">firebaseConfig 붙여 넣기
+        <textarea className="input" style={{ minHeight: 120 }} value={text} onChange={(e) => setText(e.target.value)}
+          placeholder={'const firebaseConfig = {\n  apiKey: "…",\n  authDomain: "….firebaseapp.com",\n  projectId: "…",\n  …\n};'} spellCheck={false} />
+      </label>
+      {text && <p className="small">{parsed ? `프로젝트 ${parsed.projectId} 확인됨` : 'apiKey와 projectId를 찾지 못했어요. 중괄호 { } 부분을 통째로 붙여 넣어 주세요.'}</p>}
+      <div className="row"><button className="btn" disabled={!parsed} onClick={() => { setFbConfig(parsed); refreshConfigured(); toast('Firebase를 연결했어요.'); onDone?.(); }}>저장</button></div>
+    </div>
+  );
+}
+
+type Confirm = { code: string; device?: string; fb?: FbConfig | null };
+
+export function SyncSettings({ initialCode, initialFb }: { initialCode?: string | null; initialFb?: string | null }) {
   const s = useSync();
   const { toast } = useStore();
   useNow(s.enabled, 30_000);
@@ -59,21 +93,23 @@ export function SyncSettings({ initialCode }: { initialCode?: string | null }) {
   const [err, setErr] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [showAdd, setShowAdd] = useState(false);
+  const [editFb, setEditFb] = useState(false);
+  const linkFb = initialFb ? unpackFb(initialFb) : null;
 
-  const check = async (raw: string) => {
+  const check = async (raw: string, fbc: FbConfig | null = linkFb) => {
     const code = normalizeCode(raw);
     setErr(null);
     if (!isCodeShape(code)) { setErr('코드는 24자리예요(하이픈은 빼도 됩니다). 다시 확인해 주세요.'); return; }
+    if (!fbc && !getFbConfig()) { setErr('먼저 Firebase 설정을 넣어 주세요(첫 기기에서 만든 QR로 열면 자동으로 들어가요).'); return; }
     setBusy(true);
     try {
-      const h = await peek(code);
+      const h = await peek(code, fbc);
       if (!h) setErr('이 코드로 저장된 데이터가 없어요. 코드를 다시 확인해 주세요.');
-      else setConfirm({ code, device: deviceName(h.device ?? null), updated: h.updated_at });
+      else setConfirm({ code, device: deviceName(h.device ?? null), fb: fbc });
     } catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   };
 
-  // 링크(QR)로 들어오면 바로 확인 창
   useEffect(() => {
     if (initialCode && !s.enabled) void check(initialCode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,11 +134,6 @@ export function SyncSettings({ initialCode }: { initialCode?: string | null }) {
     finally { setBusy(false); }
   };
 
-  const copyLink = async () => {
-    try { await navigator.clipboard.writeText(joinLink(s.code!)); toast('연결 링크를 복사했어요. 폰으로 보내서 열면 됩니다.'); }
-    catch { toast('복사가 막혔어요. 코드를 직접 입력해 주세요.'); }
-  };
-
   if (s.enabled && s.code) {
     return (
       <div className="card stack" style={{ gap: 12 }}>
@@ -111,12 +142,12 @@ export function SyncSettings({ initialCode }: { initialCode?: string | null }) {
           <span className="muted"> · 이 기기 {deviceName(s.device)}{s.remoteDevice && s.remoteDevice !== s.device ? ` · 마지막 변경 ${deviceName(s.remoteDevice)}` : ''}</span>
         </p>
         {s.error && <p className="small strong" role="alert">{s.error}</p>}
-        <p className="small muted">체크·타이머·계획 변경이 1초 안에 서버에 올라가고, 다른 기기는 열려 있으면 바로, 아니면 앱을 열 때 받아요. 인터넷이 끊겨도 그대로 쓰면 되고, 다시 연결되면 자동으로 맞춥니다.</p>
+        <p className="small muted">Firebase로 실시간 동기화 중이에요. 바꾸면 1초 안에 올라가고, 다른 기기는 열려 있으면 바로 바뀌어요. 인터넷이 끊겨도 그대로 쓰면 되고, 다시 연결되면 자동으로 맞춥니다.</p>
         {showAdd && (
           <div className="sync-add">
             <QR text={joinLink(s.code)} />
             <div className="stack" style={{ gap: 8, minWidth: 0 }}>
-              <p className="small">폰·PC 카메라로 QR을 찍거나, 그 기기의 <span className="strong">설정 → 기기 간 동기화</span>에 이 코드를 넣으세요.</p>
+              <p className="small">폰·PC 카메라로 QR을 찍으면 Firebase 설정까지 한 번에 들어가요. 또는 그 기기의 <span className="strong">설정 → 기기 간 동기화</span>에 코드를 넣으세요.</p>
               <p className="sync-code" aria-label="동기화 코드">{prettyCode(s.code)}</p>
               <p className="small muted">코드는 비밀번호처럼 다뤄 주세요. 코드를 아는 사람은 이 데이터를 보고 고칠 수 있어요.</p>
             </div>
@@ -124,22 +155,33 @@ export function SyncSettings({ initialCode }: { initialCode?: string | null }) {
         )}
         <div className="row wrap">
           <button className="btn" onClick={() => setShowAdd((v) => !v)} aria-expanded={showAdd}>{showAdd ? 'QR 닫기' : '다른 기기 추가'}</button>
-          {showAdd && <button className="btn ghost" onClick={copyLink}>연결 링크 복사</button>}
+          {showAdd && <button className="btn ghost" onClick={() => copyText(joinLink(s.code!), toast, '연결 링크를 복사했어요. 폰으로 보내서 열면 됩니다.')}>연결 링크 복사</button>}
           <button className="btn ghost" disabled={s.status === 'syncing'} onClick={() => void syncNow()}>지금 동기화</button>
           <button className="btn quiet" onClick={() => {
-            if (confirm2('이 기기만 동기화를 끕니다. 이 기기의 데이터와 다른 기기·서버 데이터는 그대로 남아요.')) { disconnect(); toast('이 기기의 동기화를 껐어요.'); }
+            if (window.confirm('이 기기만 동기화를 끕니다. 이 기기의 데이터와 다른 기기·서버 데이터는 그대로 남아요.')) { disconnect(); toast('이 기기의 동기화를 껐어요.'); }
           }}>이 기기 연결 끊기</button>
         </div>
       </div>
     );
   }
 
+  const configured = s.configured || !!linkFb;
   return (
     <div className="card stack" style={{ gap: 16 }}>
-      <p className="small muted">아이패드·폰·PC가 같은 진도·계획·공부시간을 실시간으로 함께 씁니다. 처음 한 번, 데이터가 있는 기기에서 시작하고 다른 기기에서 QR이나 코드로 연결하세요.</p>
-      <div className="row wrap">
-        <button className="btn" disabled={busy} onClick={doStart}>{busy && !confirm ? '시작하는 중…' : '이 기기 데이터로 동기화 시작'}</button>
-      </div>
+      <p className="small muted">아이패드·폰·PC가 같은 진도·계획·공부시간을 실시간으로 함께 씁니다(Firebase). 처음 한 번, 데이터가 있는 기기에서 시작하고 다른 기기에서 QR이나 코드로 연결하세요.</p>
+      {!configured || editFb ? (
+        <>
+          <h3>1. Firebase 프로젝트 연결 <span className="muted small" style={{ fontWeight: 400 }}>처음 기기에서 한 번만</span></h3>
+          <FirebaseSetup onDone={() => setEditFb(false)} />
+        </>
+      ) : (
+        <>
+          <p className="small">Firebase 프로젝트 <span className="strong">{(linkFb ?? getFbConfig())?.projectId}</span> <button className="link-btn small" onClick={() => setEditFb(true)}>바꾸기</button></p>
+          <div className="row wrap">
+            <button className="btn" disabled={busy} onClick={doStart}>{busy && !confirm ? '시작하는 중…' : '이 기기 데이터로 동기화 시작'}</button>
+          </div>
+        </>
+      )}
       <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); void check(input); }}>
         <label className="field">이미 시작한 기기가 있으면: 동기화 코드
           <input className="input sync-input" value={input} onChange={(e) => setInput(e.target.value)}
@@ -151,7 +193,7 @@ export function SyncSettings({ initialCode }: { initialCode?: string | null }) {
       {confirm && (
         <Sheet title="이 기기를 연결할까요?" onClose={() => setConfirm(null)}>
           <div className="stack" style={{ gap: 16 }}>
-            <p>이 기기의 지금 데이터가 {confirm.device || '다른 기기'}에서 {confirm.updated ? fmtWhen(confirm.updated) : ''} 저장한 데이터로 <span className="strong">바뀝니다.</span></p>
+            <p>이 기기의 지금 데이터가 {confirm.device || '다른 기기'}에 저장된 데이터로 <span className="strong">바뀝니다.</span></p>
             <p className="small muted">이 기기에서만 따로 기록한 게 있으면, 먼저 설정 → 백업 내보내기로 저장해 두세요.</p>
             <div className="row wrap">
               <button className="btn" disabled={busy} onClick={doJoin}>{busy ? '받는 중…' : '연결하고 데이터 받기'}</button>
@@ -164,9 +206,130 @@ export function SyncSettings({ initialCode }: { initialCode?: string | null }) {
   );
 }
 
-const confirm2 = (m: string) => window.confirm(m);
-function fmtWhen(iso: string) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}에`;
+const EXAMPLE_CAL = {
+  events: [
+    { id: '애플-일정-고유ID', title: '치과', date: '2027-01-12', start: '15:00', end: '16:30', calendar: '개인', busy: true },
+    { id: '애플-일정-고유ID-2', title: '가족 여행', date: '2027-01-23', endDate: '2027-01-24', calendar: '가족', busy: true },
+  ],
+  deleted: ['지운-일정-ID'],
+};
+
+export function aiGuide(fb: FbConfig, iid: string, appUrl: string): string {
+  const url = `https://firestore.googleapis.com/v1/projects/${fb.projectId}/databases/(default)/documents/inbox/${iid}/items?key=${fb.apiKey}`;
+  return `[겨울방학 공부 관리 앱 — 일정·소식 보내는 법]
+내 애플 캘린더 일정이 생기거나 바뀌거나 지워지면, 아래 주소로 바로 보내 줘. 앱이 받자마자 그 시간 공부를 다른 날로 옮겨서 계획을 다시 짜.
+
+■ 방법 1: HTTP POST (가능하면 이걸로)
+POST ${url}
+Content-Type: application/json
+
+{"fields":{
+  "type":{"stringValue":"calendar"},
+  "text":{"stringValue":"<아래 JSON을 한 줄 문자열로>"},
+  "from":{"stringValue":"calendar-ai"},
+  "status":{"stringValue":"new"},
+  "at":{"stringValue":"<보낸 시각 ISO, 예: 2027-01-05T10:00:00+09:00>"}
+}}
+
+text에 넣을 JSON(type이 calendar일 때):
+${JSON.stringify(EXAMPLE_CAL)}
+- id: 애플 캘린더 일정의 고유 ID(같은 id로 다시 보내면 수정으로 처리)
+- 날짜 YYYY-MM-DD, 시각 HH:MM(24시간). 종일 일정은 start/end를 빼고, 여러 날이면 endDate
+- busy:false 면 달력에 표시만 하고 공부 계획은 안 바꿈
+- 지운 일정은 deleted에 id
+- 한 달치를 통째로 맞추고 싶으면 "range":{"from":"2027-01-01","to":"2027-01-31","calendar":"개인"} 를 넣으면 그 기간·캘린더 일정을 events로 교체
+- 캘린더가 여러 개면 calendar에 이름을 꼭 넣어 줘(앱에서 따로 표시)
+
+다른 종류(type):
+- news: {"kind":"delivery|book|teacher|note","title":"IDEA 대수 교재 배송 출발","detail":"CJ대한통운 1234-5678"}
+- todo: {"text":"교재 수령 확인","due":"2027-01-07","detail":"…"}
+- progress: {"source":"megastudy","courses":[{"id":"jnb-master","doneLectures":30,"sitePercent":31}]}
+
+■ 방법 2: POST를 못 하면 링크를 만들어서 나한테 줘(누르면 앱에서 확인하고 반영)
+${appUrl}#/inbox?type=calendar&d=<위 JSON을 encodeURIComponent 한 값>`;
+}
+
+/** 설정: 바깥 연결(캘린더 AI·Claude가 보내는 일정·소식) */
+export function ExternalSettings() {
+  const s = useSync();
+  const { state, update, toast } = useStore();
+  const fb = getFbConfig();
+  const mode = state.settings.inboxMode ?? 'auto';
+  const appUrl = `${location.origin}${import.meta.env.BASE_URL}`;
+  const guide = fb && s.inboxId ? aiGuide(fb, s.inboxId, appUrl) : null;
+  return (
+    <div className="card stack" style={{ gap: 14 }}>
+      <p className="small muted">애플 캘린더를 볼 수 있는 다른 AI나 Claude가 일정 변경·배송·교재 입고·선생님 소식·진도를 이 앱으로 바로 보낼 수 있어요. 들어온 일정과 겹치는 공부는 자동으로 다른 날로 옮겨집니다.</p>
+      {!s.enabled ? (
+        <p className="small">위에서 <span className="strong">기기 간 동기화</span>를 먼저 켜면 보낼 주소가 생겨요. (링크 방식은 지금도 돼요: 아래 안내 참고)</p>
+      ) : (
+        <>
+          <label className="field" style={{ maxWidth: 320 }}>들어온 변경은
+            <select className="input" value={mode} onChange={(e) => update((d) => { d.settings.inboxMode = e.target.value as 'auto' | 'review'; })}>
+              <option value="auto">바로 반영(계획도 자동으로 다시 짬)</option>
+              <option value="review">내가 확인하고 반영</option>
+            </select>
+          </label>
+          {s.pending.length > 0 && (
+            <div className="card flush list">
+              {s.pending.map((p) => (
+                <div key={p.id} className="row small" style={{ padding: '10px 16px', gap: 8 }}>
+                  <span className="strong">{p.type}</span>
+                  <span className="muted ellipsis" style={{ flex: 1 }}>{(p.text ?? '').slice(0, 80)}</span>
+                  <button className="btn small" onClick={() => void applyInboxDoc(p)}>반영</button>
+                  <button className="btn small quiet" onClick={() => void applyInboxDoc(p, 'ignored')}>무시</button>
+                </div>
+              ))}
+            </div>
+          )}
+          {guide && (
+            <>
+              <p className="small">아래 안내문을 통째로 복사해서 캘린더 AI에게 주세요. <span className="muted">주소에 이 앱 전용 비밀 경로가 들어 있으니 다른 데 공유하지 마세요.</span></p>
+              <div className="row wrap">
+                <button className="btn" onClick={() => copyText(guide, toast, '안내문을 복사했어요. 캘린더 AI에게 붙여 넣으세요.')}><Icon name="inbox" />AI에게 줄 안내문 복사</button>
+              </div>
+              <details><summary className="small strong">안내문 미리 보기</summary><pre className="code-block">{guide}</pre></details>
+            </>
+          )}
+        </>
+      )}
+      <p className="tiny muted">최근 반영: {state.news.filter((n) => n.kind === 'calendar' || n.kind === 'progress').slice(-3).map((n) => n.title).join(' · ') || '없음'}</p>
+    </div>
+  );
+}
+
+/** #/inbox?type=calendar&d=… 링크로 들어온 항목 확인·반영 */
+export function InboxImport({ params, go }: { params: URLSearchParams; go: (r: string) => void }) {
+  const { update, today, toast } = useStore();
+  const type = params.get('type') ?? 'calendar';
+  const raw = params.get('d') ?? '';
+  let preview: string | null = null;
+  let error: string | null = null;
+  let parsed: ReturnType<typeof parseInbox> | null = null;
+  try {
+    parsed = parseInbox(`link-${raw.length}-${raw.slice(0, 24)}`, type, raw);
+    const p = parsed.payload as { events?: { title?: string; date?: string; start?: string }[]; title?: string; text?: string };
+    preview = type === 'calendar'
+      ? (p.events ?? []).map((e) => `${e.date} ${e.start ?? '종일'} ${e.title}`).join('\n') || '(일정 없음 · 삭제만)'
+      : p.title ?? p.text ?? JSON.stringify(p);
+  } catch (e) { error = (e as Error).message; }
+  return (
+    <div className="page fade-in">
+      <div className="page-head"><div><h1>받은 항목</h1><p>캘린더 AI가 보낸 링크예요. 확인하고 반영하세요.</p></div></div>
+      <div className="card stack" style={{ gap: 14 }}>
+        {error ? <p className="strong" role="alert">{error}</p> : <pre className="code-block">{preview}</pre>}
+        <div className="row wrap">
+          <button className="btn" disabled={!parsed || !!error} onClick={() => {
+            try {
+              let msg = '';
+              update((d) => { msg = applyInboxItem(d, parsed!, today); });
+              toast(msg || '반영했어요.');
+              go('today');
+            } catch (e) { toast((e as Error).message); }
+          }}>반영하기</button>
+          <button className="btn quiet" onClick={() => go('today')}>취소</button>
+        </div>
+      </div>
+    </div>
+  );
 }

@@ -1,8 +1,9 @@
 // 강의 배치(계획 생성)와 자동 재배치
 import { addDays, eachDay, weekday, type ISODate } from './date';
-import { dayType, type DayType } from './schedule';
+import { dayBlocks, dayType, isFullDay, type DayType } from './schedule';
+import { busyRanges } from './events';
 import { INITIAL_DONE, PERIOD } from '../data/seed';
-import type { AppState, Course, Plan, PlanDays, Settings, TrackId } from '../types';
+import type { AppState, CalEvent, Course, Plan, PlanDays, Settings, TrackId } from '../types';
 
 export const TRACKS: TrackId[] = ['math', 'sci', 'soc', 'kor-ksr', 'kor-ydj'];
 export const TRACK_NAME: Record<TrackId, string> = {
@@ -44,13 +45,13 @@ function available(c: Course, n: number, d: ISODate): boolean {
 function fixedCap(track: TrackId, type: DayType, s: Settings, baselineMode: boolean, d: ISODate): number {
   const pre = d < PERIOD.vacationStart;
   if (track === 'math') {
-    if (type === 'vac') return pre && baselineMode ? 0 : s.mathPerDay;
+    if (isFullDay(type)) return pre && baselineMode ? 0 : Math.max(1, s.mathSetsPerDay ?? 1) * 2;
     if (type === 'school') return baselineMode ? 0 : 1;
     if (type === 'semester') return 1;
     return 0;
   }
   if (track === 'sci') {
-    if (type === 'vac') return pre && baselineMode ? 0 : s.sciPerDay;
+    if (isFullDay(type)) return pre && baselineMode ? 0 : s.sciPerDay;
     if (type === 'school') return baselineMode ? 0 : 1;
     if (type === 'semester') return 1;
     return 0;
@@ -60,7 +61,7 @@ function fixedCap(track: TrackId, type: DayType, s: Settings, baselineMode: bool
 
 function spreadEligible(track: TrackId, d: ISODate): boolean {
   const type = dayType(d);
-  if (type !== 'vac' && type !== 'semester') return false;
+  if (!isFullDay(type) && type !== 'semester') return false;
   const w = weekday(d);
   if (track === 'soc') return true;
   if (track === 'kor-ksr') return w === 2 || w === 4 || w === 5;
@@ -78,6 +79,8 @@ export interface GenerateOptions {
   criticalFirst?: boolean;
   /** 이미 다른 날(오늘 등)에 잡혀 있어 다시 넣지 않을 강 'id#n' */
   exclude?: Set<string>;
+  /** 내 일정: 겹친 블록의 강은 다른 날로 */
+  events?: CalEvent[];
 }
 
 export interface GenerateResult {
@@ -164,12 +167,48 @@ export function generatePlan(
     return n;
   };
 
+  // 묶음 꺼내기: 수학 = 한 강좌의 연속 2강(개념+문풀) 세트, 과학 = 소단원 하나(소단원 끝 강까지)
+  const takeChunk = (track: TrackId, d: ISODate, size: (c: Course, first: number) => number) => {
+    const q = queues[track];
+    const blocked = new Set<string>();
+    for (let i = 0; i < q.length; i++) {
+      const c = byId.get(q[i].courseId)!;
+      if (blocked.has(c.id)) continue;
+      if (!available(c, q[i].n, d)) { blocked.add(c.id); continue; }
+      const want = size(c, q[i].n);
+      let got = 0;
+      while (got < want && i < q.length && q[i].courseId === c.id && available(c, q[i].n, d)) {
+        put(d, q[i]); q.splice(i, 1); got++;
+      }
+      return got;
+    }
+    return 0;
+  };
+  const unitSize = (c: Course, first: number) => {
+    const ends = (c.unitEnds ?? []).filter((e) => e >= first).sort((a, b) => a - b);
+    if (!ends.length) return s.sciPerDay;
+    return Math.min(5, ends[0] - first + 1);
+  };
+
   for (const d of eachDay(opt.from, to)) {
     const type = dayType(d);
+    // 일정 때문에 그 트랙 블록이 통째로 빠진 날은 그 트랙을 건너뜀
+    let alive: Set<string> | null = null;
+    if (!opt.baselineMode && busyRanges(opt.events, d).length) {
+      const bs = dayBlocks(d, s, undefined, opt.events);
+      alive = new Set(bs.map((b) => b.kind === 'catchup' ? 'catchup' : b.track ?? '').filter(Boolean));
+    }
     for (const track of TRACKS) {
+      if (alive && !alive.has(track)) continue;
       if (track === 'math' || track === 'sci') {
         const cap = fixedCap(track, type, s, !!opt.baselineMode, d);
-        if (cap > 0) take(track, d, cap, () => true);
+        if (cap <= 0) continue;
+        if (track === 'math' && isFullDay(type)) {
+          let left = cap;
+          while (left > 0) { const g = takeChunk('math', d, () => Math.min(2, left)); if (!g) break; left -= g; }
+        } else if (track === 'sci' && isFullDay(type)) {
+          takeChunk('sci', d, unitSize);
+        } else take(track, d, cap, () => true);
         continue;
       }
       if (!spreadEligible(track, d)) continue;
@@ -183,7 +222,7 @@ export function generatePlan(
       if (got === 0) take(track, d, 1, (c) => c.mode !== 'spread');
     }
     // 일요일 보충: 기준선보다 뒤처진 강좌만, 우선순위 순으로
-    if (type === 'sun' && counter && !opt.baselineMode && d <= PERIOD.springEnd && s.sundayCatchup > 0) {
+    if (type === 'sun' && (!alive || alive.has('catchup')) && counter && !opt.baselineMode && d <= PERIOD.springEnd && s.sundayCatchup > 0) {
       for (let k = 0; k < s.sundayCatchup; k++) {
         let best: { track: TrackId; it: Item; p: number } | null = null;
         for (const track of TRACKS) {
@@ -225,7 +264,7 @@ export function rebuildPlan(state: AppState, from: ISODate, today: ISODate = fro
     // '내일부터' 재배치일 때 오늘 잡힌 강은 오늘에 그대로 둔다(중복 방지)
     if (d >= today) for (const [cid, ns] of Object.entries(v)) for (const n of ns) exclude.add(`${cid}#${n}`);
   }
-  const res = generatePlan(state.courses, state, state.settings, { from, baseline: state.baseline, baselineInitial: state.baselineInitial, exclude });
+  const res = generatePlan(state.courses, state, state.settings, { from, baseline: state.baseline, baselineInitial: state.baselineInitial, exclude, events: state.events });
   return {
     generatedAt: new Date().toISOString(),
     from,

@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { StoreProvider, useStore } from './store';
+import { StoreProvider, useNow, useStore } from './store';
 import { Icon, type IconName } from './components/ui';
 import Today from './views/Today';
-import { SyncBadge } from './components/Sync';
+import { InboxImport, SyncBadge } from './components/Sync';
+import { LongSessionGuard } from './components/Timer';
 
 const Curriculum = lazy(() => import('./views/Curriculum'));
 const Achievement = lazy(() => import('./views/Achievement'));
@@ -24,10 +25,52 @@ const ROUTES: { id: string; label: string; short: string; icon: IconName }[] = [
 function parseHash(): { route: string; params: URLSearchParams } {
   const h = window.location.hash.replace(/^#\/?/, '');
   const [route, q] = h.split('?');
-  return { route: ROUTES.some((r) => r.id === route) ? route : 'today', params: new URLSearchParams(q ?? '') };
+  return { route: ROUTES.some((r) => r.id === route) || route === 'inbox' ? route : 'today', params: new URLSearchParams(q ?? '') };
+}
+
+/** 현재 시각(12시간제) */
+export function fmt12(ts: number): { ampm: string; hm: string } {
+  const d = new Date(ts);
+  const h = d.getHours();
+  return { ampm: h < 12 ? '오전' : '오후', hm: `${((h + 11) % 12) + 1}:${String(d.getMinutes()).padStart(2, '0')}` };
+}
+
+function TopBar() {
+  const { state, update } = useStore();
+  const now = useNow(true, 1000);
+  const t = fmt12(now);
+  const theme = state.settings.theme ?? 'system';
+  const dark = document.documentElement.dataset.theme === 'dark';
+  return (
+    <div className="topbar">
+      <time className="clock num" dateTime={new Date(now).toISOString()} aria-label={`현재 시각 ${t.ampm} ${t.hm}`}><span>{t.ampm}</span>{t.hm}</time>
+      <button className="icon-btn" aria-label={dark ? '밝은 화면으로' : '어두운 화면으로'} title={theme === 'system' ? '지금은 기기 설정을 따름' : undefined}
+        onClick={() => update((d) => { d.settings.theme = dark ? 'light' : 'dark'; })}>
+        <Icon name={dark ? 'sun' : 'moon'} />
+      </button>
+    </div>
+  );
+}
+
+function useTheme() {
+  const { state } = useStore();
+  const pref = state.settings.theme ?? 'system';
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const dark = pref === 'dark' || (pref === 'system' && mq.matches);
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000000' : '#f5f5f7');
+      try { localStorage.setItem('winter-study:theme', dark ? 'dark' : 'light'); } catch { /* 무시 */ }
+    };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [pref]);
 }
 
 function Shell() {
+  useTheme();
   const [{ route, params }, setLoc] = useState(parseHash);
   const { toastMsg } = useStore();
 
@@ -46,6 +89,7 @@ function Shell() {
     case 'plan': view = <Planner key={params.toString()} params={params} go={go} />; break;
     case 'time': view = <StudyTime />; break;
     case 'books': view = <Books />; break;
+    case 'inbox': view = <InboxImport params={params} go={go} />; break;
     case 'settings': view = <Settings go={go} params={params} />; break;
     default: view = <Today go={go} />;
   }
@@ -62,6 +106,7 @@ function Shell() {
         <SyncBadge />
       </nav>
       <main className="main">
+        <TopBar />
         <Suspense fallback={<div className="page" aria-busy="true" />}>{view}</Suspense>
       </main>
       <nav className="tabbar" aria-label="주 메뉴">
@@ -71,6 +116,7 @@ function Shell() {
           </button>
         ))}
       </nav>
+      <LongSessionGuard />
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </div>
   );

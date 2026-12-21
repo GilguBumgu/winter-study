@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
-import { Bar, Icon, Seg, fmtLectures, pct, shortName } from '../components/ui';
+import { Bar, Icon, Seg, Sheet, fmtLectures, pct, shortName } from '../components/ui';
+import { MonthCal, fmtMonth, monthOf, shiftMonth, type DayMark } from '../components/MonthCal';
+import { PERIOD } from '../data/seed';
 import { courseStat } from '../lib/stats';
-import { baselineCounter, doneSet, isPlannable } from '../lib/planner';
+import { baselineCounter, doneSet, expectedFinish, isPlannable } from '../lib/planner';
 import { fmtMD, type ISODate } from '../lib/date';
 import { toggleLecture } from '../lib/actions';
 import { setDoneCount } from '../lib/progressUpdate';
@@ -89,6 +91,8 @@ function finishText(f: ReturnType<typeof courseStat>['finish']): string | null {
 function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
   const { state, update, today, toast } = useStore();
   const [open, setOpen] = useState(false);
+  const [cal, setCal] = useState(false);
+  const [unitMode, setUnitMode] = useState(false);
   const [totalDraft, setTotalDraft] = useState<string>(c.totalLectures ? String(c.totalLectures) : '');
   const counter = useMemo(() => baselineCounter(state.baseline, state.baselineInitial), [state.baseline]);
   const st = courseStat(state, c, today, counter);
@@ -144,8 +148,14 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
               plannedToday.size ? `오늘 ${fmtLectures([...plannedToday])}` : null,
             ].filter(Boolean).join(' · ')}
           </p>
+          {isPlannable(c) && !c.skip && (
+            <button className="link-btn small" style={{ marginTop: 4 }} onClick={() => setCal(true)}>
+              <Icon name="plan" /> 언제까지 끝내야 하나요?
+            </button>
+          )}
         </div>
       )}
+      {cal && <DeadlineSheet c={c} onClose={() => setCal(false)} />}
 
       {c.note && <p className="small muted" style={{ marginTop: 6 }}>{c.note}</p>}
 
@@ -164,10 +174,13 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
           <div className="lec-grid" role="group" aria-label={`${c.name} 강 번호`}>
             {Array.from({ length: st.total }, (_, i) => i + 1).map((n) => {
               const on = !!prog?.done[n];
+              const ue = !!c.unitEnds?.includes(n);
               return (
-                <button key={n} aria-pressed={on} className={plannedToday.has(n) ? 'planned-today' : undefined}
-                  aria-label={`${shortName(c)} ${n}강${on ? ' 완료' : ''}`}
-                  onClick={() => update((d) => toggleLecture(d, c.id, n, today))}>
+                <button key={n} aria-pressed={unitMode ? ue : on} className={[plannedToday.has(n) && !unitMode && 'planned-today', ue && 'unit-end'].filter(Boolean).join(' ') || undefined}
+                  aria-label={unitMode ? `${n}강에서 소단원 끝${ue ? ' (지정됨)' : ''}` : `${shortName(c)} ${n}강${on ? ' 완료' : ''}${ue ? ' · 소단원 끝' : ''}`}
+                  onClick={() => unitMode
+                    ? update((d) => { const x = d.courses.find((y) => y.id === c.id)!; const set = new Set(x.unitEnds ?? []); if (set.has(n)) set.delete(n); else set.add(n); x.unitEnds = [...set].sort((a, b) => a - b); })
+                    : update((d) => toggleLecture(d, c.id, n, today))}>
                   {n}
                 </button>
               );
@@ -175,7 +188,22 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
           </div>
           <div className="row wrap" style={{ marginTop: 10, gap: 8 }}>
             <AvailableEditor c={c} />
+            {c.track === 'sci' && (
+              <button className="btn small quiet" aria-pressed={unitMode} onClick={() => setUnitMode((v) => !v)}>
+                {unitMode ? '소단원 나누기 끝' : '소단원 나누기'}
+              </button>
+            )}
           </div>
+          {c.track === 'sci' && (
+            <p className="tiny muted" style={{ marginTop: 6 }}>
+              {unitMode
+                ? '각 소단원의 마지막 강([문제편] 바로 앞 강)을 누르세요. 다시 누르면 지워져요. 다 하면 계획표 → 자동 재배치.'
+                : c.unitEnds?.length
+                  ? `소단원 ${c.unitEnds.length}개 지정됨 · 과학 시간마다 소단원 하나씩 배치(오른쪽 굵은 선 = 소단원 끝)`
+                  : '소단원을 나눠 두면 과학 시간마다 소단원 하나(보통 2–3강)씩 배치해요. 아직은 하루 2강으로 계산 중.'}
+            </p>
+          )}
+          {c.track === 'sci' && unitMode && <UnitPaste c={c} onDone={() => setUnitMode(false)} />}
         </div>
       )}
     </div>
@@ -271,5 +299,80 @@ function BulkInput() {
       </div>
       <div className="row"><span className="spacer" /><button className="btn" onClick={save}>저장</button></div>
     </section>
+  );
+}
+
+/** 사이트 강의 목록을 붙여 넣으면 [문제편] 바로 앞 강을 소단원 끝으로 */
+export function parseUnitEnds(text: string): number[] {
+  const ends = new Set<number>();
+  let prev: number | null = null;
+  for (const line of text.split(/\n/)) {
+    const m = line.match(/(\d{1,3})\s*강/) ?? line.match(/^\s*(\d{1,3})[.)\s]/);
+    if (!m) continue;
+    const n = Number(m[1]);
+    if (/문제편/.test(line) && prev != null && prev < n) ends.add(prev);
+    prev = n;
+  }
+  return [...ends].sort((a, b) => a - b);
+}
+
+function UnitPaste({ c, onDone }: { c: Course; onDone: () => void }) {
+  const { update, toast } = useStore();
+  const [text, setText] = useState('');
+  const found = text ? parseUnitEnds(text) : [];
+  return (
+    <div className="stack" style={{ gap: 8, marginTop: 12 }}>
+      <label className="field">또는 사이트 강의 목록을 통째로 붙여 넣기
+        <textarea className="input" style={{ minHeight: 100 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={'24강 [개념편] ...\n25강 [개념편] ...\n26강 [문제편] ...'} />
+      </label>
+      {text && <p className="small">{found.length ? `소단원 끝 ${found.length}개 찾음: ${found.join(', ')}강` : '[문제편] 강을 찾지 못했어요.'}</p>}
+      <div className="row"><button className="btn small" disabled={!found.length} onClick={() => {
+        update((d) => { const x = d.courses.find((y) => y.id === c.id)!; x.unitEnds = found; });
+        toast('소단원을 나눴어요. 계획표 → 자동 재배치를 누르면 반영됩니다.'); onDone();
+      }}>이대로 나누기</button></div>
+    </div>
+  );
+}
+
+/** 이 강좌를 언제까지 끝내야 하는지: 월간 달력에 형광펜 */
+function DeadlineSheet({ c, onClose }: { c: Course; onClose: () => void }) {
+  const { state, today } = useStore();
+  const done = doneSet(state, c.id);
+  const baseDays = Object.keys(state.baseline).filter((d) => state.baseline[d][c.id]).sort();
+  const target = c.mode === 'spread' ? state.settings.spreadTarget : (baseDays[baseDays.length - 1] ?? c.endDate ?? PERIOD.planEnd);
+  const finish = expectedFinish(state, c.id);
+  const [month, setMonth] = useState(monthOf(target)); // 열자마자 형광펜 날짜가 보이게
+  const marks: Record<string, DayMark> = {};
+  for (const [d, v] of Object.entries(state.plan.days)) {
+    const ns = v[c.id];
+    if (!ns) continue;
+    const all = ns.every((n) => done.has(n));
+    marks[d] = { items: [{ text: fmtLectures(ns), tone: all ? 'done' : d < today ? 'late' : 'plan' }] };
+  }
+  (marks[target] ??= {}).hl = true;
+  marks[target].note = '목표';
+  if (typeof finish === 'string' && finish.length === 10) { (marks[finish] ??= {}).ring = true; if (finish !== target) marks[finish].note = '예상 완강'; }
+  if (c.endDate) { (marks[c.endDate] ??= {}); marks[c.endDate].note = marks[c.endDate].note ? `${marks[c.endDate].note} · 수강 종료` : '수강 종료'; }
+  const late = typeof finish === 'string' && finish.length === 10 && finish > target;
+  return (
+    <Sheet title={shortName(c)} onClose={onClose}>
+      <div className="stack" style={{ gap: 14 }}>
+        <p>
+          <span className="strong">{fmtMD(target)}까지</span> 끝내는 게 목표예요.{' '}
+          {finish === 'done' ? '이미 완강했어요.' : finish === 'overflow' ? '지금 계획으로는 3/24 안에 못 끝나요.' : typeof finish === 'string' && finish.length === 10 ? `지금 계획대로면 ${fmtMD(finish)}에 끝나요${late ? ` — ${Math.round((new Date(finish).getTime() - new Date(target).getTime()) / 86400000)}일 늦어요.` : '.'}` : ''}
+        </p>
+        <div className="row">
+          <button className="icon-btn" aria-label="이전 달" onClick={() => setMonth((m) => shiftMonth(m, -1))}><Icon name="chev-l" /></button>
+          <h3 style={{ flex: 1, textAlign: 'center' }}>{fmtMonth(month)}</h3>
+          <button className="icon-btn" aria-label="다음 달" onClick={() => setMonth((m) => shiftMonth(m, 1))}><Icon name="chev-r" /></button>
+        </div>
+        <MonthCal month={month} marks={marks} today={today} maxItems={1} label={`${shortName(c)} ${fmtMonth(month)} 계획`} />
+        <div className="cal-legend">
+          <span><i style={{ background: '#fff35c' }} />목표 완강일</span>
+          <span><i style={{ boxShadow: 'inset 0 0 0 2px var(--blue)', borderColor: 'transparent' }} />예상 완강일</span>
+          <span>숫자 = 그날 들을 강</span>
+        </div>
+      </div>
+    </Sheet>
   );
 }

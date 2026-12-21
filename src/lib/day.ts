@@ -32,7 +32,7 @@ function fallbackText(state: AppState, b: Block): string | undefined {
 }
 
 export function buildDay(state: AppState, date: ISODate): DayBlock[] {
-  const blocks = dayBlocks(date, state.settings, state.blockMoves[date]);
+  const blocks = dayBlocks(date, state.settings, state.blockMoves[date], state.events);
   const plan = state.plan.days[date] ?? {};
   const byId = new Map(state.courses.map((c) => [c.id, c]));
   const items: LecItem[] = [];

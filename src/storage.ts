@@ -35,6 +35,8 @@ export function createInitialState(): AppState {
     vocab: {},
     books: BOOKS.map((b) => ({ ...b })),
     todos: TODOS.map((t) => ({ ...t })),
+    events: [],
+    news: [],
     settings,
   };
   base.baseline = buildBaseline(courses, base, settings);
@@ -61,18 +63,33 @@ function migrate(s: AppState): AppState {
   s.blockDone ??= {};
   s.vocab ??= {};
   s.sessions ??= [];
+  s.events ??= [];
+  s.news ??= [];
   return s;
 }
 
+/** 마지막 loadState에서 저장 데이터가 깨져 있었는지(화면에 안내) */
+export let loadProblem: string | null = null;
+
 export function loadState(): AppState {
+  loadProblem = null;
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
+    raw = localStorage.getItem(KEY);
+  } catch (e) {
+    loadProblem = '이 브라우저 저장소를 읽을 수 없어요(사파리 개인정보 보호 모드일 수 있음). 기록이 저장되지 않을 수 있어요.';
+    console.warn(e);
+  }
+  if (raw) {
+    try {
       const parsed = JSON.parse(raw);
       if (isValidState(parsed)) return migrate(parsed);
+      throw new Error('형식이 맞지 않음');
+    } catch (e) {
+      console.warn('저장된 데이터를 읽지 못해 처음 상태로 시작합니다.', e);
+      try { localStorage.setItem(`${KEY}:broken`, raw); } catch { /* 공간 부족 */ }
+      loadProblem = '저장된 데이터가 깨져 있어서 처음 상태로 시작했어요. 깨진 원본은 따로 보관해 뒀고, 설정 → 백업 가져오기로 되돌릴 수 있어요.';
     }
-  } catch (e) {
-    console.warn('저장된 데이터를 읽지 못해 처음 상태로 시작합니다.', e);
   }
   return createInitialState();
 }

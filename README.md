@@ -1,7 +1,7 @@
 # 겨울방학 공부 관리
 
 2026-12-30 ~ 2027-02-28 겨울·봄방학 동안 인강 커리큘럼, 강의 진도·성취도, 날짜별 계획, 공부시간을 한 화면에서 보고 체크하는 개인용 웹앱(PWA).
-서버 없이 브라우저 `localStorage`에만 저장한다.
+기본은 브라우저 `localStorage`에 저장하고, 원하면 Firebase(Firestore)로 여러 기기를 실시간 동기화한다.
 
 ## 실행
 
@@ -10,14 +10,12 @@ npm install
 npm run dev        # 개발 서버 http://localhost:5173
 npm run build      # 타입 검사 + 배포용 빌드(dist/)
 npm run preview    # 빌드 결과 확인(서비스 워커 포함) http://localhost:4173
+npm test           # 타이머·외부 연결 테스트(Vitest, 한국 시간대)
 ```
 
-## 배포 (Vercel)
+## 배포 (GitHub Pages)
 
-1. 이 저장소를 GitHub에 푸시
-2. vercel.com → Add New → Project → 저장소 선택
-3. Framework Preset: **Vite** (자동 인식). Build Command `npm run build`, Output `dist` 그대로 → Deploy
-4. 아이패드 Safari에서 배포 주소 열기 → 공유 → **홈 화면에 추가**
+`main`에 푸시하면 GitHub Actions가 빌드해 https://gilgubumgu.github.io/winter-study/ 에 올린다. 아이패드 Safari에서 열고 공유 → **홈 화면에 추가**.
 
 ## 구조
 
@@ -52,9 +50,21 @@ npm run preview    # 빌드 결과 확인(서비스 워커 포함) http://localh
 
 구름 산스 Bold(© 구름, SIL OFL 1.1), SUIT Regular·SemiBold(© SUNN, SIL OFL 1.1) — `public/fonts`에 포함(오프라인 사용).
 
-## 기기 간 동기화
+## 기기 간 동기화 (Firebase)
 
-- 서버: Supabase(영어 숙제 앱과 같은 프로젝트)의 `ws_sync` 테이블. 처음 한 번 `supabase/winter-study-sync.sql`을 SQL Editor에서 실행.
-- 앱: 설정 → 기기 간 동기화 → "이 기기 데이터로 동기화 시작" → 다른 기기에서 QR/코드로 연결.
-- 변경은 1초 뒤 업로드, 다른 기기엔 Realtime broadcast로 알림(실패해도 15초 확인·앱 복귀 시 확인).
-- 동시에 고친 경우 3-way 병합(`src/lib/merge.ts`): 강의 체크·세션·할 일은 합치고, 같은 칸 충돌만 마지막으로 올린 기기 값을 따름.
+1. Firebase 콘솔에서 프로젝트 생성 → Firestore Database 만들기(위치 `asia-northeast3`, 프로덕션 모드)
+2. 규칙 탭에 `firebase/firestore.rules` 내용을 붙여 넣고 게시(앱 설정 화면에서도 복사 가능)
+3. 프로젝트 설정 → 웹 앱 추가 → 나온 `firebaseConfig`를 앱 설정 → 기기 간 동기화에 붙여 넣기
+4. "이 기기 데이터로 동기화 시작" → 다른 기기는 QR/링크로 연결(링크에 설정이 같이 들어 있음)
+
+- 문서 위치: `spaces/{sha256(동기화 코드)}`. 코드를 모르면 읽을 수 없고 목록 조회는 막혀 있다.
+- 변경은 트랜잭션으로 올리고(`rev` +1), 다른 기기는 실시간 구독으로 받는다. 동시에 고치면 3-way 병합(`src/lib/merge.ts`).
+- 로컬 테스트: `cd firebase && npx firebase-tools@14 emulators:start --only firestore --project demo-ws`, 브라우저 localStorage `winter-study:fb-emulator`=`127.0.0.1:8080`.
+
+## 외부 연결 (캘린더 AI · Claude)
+
+`inbox/{sha256(코드)}/items`에 문서를 하나 만들면 앱이 받아 반영한다(설정에서 '검토 후 반영'으로 바꿀 수 있음). 형식은 설정 → 외부 연결 → "AI에게 줄 안내문 복사".
+
+- `calendar`: 일정 추가·수정·삭제 → 겹치는 공부 블록을 빼고 오늘 이후 계획을 다시 짬
+- `news`(배송·교재 입고·선생님 소식), `todo`, `progress`(진도 업데이트 JSON과 같은 형식)
+- Firebase가 없을 땐 `#/inbox?type=calendar&d=<JSON>` 링크로도 넣을 수 있다.

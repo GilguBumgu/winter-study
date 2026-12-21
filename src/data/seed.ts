@@ -186,11 +186,14 @@ export const DEFAULT_SETTINGS: Settings = {
   dinnerStart: '17:00',
   mealMinutes: 100,
   speed: 1.5,
-  mathPerDay: 3,
+  mathSetsPerDay: 1,
   sciPerDay: 2,
   sundayCatchup: 3,
   ideaStatPermUpTo: 11,
   dailyTargetHours: 10,
+  idlePauseSec: 30,
+  longSessionWarnHours: 9,
+  theme: 'system',
   spreadTarget: '2027-02-28',
 };
 
@@ -203,15 +206,15 @@ export const PERIOD = {
 };
 
 export const WEEKS: { id: string; label: string; from: ISODate; to: ISODate; note?: string }[] = [
-  { id: 'W0', label: 'W0', from: '2026-12-21', to: '2026-12-27', note: '방학 전 · 강기본 잔여' },
-  { id: 'W1', label: 'W1', from: '2026-12-28', to: '2027-01-03', note: '12/30 방학 · 통사 개강' },
-  { id: 'W2', label: 'W2', from: '2027-01-04', to: '2027-01-10' },
-  { id: 'W3', label: 'W3', from: '2027-01-11', to: '2027-01-17' },
-  { id: 'W4', label: 'W4', from: '2027-01-18', to: '2027-01-24' },
-  { id: 'W5', label: 'W5', from: '2027-01-25', to: '2027-01-31' },
-  { id: 'W6', label: 'W6', from: '2027-02-01', to: '2027-02-07', note: '2/3–8 신규 진도 없음' },
-  { id: 'W7', label: 'W7', from: '2027-02-08', to: '2027-02-14' },
-  { id: 'W8', label: 'W8', from: '2027-02-15', to: '2027-02-21' },
-  { id: 'W9', label: 'W9', from: '2027-02-22', to: '2027-02-28' },
-  { id: 'M3', label: '3월', from: '2027-03-01', to: '2027-03-24', note: '3/24 학평' },
+  { id: 'W0', label: '방학 전 주', from: '2026-12-21', to: '2026-12-27', note: '방학 전 · 강기본 잔여' },
+  { id: 'W1', label: '방학 1주차', from: '2026-12-28', to: '2027-01-03', note: '12/30 방학 · 통사 개강' },
+  { id: 'W2', label: '방학 2주차', from: '2027-01-04', to: '2027-01-10' },
+  { id: 'W3', label: '방학 3주차', from: '2027-01-11', to: '2027-01-17' },
+  { id: 'W4', label: '방학 4주차', from: '2027-01-18', to: '2027-01-24' },
+  { id: 'W5', label: '방학 5주차', from: '2027-01-25', to: '2027-01-31' },
+  { id: 'W6', label: '방학 6주차', from: '2027-02-01', to: '2027-02-07', note: '2/3–8 신규 진도 없음' },
+  { id: 'W7', label: '봄방학 1주차', from: '2027-02-08', to: '2027-02-14' },
+  { id: 'W8', label: '봄방학 2주차', from: '2027-02-15', to: '2027-02-21' },
+  { id: 'W9', label: '봄방학 3주차', from: '2027-02-22', to: '2027-02-28' },
+  { id: 'M3', label: '3월 학평 전', from: '2027-03-01', to: '2027-03-24', note: '3/24 학평' },
 ];

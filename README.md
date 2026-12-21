@@ -51,3 +51,10 @@ npm run preview    # 빌드 결과 확인(서비스 워커 포함) http://localh
 ## 글꼴
 
 구름 산스 Bold(© 구름, SIL OFL 1.1), SUIT Regular·SemiBold(© SUNN, SIL OFL 1.1) — `public/fonts`에 포함(오프라인 사용).
+
+## 기기 간 동기화
+
+- 서버: Supabase(영어 숙제 앱과 같은 프로젝트)의 `ws_sync` 테이블. 처음 한 번 `supabase/winter-study-sync.sql`을 SQL Editor에서 실행.
+- 앱: 설정 → 기기 간 동기화 → "이 기기 데이터로 동기화 시작" → 다른 기기에서 QR/코드로 연결.
+- 변경은 1초 뒤 업로드, 다른 기기엔 Realtime broadcast로 알림(실패해도 15초 확인·앱 복귀 시 확인).
+- 동시에 고친 경우 3-way 병합(`src/lib/merge.ts`): 강의 체크·세션·할 일은 합치고, 같은 칸 충돌만 마지막으로 올린 기기 값을 따름.

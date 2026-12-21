@@ -4,8 +4,8 @@
 import { useSyncExternalStore } from 'react';
 
 // unified-sys의 config.js에 있는 공개(anon) 키. 권한은 서버 RLS가 막으므로 공개돼도 안전한 값.
-const SB_URL = 'https://jbxhatmzflnhqmikcjco.supabase.co';
-const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpieGhhdG16ZmxuaHFtaWtjamNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxNjU5NjUsImV4cCI6MjA5OTc0MTk2NX0.h8HWtW86VEFoSr9rdxF88k72mLwBH0KmSabu3C64vq4';
+export const SB_URL = 'https://jbxhatmzflnhqmikcjco.supabase.co';
+export const SB_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpieGhhdG16ZmxuaHFtaWtjamNvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQxNjU5NjUsImV4cCI6MjA5OTc0MTk2NX0.h8HWtW86VEFoSr9rdxF88k72mLwBH0KmSabu3C64vq4';
 export const HW_APP_URL = 'https://unified-sys.vercel.app/m.html';
 
 const TOKEN_KEY = 'winter-study:academy-token';

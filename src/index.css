@@ -325,3 +325,12 @@ details summary { list-style-position: inside; }
   .blk.meal { grid-template-columns: 104px 1fr; }
   .blk.meal .blk-time { grid-column: auto; }
 }
+
+/* 기기 간 동기화 */
+.sync-badge { margin-top: auto; padding: 16px 12px 0; font-size: 13px; color: var(--ink-56); }
+.sync-badge.warn { color: var(--ink); }
+.sync-add { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 20px; align-items: center; padding: 16px; border: 1px solid var(--hair); border-radius: 12px; }
+.qr { width: 148px; height: 148px; display: block; }
+.sync-code { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 17px; letter-spacing: 0.02em; word-break: break-all; user-select: all; }
+.sync-input { font-family: ui-monospace, 'SF Mono', Menlo, monospace; text-transform: uppercase; }
+@media (max-width: 599px) { .sync-add { grid-template-columns: 1fr; justify-items: start; } }

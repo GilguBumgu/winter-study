@@ -102,6 +102,11 @@ export function exportJSON(s: AppState): string {
   return JSON.stringify({ kind: 'winter-study-backup', exportedAt: new Date().toISOString(), state: s }, null, 2);
 }
 
+/** 다른 기기에서 받은 상태를 검사하고 이 버전에 맞게 채운다 */
+export function normalizeState(x: unknown): AppState | null {
+  return isValidState(x) ? migrate(x) : null;
+}
+
 /** 백업 JSON이면 상태를, 아니면 null */
 export function parseBackup(text: string): AppState | null {
   const obj = JSON.parse(text);

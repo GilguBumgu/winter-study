@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadState, saveNow, saveState } from './storage';
+import { attachStore, onLocalChange } from './lib/sync';
 import { todayISO, type ISODate } from './lib/date';
 import type { AppState } from './types';
 
@@ -23,7 +24,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const latest = useRef(state);
   latest.current = state;
 
-  useEffect(() => { saveState(state); }, [state]);
+  useEffect(() => { saveState(state); onLocalChange(state); }, [state]);
 
   // 앱을 닫거나 백그라운드로 보낼 때 바로 저장(아이패드 홈 화면 앱 대비)
   useEffect(() => {
@@ -54,6 +55,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToastMsg(null), 2400);
   }, []);
+
+  // 기기 간 동기화: 다른 기기 데이터가 오면 통째로 바꾸고 바로 저장
+  useEffect(() => {
+    attachStore(() => latest.current, (s) => { latest.current = s; saveNow(s); setState(s); }, toast);
+  }, [toast]);
 
   return <Ctx.Provider value={{ state, update, replace, today, toast, toastMsg }}>{children}</Ctx.Provider>;
 }

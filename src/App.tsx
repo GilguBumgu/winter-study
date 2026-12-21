@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { StoreProvider, useStore } from './store';
 import { Icon, type IconName } from './components/ui';
 import Today from './views/Today';
+import { SyncBadge } from './components/Sync';
 
 const Curriculum = lazy(() => import('./views/Curriculum'));
 const Achievement = lazy(() => import('./views/Achievement'));
@@ -45,7 +46,7 @@ function Shell() {
     case 'plan': view = <Planner key={params.toString()} params={params} go={go} />; break;
     case 'time': view = <StudyTime />; break;
     case 'books': view = <Books />; break;
-    case 'settings': view = <Settings go={go} />; break;
+    case 'settings': view = <Settings go={go} params={params} />; break;
     default: view = <Today go={go} />;
   }
 
@@ -58,6 +59,7 @@ function Shell() {
             <Icon name={r.icon} />{r.label}
           </button>
         ))}
+        <SyncBadge />
       </nav>
       <main className="main">
         <Suspense fallback={<div className="page" aria-busy="true" />}>{view}</Suspense>

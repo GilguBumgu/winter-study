@@ -8,12 +8,13 @@ import { PERIOD } from '../data/seed';
 import { fmtMD } from '../lib/date';
 import type { AppState, Settings as S } from '../types';
 import { AcademySettings } from '../components/Academy';
+import { SyncSettings } from '../components/Sync';
 
 type Pending =
   | { kind: 'update'; data: ProgressUpdate; changes: Change[]; unknown: string[] }
   | { kind: 'backup'; data: AppState };
 
-export default function Settings({ go }: { go: (r: string) => void }) {
+export default function Settings({ go, params }: { go: (r: string) => void; params?: URLSearchParams }) {
   const { state, update, replace, today, toast } = useStore();
   const [text, setText] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
@@ -64,7 +65,12 @@ export default function Settings({ go }: { go: (r: string) => void }) {
 
   return (
     <div className="page fade-in">
-      <div className="page-head"><div><h1>설정</h1><p>백업·진도 업데이트·시간표 기준값.</p></div></div>
+      <div className="page-head"><div><h1>설정</h1><p>동기화·백업·진도 업데이트·시간표 기준값.</p></div></div>
+
+      <section className="section">
+        <h2>기기 간 동기화</h2>
+        <SyncSettings initialCode={params?.get('sync')} />
+      </section>
 
       <section className="section">
         <h2>영어 숙제 앱 연결</h2>
@@ -167,7 +173,7 @@ export default function Settings({ go }: { go: (r: string) => void }) {
         </div>
       </section>
 
-      <p className="tiny muted">글꼴: 구름 산스(구름, SIL OFL 1.1) · SUIT(SUNN, SIL OFL 1.1). 데이터는 이 기기의 브라우저에만 저장됩니다.</p>
+      <p className="tiny muted">글꼴: 구름 산스(구름, SIL OFL 1.1) · SUIT(SUNN, SIL OFL 1.1). 데이터는 이 기기에 저장되고, 동기화를 켜면 같은 코드를 쓰는 기기끼리 서버(Supabase)로 맞춥니다.</p>
 
       {pending && (
         <Sheet title={pending.kind === 'update' ? '진도 업데이트 확인' : '백업 불러오기'} onClose={() => setPending(null)}>

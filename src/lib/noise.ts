@@ -6,10 +6,11 @@ let ctx: AudioContext | null = null;
 let src: AudioBufferSourceNode | null = null;
 let gain: GainNode | null = null;
 let cur: NoiseKind | null = null;
+let yt: string | null = null; // 재생 중인 유튜브 영상 id
 let vol = 0.4;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
-export const noiseState = () => ({ kind: cur, volume: vol });
+export const noiseState = () => ({ kind: cur, yt, volume: vol });
 export function onNoise(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
 
 function buffer(c: AudioContext, kind: NoiseKind): AudioBuffer {
@@ -34,6 +35,7 @@ export function playNoise(kind: NoiseKind) {
     ctx ??= new AudioContext();
     void ctx.resume();
     stopNoise(false);
+    yt = null;
     gain = ctx.createGain();
     gain.gain.value = vol;
     src = ctx.createBufferSource();
@@ -57,11 +59,55 @@ export function stopNoise(notify = true) {
   try { src?.stop(); } catch { /* 이미 멈춤 */ }
   src?.disconnect(); gain?.disconnect();
   src = null; gain = null; cur = null;
-  if (notify) emit();
+  if (notify) { yt = null; emit(); }
 }
 
 export function setNoiseVolume(v: number) {
   vol = Math.max(0, Math.min(1, v));
   if (gain) gain.gain.value = vol;
   emit();
+}
+
+// ── 유튜브 소리: 공식 임베드 플레이어로 재생(파일을 내려받지 않음) ──
+export type YtSound = { id: string; title: string };
+const YT_KEY = 'winter-study:yt-sounds';
+const YT_DEFAULT: YtSound[] = [{ id: 'Klh683_rUmw', title: '유튜브 공부 소리' }];
+export function ytSounds(): YtSound[] {
+  try { const v = JSON.parse(localStorage.getItem(YT_KEY) ?? 'null'); if (Array.isArray(v)) return v; } catch { /* 기본값 */ }
+  return YT_DEFAULT;
+}
+export function saveYtSounds(list: YtSound[]) { localStorage.setItem(YT_KEY, JSON.stringify(list)); emit(); }
+
+/** youtu.be/ID, youtube.com/watch?v=ID, /shorts/ID, /live/ID, /embed/ID 또는 ID 그대로 */
+export function parseYtId(input: string): string | null {
+  const t = input.trim();
+  if (/^[\w-]{11}$/.test(t)) return t;
+  try {
+    const u = new URL(t);
+    const host = u.hostname.replace(/^(www|m|music)\./, '');
+    if (host === 'youtu.be') return /^[\w-]{11}$/.test(u.pathname.slice(1, 12)) ? u.pathname.slice(1, 12) : null;
+    if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+      const v = u.searchParams.get('v');
+      if (v && /^[\w-]{11}$/.test(v)) return v;
+      const m = u.pathname.match(/^\/(?:shorts|live|embed)\/([\w-]{11})/);
+      return m ? m[1] : null;
+    }
+  } catch { /* 주소 아님 */ }
+  return null;
+}
+
+export function playYt(id: string) {
+  stopNoise(false);
+  yt = id;
+  emit();
+}
+
+/** 제목은 브라우저에서 oEmbed로 한 번 가져와 저장(실패하면 기본 이름 유지) */
+export async function fetchYtTitle(id: string): Promise<string | null> {
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`);
+    if (!r.ok) return null;
+    const j = (await r.json()) as { title?: string };
+    return j.title?.trim() || null;
+  } catch { return null; }
 }

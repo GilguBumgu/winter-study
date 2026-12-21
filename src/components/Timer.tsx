@@ -7,7 +7,7 @@ import { addDays, fmtDuration, fmtMDW, hmToMin, minToHM, type ISODate } from '..
 import { currentFocusMs, dayStartMs, maxFocusMs, msOn, sessionEnd, studyDay } from '../lib/studyday';
 import { doneSet } from '../lib/planner';
 import { deviceId } from '../lib/device';
-import { NOISE_LABEL, noiseState, onNoise, playNoise, setNoiseVolume, stopNoise, type NoiseKind } from '../lib/noise';
+import { NOISE_LABEL, fetchYtTitle, noiseState, onNoise, parseYtId, playNoise, playYt, saveYtSounds, setNoiseVolume, stopNoise, ytSounds, type NoiseKind } from '../lib/noise';
 import { SUBJECTS, SUBJECT_COLOR, SUBJECT_NAME, type AppState, type Session, type SubjectId } from '../types';
 
 const lectureCourses = (state: AppState, subj: SubjectId) =>
@@ -139,32 +139,101 @@ function LecturePicker({ subject, value, onChange }: {
 }
 
 function useNoise() {
-  return useSyncExternalStore(onNoise, () => JSON.stringify(noiseState()));
+  const raw = useSyncExternalStore(onNoise, () => JSON.stringify(noiseState()));
+  return JSON.parse(raw) as { kind: NoiseKind | null; yt: string | null; volume: number };
 }
 export function NoiseButton() {
-  const raw = useNoise();
-  const n = JSON.parse(raw) as { kind: NoiseKind | null; volume: number };
+  const { toast } = useStore();
+  const n = useNoise();
   const [open, setOpen] = useState(false);
+  const [link, setLink] = useState('');
+  const [, bump] = useState(0);
+  const list = ytSounds();
+  const playing = n.kind ? NOISE_LABEL[n.kind] : n.yt ? (list.find((x) => x.id === n.yt)?.title ?? '유튜브 소리') : null;
+  // 기본으로 넣어 둔 영상 이름을 한 번 받아 오기
+  useEffect(() => {
+    if (!open) return;
+    const unnamed = list.filter((x) => x.title === '유튜브 공부 소리');
+    unnamed.forEach((x) => void fetchYtTitle(x.id).then((t) => {
+      if (t) { saveYtSounds(ytSounds().map((y) => (y.id === x.id ? { ...y, title: t } : y))); bump((v) => v + 1); }
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const add = async () => {
+    const id = parseYtId(link);
+    if (!id) { toast('유튜브 주소를 확인해 주세요.'); return; }
+    if (list.some((x) => x.id === id)) { playYt(id); setLink(''); return; }
+    saveYtSounds([...list, { id, title: '유튜브 소리' }]);
+    setLink('');
+    playYt(id);
+    const t = await fetchYtTitle(id);
+    if (t) saveYtSounds(ytSounds().map((y) => (y.id === id ? { ...y, title: t } : y)));
+  };
   return (
     <>
-      <button className={`btn quiet${n.kind ? ' active' : ''}`} aria-pressed={!!n.kind} onClick={() => setOpen(true)}><Icon name="sound" />{n.kind ? NOISE_LABEL[n.kind] : '백색소음'}</button>
+      <button className={`btn quiet${playing ? ' active' : ''}`} aria-pressed={!!playing} onClick={() => setOpen(true)}><Icon name="sound" /><span className="clip">{playing ?? '백색소음'}</span></button>
       {open && (
         <Sheet title="백색소음" onClose={() => setOpen(false)}>
-          <div className="stack" style={{ gap: 16 }}>
-            <div className="row wrap" role="group" aria-label="소리 고르기">
-              {(Object.keys(NOISE_LABEL) as NoiseKind[]).map((k) => (
-                <button key={k} className={`btn ${n.kind === k ? '' : 'quiet'}`} aria-pressed={n.kind === k} onClick={() => (n.kind === k ? stopNoise() : playNoise(k))}>{NOISE_LABEL[k]}</button>
-              ))}
+          <div className="stack" style={{ gap: 18 }}>
+            <div className="stack" style={{ gap: 8 }}>
+              <h3 className="small strong">기기에서 만든 소리</h3>
+              <div className="row wrap" role="group" aria-label="소리 고르기">
+                {(Object.keys(NOISE_LABEL) as NoiseKind[]).map((k) => (
+                  <button key={k} className={`btn ${n.kind === k ? '' : 'quiet'}`} aria-pressed={n.kind === k} onClick={() => (n.kind === k ? stopNoise() : playNoise(k))}>{NOISE_LABEL[k]}</button>
+                ))}
+              </div>
+              <label className="field">볼륨
+                <input type="range" min={0} max={1} step={0.05} value={n.volume} onChange={(e) => setNoiseVolume(Number(e.target.value))} />
+              </label>
+              <p className="tiny muted">인터넷이 없어도 나요. 아이패드 무음 스위치가 켜져 있으면 안 들릴 수 있어요.</p>
             </div>
-            <label className="field">볼륨
-              <input type="range" min={0} max={1} step={0.05} value={n.volume} onChange={(e) => setNoiseVolume(Number(e.target.value))} />
-            </label>
-            <p className="tiny muted">파일 없이 기기에서 직접 만든 소리라 인터넷이 없어도 됩니다. 아이패드 무음 스위치가 켜져 있으면 안 들릴 수 있어요.</p>
-            {n.kind && <button className="btn quiet" onClick={() => stopNoise()}>끄기</button>}
+            <div className="stack" style={{ gap: 8 }}>
+              <h3 className="small strong">유튜브</h3>
+              <div className="card flush list">
+                {list.map((x) => (
+                  <div key={x.id} className="yt-row">
+                    <button className="yt-play" aria-pressed={n.yt === x.id} onClick={() => (n.yt === x.id ? stopNoise() : playYt(x.id))}>
+                      <Icon name={n.yt === x.id ? 'pause' : 'play'} /><span>{x.title}</span>
+                    </button>
+                    <button className="icon-btn" aria-label={`${x.title} 목록에서 빼기`} onClick={() => { if (n.yt === x.id) stopNoise(); saveYtSounds(list.filter((y) => y.id !== x.id)); bump((v) => v + 1); }}><Icon name="trash" /></button>
+                  </div>
+                ))}
+                {list.length === 0 && <p className="muted small" style={{ padding: '14px 20px' }}>저장한 영상이 없어요.</p>}
+              </div>
+              <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); void add(); }}>
+                <input className="input" style={{ flex: 1, minWidth: 0 }} value={link} onChange={(e) => setLink(e.target.value)} placeholder="유튜브 링크 붙여 넣기" aria-label="유튜브 링크" inputMode="url" />
+                <button className="btn" type="submit"><Icon name="plus" />추가</button>
+              </form>
+              <p className="tiny muted">유튜브 소리는 인터넷이 필요하고, 화면 아래 작은 플레이어로 재생돼요. 볼륨은 플레이어와 기기 버튼으로 맞춰 주세요. 소리가 안 나면 플레이어의 재생 버튼을 한 번 눌러 주세요.</p>
+            </div>
+            {playing && <button className="btn quiet" onClick={() => stopNoise()}>끄기</button>}
           </div>
         </Sheet>
       )}
     </>
+  );
+}
+
+/** 유튜브 소리 미니 플레이어: 화면을 옮겨도 계속 재생되도록 앱 바닥에 한 번만 둔다 */
+export function YtDock() {
+  const n = useNoise();
+  // 플레이어가 있는 동안엔 본문·토스트를 그 높이만큼 올려서 가리지 않게
+  useEffect(() => {
+    document.body.classList.toggle('has-yt', !!n.yt);
+    return () => document.body.classList.remove('has-yt');
+  }, [n.yt]);
+  if (!n.yt) return null;
+  const title = ytSounds().find((x) => x.id === n.yt)?.title ?? '유튜브 소리';
+  const src = `https://www.youtube-nocookie.com/embed/${n.yt}?autoplay=1&loop=1&playlist=${n.yt}&playsinline=1&rel=0`;
+  return (
+    <div className="yt-dock" role="region" aria-label="유튜브 소리 플레이어">
+      <iframe key={n.yt} src={src} title={title} allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" />
+      <div className="yt-dock-info">
+        <span className="tiny muted">유튜브 소리</span>
+        <span className="small clip2">{title}</span>
+      </div>
+      <button className="icon-btn" aria-label="유튜브 소리 끄기" onClick={() => stopNoise()}><Icon name="close" /></button>
+    </div>
   );
 }
 

@@ -3,7 +3,7 @@ import { StoreProvider, useNow, useStore } from './store';
 import { Icon, type IconName } from './components/ui';
 import Today from './views/Today';
 import { InboxImport, SyncBadge } from './components/Sync';
-import { LongSessionGuard } from './components/Timer';
+import { LongSessionGuard, YtDock } from './components/Timer';
 
 const Curriculum = lazy(() => import('./views/Curriculum'));
 const Achievement = lazy(() => import('./views/Achievement'));
@@ -117,6 +117,7 @@ function Shell() {
         ))}
       </nav>
       <LongSessionGuard />
+      <YtDock />
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </div>
   );

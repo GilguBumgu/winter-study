@@ -97,7 +97,7 @@ function Shell() {
   return (
     <div className="app">
       <nav className="sidebar" aria-label="주 메뉴">
-        <div className="brand">겨울방학 공부 관리<span>12/30 – 2/28 · 3/24 학평</span></div>
+        <div className="brand"><img className="brand-mark" src={`${import.meta.env.BASE_URL}icons/logo-mark.png`} alt="" width={40} height={40} /><div>겨울방학 공부 관리<span>12/30 – 2/28 · 3/24 학평</span></div></div>
         {ROUTES.map((r) => (
           <button key={r.id} className="nav-item" aria-current={route === r.id ? 'page' : undefined} onClick={() => go(r.id)}>
             <Icon name={r.icon} />{r.label}

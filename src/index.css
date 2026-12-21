@@ -585,3 +585,15 @@ textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; 
 .req-status.st-working { color: var(--blue); font-weight: 600; }
 .req-status.st-done, .req-status.st-applied { color: var(--ink); font-weight: 600; }
 .req-status.st-error { color: #c4332b; font-weight: 600; }
+
+/* 오늘 공부 마무리 */
+.wrap-h { font-size: 13px; font-weight: 600; color: var(--ink-56); letter-spacing: .02em; margin-bottom: 10px; }
+.wrap-list { border: 1px solid var(--hair); border-radius: var(--r-md, 12px); }
+.wrap-list > .row { padding: 10px 14px; gap: 12px; }
+.wrap-field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.review-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 20px; min-height: 52px; border: 0; background: none; color: inherit; text-align: left; font: inherit; }
+.review-row svg { width: 16px; height: 16px; color: var(--ink-56); flex: none; }
+.review-body { padding: 0 20px 14px 116px; display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 520px) { .review-body { padding-left: 20px; } }
+.self-seg .seg { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; border-radius: 14px; }
+.self-seg .seg button { padding: 8px 4px; min-height: 44px; white-space: normal; word-break: keep-all; line-height: 1.2; font-size: 14px; border-radius: 12px; }

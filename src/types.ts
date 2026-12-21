@@ -217,7 +217,34 @@ export interface AppState {
   patches?: string[];
   /** 워드마스터 스스로 하기 계획(학원 진도에 워드마스터가 없을 때) */
   wordMaster?: WordMaster;
+  /** 오늘 공부 마무리 기록(날짜별) */
+  reviews?: Record<ISODate, DayReview>;
   settings: Settings;
+}
+
+/** 오늘 공부 마무리: 한 것 정리 · 바뀐 계획 · 평가 */
+export interface DayReview {
+  at: string;
+  minutes: number;
+  target: number;
+  bySubject: Partial<Record<SubjectId, number>>;
+  planned: number;
+  done: number;
+  /** 계획에 없던 강을 앞당겨 들은 수 */
+  ahead: number;
+  blocksDone: number;
+  blocksTotal: number;
+  /** 못 들어서 다른 날로 옮긴 강: 강좌 → [강 번호, 옮긴 날] */
+  moved: { courseId: string; n: number; to: ISODate | null }[];
+  /** 예상 완강일 변화 */
+  finish: { courseId: string; before: string; after: string }[];
+  /** 자동 평가 점수(0–100) */
+  score: number;
+  /** 스스로 평가 1–5 */
+  self?: number;
+  good?: string;
+  bad?: string;
+  tomorrow?: string;
 }
 
 /** 워드마스터: 앞 번호부터 하루에 뜻 n개·철자 n개, 못 끝낸 건 다음 날 그대로 */

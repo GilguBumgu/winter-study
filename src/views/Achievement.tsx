@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { ReviewHistory } from '../components/Wrapup';
 import { useStore } from '../store';
 import { Bar, pct, shortName, signed } from '../components/ui';
 import { courseStat, examReadiness, streak, subjectProgress, weeklyRate } from '../lib/stats';
@@ -65,6 +66,7 @@ export default function Achievement() {
 
       <TodaySummary />
       <Grass />
+      <ReviewHistory />
 
       <section className="section">
         <h2>과목별 진도</h2>

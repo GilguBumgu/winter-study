@@ -13,6 +13,7 @@ import { TodoSection, NewsSection } from '../components/Todos';
 import { DictButton, ManualEntry } from '../components/Timer';
 import { deviceId } from '../lib/device';
 import { AcademyHomework, AcademyWords, WordMasterBlock } from '../components/Academy';
+import { WrapupSection } from '../components/Wrapup';
 
 function mockNumber(state: AppState, today: ISODate): string {
   const n = Object.entries(state.blockDone).filter(([d, v]) => d < today && v.mock).length + 1;
@@ -226,6 +227,8 @@ export default function Today({ go }: { go: (r: string) => void }) {
           </div>
         )}
       </section>
+
+      <WrapupSection />
     </div>
   );
 }

@@ -100,14 +100,8 @@ export function TimerPanel() {
         {timer && <button className="btn" onClick={stop}><Icon name="stop" />종료</button>}
         <button className="btn quiet" onClick={() => setDesk(true)}><Icon name="desk" />탁상모드</button>
         <NoiseButton />
-        {timer?.runningSince && timer.subject === 'eng' && (
-          <a className="btn quiet" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer"
-            onClick={() => update((d) => markDict(d, Date.now()))}><Icon name="book" />사전 사용하기</a>
-        )}
+        <DictButton />
       </div>
-      {timer?.runningSince && timer.subject === 'eng' && (
-        <p className="tiny muted" style={{ marginTop: -8 }}>사전을 보는 동안은 화면을 떠나도 영어 공부시간으로 계속 셉니다(한 번에 {DICT_MAX_MIN}분까지).</p>
-      )}
 
       {asked && (
         <div className="notice">
@@ -484,5 +478,26 @@ export function ManualEntry({ onDone }: { onDone?: () => void }) {
       <label className="field">메모 (선택)<input className="input" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="예: 킥오프 대수 워크북" /></label>
       <div className="row"><button className="btn" onClick={add}><Icon name="plus" />추가</button></div>
     </div>
+  );
+}
+
+/** 네이버 영어사전 열기. 영어 타이머(또는 타이머 없음)면 영어 타이머를 켜고, 다녀오는 시간을 공부로 인정 */
+export function DictButton({ dark = false }: { dark?: boolean }) {
+  const { state, update, toast } = useStore();
+  const t = state.timer;
+  const other = !!t?.runningSince && t.subject !== 'eng';
+  return (
+    <a className={`btn ${dark ? 'on-dark-ghost' : 'quiet'}`} href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer"
+      title={other ? '영어 타이머일 때만 공부시간으로 인정돼요' : `다녀오는 시간도 영어 공부로 인정(한 번에 ${DICT_MAX_MIN}분까지)`}
+      onClick={() => {
+        if (other) { toast(`지금은 ${SUBJECT_NAME[t!.subject]} 타이머라 사전 시간은 따로 안 세요.`); return; }
+        update((d) => {
+          if (!d.timer) startTimer(d, 'eng', Date.now(), { device: deviceId() });
+          else if (!d.timer.runningSince) resumeTimer(d);
+          markDict(d, Date.now());
+        });
+      }}>
+      <Icon name="book" />영어사전
+    </a>
   );
 }

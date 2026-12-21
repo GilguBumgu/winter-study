@@ -10,7 +10,7 @@ import { Check, Icon, Sheet, fmtLectures, shortName } from '../components/ui';
 import { SUBJECT_NAME, type AppState, type SubjectId } from '../types';
 import { msOn, dayStartMs, sessionMsOn } from '../lib/studyday';
 import { TodoSection, NewsSection } from '../components/Todos';
-import { ManualEntry } from '../components/Timer';
+import { DictButton, ManualEntry } from '../components/Timer';
 import { deviceId } from '../lib/device';
 import { AcademyHomework, AcademyWords } from '../components/Academy';
 
@@ -96,13 +96,14 @@ export default function Today({ go }: { go: (r: string) => void }) {
               </>
             )}
           </div>
-          <div className="row">
+          <div className="row wrap">
             {timer ? (
               <>
                 {timer.runningSince
                   ? <button className="btn on-dark-ghost" onClick={() => update((d) => pauseTimer(d))}><Icon name="pause" />일시정지</button>
                   : <button className="btn on-dark-ghost" onClick={() => update((d) => resumeTimer(d))}><Icon name="play" />계속</button>}
                 <button className="btn" onClick={() => update((d) => { stopTimer(d); })}><Icon name="stop" />종료</button>
+                {timer.subject === 'eng' && <DictButton dark />}
               </>
             ) : (
               <button
@@ -115,6 +116,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
                 <Icon name="play" />{current && blockSubject(current) ? `${SUBJECT_NAME[blockSubject(current)!]} 타이머 시작` : '타이머 시작'}
               </button>
             )}
+            {!timer && current && blockSubject(current) === 'eng' && <DictButton dark />}
           </div>
         </div>
       </section>

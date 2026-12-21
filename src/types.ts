@@ -53,6 +53,8 @@ export interface Course {
   setMinutes?: [number, number];
   /** 문풀·해설 강은 틀린 것만 골라 봄(전부 듣지 않음) */
   selective?: string;
+  /** 사이트 강의 목록에서 확인한 문풀(단원 마무리·[문제편]) 강 번호 */
+  probLectures?: number[];
   /** 선택 수강 */
   optional?: boolean;
   note?: string;

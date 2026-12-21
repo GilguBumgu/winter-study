@@ -1,0 +1,73 @@
+// 하루 블록에 '오늘 할 강의 번호'를 붙이는 계산
+import { dayBlocks, splitLectures, type Block } from './schedule';
+import type { AppState, Course } from '../types';
+import type { ISODate } from './date';
+
+export interface LecItem { courseId: string; n: number }
+
+export interface DayBlock extends Block {
+  lectures: LecItem[];
+  /** 강의가 없을 때 보여줄 대체 안내 */
+  fallback?: string;
+}
+
+function fallbackText(state: AppState, b: Block): string | undefined {
+  const byId = (id: string) => state.courses.find((c) => c.id === id) as Course | undefined;
+  if (b.track === 'kor-ksr') {
+    const frames = ['ksr-frame-dokjak', 'ksr-frame-lit'].map(byId);
+    return frames.some((c) => c && !c.released) ? 'Frame 출시 대기 · 러너 · 기출로 대체' : '러너 · 기출 복습';
+  }
+  if (b.track === 'kor-ydj') {
+    const c = byId('ydj-chongron');
+    return c && !c.released ? '총론 출시 대기 · 강기본/언어 복습' : '언어 복습';
+  }
+  if (b.track === 'soc') {
+    const c = byId('ajg-real-concept');
+    return c && (!c.released || !c.totalLectures) ? '진짜 개념이다 강 수 입력 대기 · 이것이 시작이다 이어서' : '개념 복습 · 문제 풀이';
+  }
+  if (b.track === 'math') return '오답 · 워크북';
+  if (b.track === 'sci') return '문제편 · 복습';
+  if (b.kind === 'catchup') return '밀린 강의 없음 · 수학 오답';
+  return undefined;
+}
+
+export function buildDay(state: AppState, date: ISODate): DayBlock[] {
+  const blocks = dayBlocks(date, state.settings, state.blockMoves[date]);
+  const plan = state.plan.days[date] ?? {};
+  const byId = new Map(state.courses.map((c) => [c.id, c]));
+  const items: LecItem[] = [];
+  for (const [cid, ns] of Object.entries(plan)) for (const n of ns) items.push({ courseId: cid, n });
+
+  const out: DayBlock[] = blocks.map((b) => ({ ...b, lectures: [] }));
+  const catchup = out.find((b) => b.kind === 'catchup');
+  const used = new Set<LecItem>();
+
+  // 트랙별로 묶어서 해당 블록에 배치
+  const trackBlocks = new Map<string, DayBlock[]>();
+  for (const b of out) if (b.kind === 'track' && b.track) trackBlocks.set(b.track, [...(trackBlocks.get(b.track) ?? []), b]);
+  for (const [track, bs] of trackBlocks) {
+    const mine = items.filter((it) => byId.get(it.courseId)?.track === track);
+    mine.forEach((it) => used.add(it));
+    if (bs.length > 1 && bs.every((b) => b.split)) {
+      const parts = splitLectures(mine, [...bs].sort((a, b) => a.start - b.start));
+      for (const b of bs) b.lectures = parts.get(b.key) ?? [];
+    } else bs[0].lectures = mine;
+  }
+  const rest = items.filter((it) => !used.has(it));
+  if (rest.length) {
+    if (catchup) catchup.lectures = rest;
+    else {
+      // 블록이 없는 트랙의 강은 첫 블록 뒤에 '추가'로
+      const first = out.find((b) => b.kind !== 'meal');
+      if (first) first.lectures = [...first.lectures, ...rest];
+    }
+  }
+  for (const b of out) if (!b.lectures.length) b.fallback = fallbackText(state, b);
+  return out;
+}
+
+export function groupByCourse(items: LecItem[]): { courseId: string; ns: number[] }[] {
+  const m = new Map<string, number[]>();
+  for (const it of items) m.set(it.courseId, [...(m.get(it.courseId) ?? []), it.n]);
+  return [...m].map(([courseId, ns]) => ({ courseId, ns }));
+}

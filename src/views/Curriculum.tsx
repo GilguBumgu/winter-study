@@ -1,0 +1,275 @@
+import { useMemo, useState } from 'react';
+import { useStore } from '../store';
+import { Bar, Icon, Seg, fmtLectures, pct, shortName } from '../components/ui';
+import { courseStat } from '../lib/stats';
+import { baselineCounter, doneSet, isPlannable } from '../lib/planner';
+import { fmtMD, type ISODate } from '../lib/date';
+import { toggleLecture } from '../lib/actions';
+import { setDoneCount } from '../lib/progressUpdate';
+import { SUBJECTS, type Course } from '../types';
+
+const PLATFORM = { mega: '메가스터디', mimac: '대성마이맥', none: '' } as const;
+
+export default function Curriculum({ go }: { go: (r: string) => void }) {
+  const [tab, setTab] = useState<'list' | 'bulk'>('list');
+  return (
+    <div className="page fade-in">
+      <div className="page-head">
+        <div>
+          <h1>커리큘럼</h1>
+          <p>과목 → 강사 → 강좌. 강 번호를 누르면 진도와 예상 완강일이 바로 바뀝니다.</p>
+        </div>
+        <Seg label="보기" value={tab} onChange={setTab} options={[{ value: 'list', label: '강좌 목록' }, { value: 'bulk', label: '진도 일괄 입력' }]} />
+      </div>
+      {tab === 'list' ? <CourseTree go={go} /> : <BulkInput />}
+    </div>
+  );
+}
+
+function CourseTree({ go }: { go: (r: string) => void }) {
+  const { state } = useStore();
+  const [showHidden, setShowHidden] = useState(false);
+  const hidden = state.courses.filter((c) => c.hidden);
+  return (
+    <>
+      {SUBJECTS.map((s) => {
+        const courses = state.courses.filter((c) => c.subject === s.id && !c.hidden);
+        if (s.id === 'eng') {
+          return (
+            <section className="section" key={s.id}>
+              <h2>영어 <span className="muted small" style={{ fontFamily: 'var(--font-body)', fontWeight: 400 }}>학원 1:1 코칭</span></h2>
+              <div className="card stack small">
+                <p><span className="strong">코칭</span> 화·목 22:00–23:40, 일 11:50–13:30</p>
+                <p><span className="strong">단어</span> 매일 맨 처음 30분~1시간, 매일 시험 (점수는 오늘·공부시간 화면에서 입력)</p>
+                <p><span className="strong">숙제</span> 약 1.5시간, 코칭 전날(월·수·토)에만</p>
+              </div>
+            </section>
+          );
+        }
+        const teachers = [...new Set(courses.map((c) => c.teacher))];
+        return (
+          <section className="section" key={s.id}>
+            <h2>{s.name}</h2>
+            <div className="stack" style={{ gap: 16 }}>
+              {teachers.map((t) => (
+                <div key={t} className="card flush">
+                  <div style={{ padding: '16px 20px 4px' }}><h3>{t}</h3></div>
+                  <div className="list">
+                    {courses.filter((c) => c.teacher === t).map((c) => <CourseRow key={c.id} c={c} go={go} />)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      {hidden.length > 0 && (
+        <section className="section">
+          <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => setShowHidden((v) => !v)}>
+            {showHidden ? '숨긴 강좌 접기' : `숨긴 강좌 ${hidden.length}개 (계획에 없음)`}
+          </button>
+          {showHidden && (
+            <div className="card flush list">
+              {hidden.map((c) => <CourseRow key={c.id} c={c} go={go} />)}
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
+function finishText(f: ReturnType<typeof courseStat>['finish']): string | null {
+  if (f === 'done') return '완강';
+  if (f === 'overflow') return '3/24 안에 못 끝남';
+  if (!f) return null;
+  return `예상 완강 ${fmtMD(f)}`;
+}
+
+function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
+  const { state, update, today, toast } = useStore();
+  const [open, setOpen] = useState(false);
+  const [totalDraft, setTotalDraft] = useState<string>(c.totalLectures ? String(c.totalLectures) : '');
+  const counter = useMemo(() => baselineCounter(state.baseline, state.baselineInitial), [state.baseline]);
+  const st = courseStat(state, c, today, counter);
+  const prog = state.progress[c.id];
+  const plannedToday = new Set(state.plan.days[today]?.[c.id] ?? []);
+  const meta = [c.stage, PLATFORM[c.platform], c.avgMinutes ? `평균 ${c.avgMinutes}분` : null].filter(Boolean).join(' · ');
+
+  const applyTotal = (release: boolean) => {
+    const n = Number(totalDraft);
+    if (!Number.isFinite(n) || n <= 0) { toast('강 수를 숫자로 입력해 주세요.'); return; }
+    update((d) => { const x = d.courses.find((y) => y.id === c.id)!; x.totalLectures = Math.round(n); if (release) x.released = true; });
+    toast(c.track ? '반영됐어요. 계획표 → 자동 재배치를 누르면 날짜별로 들어갑니다.' : '반영됐어요.');
+  };
+
+  let status: string | null = null;
+  if (c.upcoming) status = `예정 · ${c.upcoming}`;
+  else if (c.skip) status = '안 듣기로 결정';
+  else if (c.hidden) status = '계획에 없음';
+  else if (!c.released) status = '출시 대기';
+
+  const dim = !!status && !c.hidden;
+  return (
+    <div style={{ padding: '14px 20px' }}>
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <p className="strong" style={{ color: dim ? 'var(--ink-56)' : undefined }}>{c.name}</p>
+          <p className="small muted">{meta}{status ? ` · ${status}` : ''}</p>
+        </div>
+        {st.total != null && !c.upcoming && !c.noLectures && (
+          <div style={{ textAlign: 'right' }}>
+            <p className="strong num">{st.done}<span className="muted" style={{ fontWeight: 400 }}>/{st.total}강</span></p>
+            <p className="small muted num">{pct(st.pct)}</p>
+          </div>
+        )}
+        {st.total != null && !c.noLectures && !c.upcoming && (
+          <button className="icon-btn" aria-expanded={open} aria-label={`${c.name} 강 목록 ${open ? '접기' : '펼치기'}`} onClick={() => setOpen((v) => !v)}
+            style={{ transform: open ? 'rotate(180deg)' : undefined }}>
+            <Icon name="chev-d" />
+          </button>
+        )}
+      </div>
+
+      {st.total != null && !c.noLectures && !c.upcoming && (
+        <div style={{ marginTop: 10 }}>
+          <Bar value={st.pct ?? 0} label={`${c.name} 진도`} />
+          <p className="small muted" style={{ marginTop: 6 }}>
+            {[
+              !c.skip && isPlannable(c) ? finishText(st.finish) : null,
+              st.diff != null && st.diff !== 0 ? `계획보다 ${Math.abs(st.diff)}강 ${st.diff > 0 ? '앞섬' : '뒤처짐'}` : null,
+              prog?.sitePercent != null ? `사이트 ${prog.sitePercent}%${prog.siteCheckedAt ? ` (${fmtMD(prog.siteCheckedAt.slice(0, 10) as ISODate)} 확인)` : ''}` : null,
+              c.endDate ? `수강 종료 ${c.endDate.slice(0, 4) === '2026' ? fmtMD(c.endDate) : c.endDate}` : null,
+              c.openDate && c.openDate > today ? `${fmtMD(c.openDate)} 개강` : null,
+              plannedToday.size ? `오늘 ${fmtLectures([...plannedToday])}` : null,
+            ].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+      )}
+
+      {c.note && <p className="small muted" style={{ marginTop: 6 }}>{c.note}</p>}
+
+      {(c.totalLectures == null || !c.released) && !c.upcoming && !c.noLectures && !c.hidden && (
+        <div className="row wrap" style={{ marginTop: 10, gap: 8 }}>
+          <label className="sr-only" htmlFor={`total-${c.id}`}>{c.name} 총 강 수</label>
+          <input id={`total-${c.id}`} className="input narrow num" type="number" inputMode="numeric" placeholder="강 수" value={totalDraft} onChange={(e) => setTotalDraft(e.target.value)} />
+          {!c.released
+            ? <button className="btn small quiet" onClick={() => applyTotal(true)}>출시 반영</button>
+            : <button className="btn small quiet" onClick={() => applyTotal(false)}>강 수 저장</button>}
+        </div>
+      )}
+
+      {open && st.total != null && (
+        <div className="fade-in" style={{ marginTop: 14 }}>
+          <div className="lec-grid" role="group" aria-label={`${c.name} 강 번호`}>
+            {Array.from({ length: st.total }, (_, i) => i + 1).map((n) => {
+              const on = !!prog?.done[n];
+              return (
+                <button key={n} aria-pressed={on} className={plannedToday.has(n) ? 'planned-today' : undefined}
+                  aria-label={`${shortName(c)} ${n}강${on ? ' 완료' : ''}`}
+                  onClick={() => update((d) => toggleLecture(d, c.id, n, today))}>
+                  {n}
+                </button>
+              );
+            })}
+          </div>
+          <div className="row wrap" style={{ marginTop: 10, gap: 8 }}>
+            <AvailableEditor c={c} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** 현장ver.처럼 강의가 순차 공개될 때 '공개된 강 수' */
+function AvailableEditor({ c }: { c: Course }) {
+  const { update } = useStore();
+  if (!c.track || c.subject !== 'math' || !c.id.startsWith('idea')) return null;
+  return (
+    <label className="row small muted" style={{ gap: 8 }}>
+      공개된 강 수
+      <input className="input narrow num" type="number" inputMode="numeric" placeholder="전체" value={c.availableLectures ?? ''}
+        onChange={(e) => update((d) => { const x = d.courses.find((y) => y.id === c.id)!; x.availableLectures = e.target.value === '' ? null : Number(e.target.value); })} />
+      <span className="tiny">비워두면 전부 공개로 계산</span>
+    </label>
+  );
+}
+
+function BulkInput() {
+  const { state, update, today, toast } = useStore();
+  const rows = state.courses.filter((c) => !c.hidden && !c.upcoming && !c.noLectures && c.totalLectures);
+  const [draft, setDraft] = useState<Record<string, { done: string; site: string }>>(() =>
+    Object.fromEntries(rows.map((c) => [c.id, {
+      done: String(doneSet(state, c.id).size),
+      site: state.progress[c.id]?.sitePercent == null ? '' : String(state.progress[c.id].sitePercent),
+    }])),
+  );
+  const [kept, setKept] = useState<Set<string>>(new Set());
+  const set = (id: string, k: 'done' | 'site', v: string) => setDraft((p) => ({ ...p, [id]: { ...p[id], [k]: v } }));
+
+  const save = () => {
+    update((d) => {
+      for (const c of rows) {
+        const r = draft[c.id];
+        if (!r) continue;
+        const n = Math.max(0, Math.min(c.totalLectures!, Number(r.done) || 0));
+        if (n !== doneSet(d, c.id).size) setDoneCount(d, c.id, n, today);
+        const site = r.site === '' ? null : Number(r.site);
+        const p = (d.progress[c.id] ??= { done: {} });
+        if (site !== (p.sitePercent ?? null)) { p.sitePercent = site; p.siteCheckedAt = new Date().toISOString(); p.siteSource = 'manual'; }
+      }
+    });
+    toast('진도를 저장했어요.');
+  };
+
+  return (
+    <section className="section">
+      <p className="small muted">
+        메가스터디 진도율은 끝까지 본 강의만 세서 실제보다 낮게 나옵니다(예: J&B 23강인데 24%). 사이트 %와 앱 강 수가 다르면 둘 다 보여 드리니 맞는 쪽을 고르세요.
+      </p>
+      <div className="card flush table-wrap">
+        <table className="table">
+          <thead>
+            <tr><th>강좌</th><th className="r">완료 강</th><th className="r">사이트 %</th><th>차이</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((c) => {
+              const r = draft[c.id];
+              const site = r.site === '' ? null : Number(r.site);
+              const siteLect = site == null ? null : Math.round((site / 100) * c.totalLectures!);
+              const appN = Number(r.done) || 0;
+              const mismatch = siteLect != null && Math.abs(siteLect - appN) >= 2 && !kept.has(c.id);
+              return (
+                <tr key={c.id}>
+                  <td>
+                    <p className="strong small">{shortName(c)}</p>
+                    <p className="tiny muted">{c.teacher} · 총 {c.totalLectures}강</p>
+                  </td>
+                  <td className="r">
+                    <input aria-label={`${c.name} 완료 강`} className="input narrow num" type="number" inputMode="numeric" min={0} max={c.totalLectures!} value={r.done} onChange={(e) => set(c.id, 'done', e.target.value)} />
+                  </td>
+                  <td className="r">
+                    <input aria-label={`${c.name} 사이트 진도율`} className="input narrow num" type="number" inputMode="numeric" min={0} max={100} placeholder="–" value={r.site} onChange={(e) => set(c.id, 'site', e.target.value)} />
+                  </td>
+                  <td className="small">
+                    {mismatch ? (
+                      <div className="stack" style={{ gap: 2 }}>
+                        <span>앱 {appN}강 · 사이트 기준 약 {siteLect}강</span>
+                        <span className="row" style={{ gap: 12 }}>
+                          <button className="link-btn small" style={{ minHeight: 36, padding: 0 }} onClick={() => set(c.id, 'done', String(siteLect))}>사이트 값 쓰기</button>
+                          <button className="link-btn small" style={{ minHeight: 36, padding: 0, color: 'var(--ink-56)' }} onClick={() => setKept((k) => new Set(k).add(c.id))}>앱 값 유지</button>
+                        </span>
+                      </div>
+                    ) : <span className="muted">–</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="row"><span className="spacer" /><button className="btn" onClick={save}>저장</button></div>
+    </section>
+  );
+}

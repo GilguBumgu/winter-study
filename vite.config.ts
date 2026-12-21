@@ -1,0 +1,28 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig, type Plugin } from 'vite'
+import { readFileSync } from 'node:fs'
+
+// 빌드할 때 서비스 워커(sw.js)와 미리 캐시할 파일 목록(asset-manifest.json)을 만든다.
+// 캐시 이름에 빌드 시각을 넣어서, 새로 배포하면 아이패드 앱도 새 파일로 갈아탄다.
+// GitHub Pages는 https://<아이디>.github.io/winter-study/ 아래에서 열리므로 BASE=/winter-study/ 로 빌드한다(Vercel 등은 기본 '/')
+const base = process.env.BASE ?? '/'
+
+function pwa(): Plugin {
+  return {
+    name: 'winter-study-pwa',
+    apply: 'build',
+    generateBundle(_opts, bundle) {
+      const files = Object.keys(bundle).filter((f) => f.startsWith('assets/')).map((f) => `${base}${f}`)
+      this.emitFile({ type: 'asset', fileName: 'asset-manifest.json', source: JSON.stringify(files) })
+      const sw = readFileSync(new URL('./pwa/sw.js', import.meta.url), 'utf8')
+        .replace('__BUILD__', Date.now().toString(36))
+        .replaceAll('__BASE__', base)
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: sw })
+    },
+  }
+}
+
+export default defineConfig({
+  base,
+  plugins: [react(), pwa()],
+})

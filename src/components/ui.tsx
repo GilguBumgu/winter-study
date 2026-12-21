@@ -1,0 +1,127 @@
+import { useEffect, type ReactNode } from 'react';
+import type { Course } from '../types';
+
+const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
+
+export type IconName =
+  | 'today' | 'curriculum' | 'achieve' | 'plan' | 'time' | 'book' | 'settings'
+  | 'check' | 'play' | 'pause' | 'stop' | 'alert' | 'chev-l' | 'chev-r' | 'chev-d' | 'plus' | 'grip' | 'close';
+
+export function Icon({ name, title }: { name: IconName; title?: string }) {
+  const paths: Record<IconName, ReactNode> = {
+    today: <><rect x="3.5" y="5" width="17" height="15" rx="3" {...P} /><path d="M3.5 9.5h17M8 3v4M16 3v4" {...P} /><circle cx="12" cy="14.5" r="1.6" fill="currentColor" /></>,
+    curriculum: <><path d="M8 6h12M8 12h12M8 18h12" {...P} /><circle cx="4" cy="6" r="1.1" fill="currentColor" /><circle cx="4" cy="12" r="1.1" fill="currentColor" /><circle cx="4" cy="18" r="1.1" fill="currentColor" /></>,
+    achieve: <><path d="M4 20V10M10 20V4M16 20v-7M21 20H3" {...P} /></>,
+    plan: <><rect x="3.5" y="3.5" width="17" height="17" rx="3" {...P} /><path d="M3.5 9h17M9 9v11.5" {...P} /></>,
+    time: <><circle cx="12" cy="13" r="8" {...P} /><path d="M12 9v4l2.5 2M9.5 2.5h5" {...P} /></>,
+    book: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" {...P} transform="translate(0 -1.5)" /></>,
+    settings: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" {...P} /><circle cx="16" cy="7" r="2" {...P} /><circle cx="10" cy="17" r="2" {...P} /></>,
+    check: <path d="M5 12.5l4.5 4.5L19 7.5" {...P} strokeWidth={2.4} />,
+    play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />,
+    pause: <><rect x="6.5" y="5.5" width="3.8" height="13" rx="1" fill="currentColor" /><rect x="13.7" y="5.5" width="3.8" height="13" rx="1" fill="currentColor" /></>,
+    stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" />,
+    alert: <><circle cx="12" cy="12" r="9" {...P} /><path d="M12 7.5v5.5" {...P} strokeWidth={2} /><circle cx="12" cy="16.3" r="1.1" fill="currentColor" /></>,
+    'chev-l': <path d="M14.5 5.5L8 12l6.5 6.5" {...P} strokeWidth={2} />,
+    'chev-r': <path d="M9.5 5.5L16 12l-6.5 6.5" {...P} strokeWidth={2} />,
+    'chev-d': <path d="M5.5 9.5L12 16l6.5-6.5" {...P} strokeWidth={2} />,
+    plus: <path d="M12 5v14M5 12h14" {...P} strokeWidth={2} />,
+    grip: <><circle cx="9" cy="7" r="1.3" fill="currentColor" /><circle cx="15" cy="7" r="1.3" fill="currentColor" /><circle cx="9" cy="12" r="1.3" fill="currentColor" /><circle cx="15" cy="12" r="1.3" fill="currentColor" /><circle cx="9" cy="17" r="1.3" fill="currentColor" /><circle cx="15" cy="17" r="1.3" fill="currentColor" /></>,
+    close: <path d="M6 6l12 12M18 6L6 18" {...P} strokeWidth={2} />,
+  };
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}>
+      {title && <title>{title}</title>}
+      {paths[name]}
+    </svg>
+  );
+}
+
+export function Check({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
+  return (
+    <button type="button" className="check" aria-pressed={on} aria-label={label} onClick={onToggle}>
+      <span><Icon name="check" /></span>
+    </button>
+  );
+}
+
+export function Bar({ value, thick, label }: { value: number; thick?: boolean; label?: string }) {
+  const v = Math.max(0, Math.min(1, value || 0));
+  return (
+    <div className={`bar${thick ? ' thick' : ''}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)} aria-label={label}>
+      <i style={{ width: `${v * 100}%` }} />
+    </div>
+  );
+}
+
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = prev; };
+  }, [onClose]);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="row" style={{ marginBottom: 16 }}>
+          <h2>{title}</h2>
+          <span className="spacer" />
+          <button className="icon-btn" aria-label="닫기" onClick={onClose}><Icon name="close" /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Seg<T extends string>({ value, options, onChange, label }: {
+  value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string;
+}) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>{o.label}</button>
+      ))}
+    </div>
+  );
+}
+
+const SHORT: Record<string, string> = {
+  'kickoff-algebra': '킥오프 대수',
+  'kickoff-calc1': '킥오프 미적Ⅰ',
+  'kickoff-stat': '킥오프 확통',
+  'idea-algebra': 'IDEA 대수',
+  'idea-calc1': 'IDEA 미적Ⅰ',
+  'idea-stat': 'IDEA 확통',
+  'jnb-master': 'J&B 개념완성',
+  crossout: 'CROSS OUT',
+  'ajg-real-concept': '진짜 개념이다',
+  'ksr-origin': 'Origin',
+  'ksr-frame-dokjak': 'Frame 독서와 작문',
+  'ksr-frame-lit': 'Frame 문학',
+  'ydj-chongron': '유대종 총론',
+};
+
+export function shortName(c: Course | undefined): string {
+  if (!c) return '';
+  return SHORT[c.id] ?? c.name;
+}
+
+/** [7,8,9] → '7–9강', [3,5] → '3·5강' */
+export function fmtLectures(ns: number[]): string {
+  if (!ns.length) return '';
+  const s = [...ns].sort((a, b) => a - b);
+  const contiguous = s.every((n, i) => i === 0 || n === s[i - 1] + 1);
+  if (s.length === 1) return `${s[0]}강`;
+  if (contiguous) return `${s[0]}–${s[s.length - 1]}강`;
+  return `${s.join('·')}강`;
+}
+
+export function signed(n: number): string {
+  return n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0';
+}
+
+export function pct(v: number | null | undefined): string {
+  return v == null ? '–' : `${Math.round(v * 100)}%`;
+}

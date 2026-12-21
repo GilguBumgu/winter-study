@@ -1,0 +1,279 @@
+// 강의 배치(계획 생성)와 자동 재배치
+import { addDays, eachDay, weekday, type ISODate } from './date';
+import { dayType, type DayType } from './schedule';
+import { INITIAL_DONE, PERIOD } from '../data/seed';
+import type { AppState, Course, Plan, PlanDays, Settings, TrackId } from '../types';
+
+export const TRACKS: TrackId[] = ['math', 'sci', 'soc', 'kor-ksr', 'kor-ydj'];
+export const TRACK_NAME: Record<TrackId, string> = {
+  math: '수학', sci: '통합과학', soc: '통합사회', 'kor-ksr': '국어(김승리)', 'kor-ydj': '국어(유대종)',
+};
+
+interface Item { courseId: string; n: number }
+
+export function isPlannable(c: Course): boolean {
+  return !!c.track && !c.hidden && !c.skip && !c.upcoming && !c.noLectures && c.released && !!c.totalLectures;
+}
+
+export function isCritical(c: Course, n: number, s: Settings): boolean {
+  if (!c.critical) return false;
+  if (c.critical === 'all') return true;
+  if (c.critical === 'setting') return n <= s.ideaStatPermUpTo;
+  return n <= c.critical;
+}
+
+/** 6장 '밀렸을 때 우선순위' (숫자가 작을수록 먼저) */
+export function priorityOf(c: Course, n: number, s: Settings): number {
+  if (c.subject === 'math' && isCritical(c, n, s)) return 1;
+  if (c.id === 'jnb-master') return 2;
+  if (c.subject === 'soc') return 3;
+  if (c.subject === 'kor') return 4;
+  return 5;
+}
+
+export function doneSet(state: Pick<AppState, 'progress'>, id: string): Set<number> {
+  return new Set(Object.keys(state.progress[id]?.done ?? {}).map(Number));
+}
+
+function available(c: Course, n: number, d: ISODate): boolean {
+  if (c.openDate && d < c.openDate) return false;
+  if (c.availableLectures != null && n > c.availableLectures) return false;
+  return true;
+}
+
+function fixedCap(track: TrackId, type: DayType, s: Settings, baselineMode: boolean, d: ISODate): number {
+  const pre = d < PERIOD.vacationStart;
+  if (track === 'math') {
+    if (type === 'vac') return pre && baselineMode ? 0 : s.mathPerDay;
+    if (type === 'school') return baselineMode ? 0 : 1;
+    if (type === 'semester') return 1;
+    return 0;
+  }
+  if (track === 'sci') {
+    if (type === 'vac') return pre && baselineMode ? 0 : s.sciPerDay;
+    if (type === 'school') return baselineMode ? 0 : 1;
+    if (type === 'semester') return 1;
+    return 0;
+  }
+  return 0;
+}
+
+function spreadEligible(track: TrackId, d: ISODate): boolean {
+  const type = dayType(d);
+  if (type !== 'vac' && type !== 'semester') return false;
+  const w = weekday(d);
+  if (track === 'soc') return true;
+  if (track === 'kor-ksr') return w === 2 || w === 4 || w === 5;
+  if (track === 'kor-ydj') return w === 1 || w === 3 || w === 6;
+  return false;
+}
+
+export interface GenerateOptions {
+  from: ISODate;
+  to?: ISODate;
+  baselineMode?: boolean;
+  /** 일요일 보충 판단용 기준 계획 */
+  baseline?: PlanDays;
+  baselineInitial?: Record<string, number>;
+  criticalFirst?: boolean;
+  /** 이미 다른 날(오늘 등)에 잡혀 있어 다시 넣지 않을 강 'id#n' */
+  exclude?: Set<string>;
+}
+
+export interface GenerateResult {
+  days: PlanDays;
+  overflow: Record<string, number[]>;
+  criticalFirst: boolean;
+}
+
+function buildQueues(courses: Course[], state: Pick<AppState, 'progress'>, s: Settings, criticalFirst: boolean, exclude?: Set<string>) {
+  const queues: Record<TrackId, Item[]> = { math: [], sci: [], soc: [], 'kor-ksr': [], 'kor-ydj': [] };
+  const ordered = courses.filter(isPlannable).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  for (const c of ordered) {
+    const done = doneSet(state, c.id);
+    for (let n = 1; n <= (c.totalLectures ?? 0); n++) if (!done.has(n) && !exclude?.has(`${c.id}#${n}`)) queues[c.track!].push({ courseId: c.id, n });
+  }
+  if (criticalFirst) {
+    const byId = new Map(courses.map((c) => [c.id, c]));
+    const crit = queues.math.filter((i) => isCritical(byId.get(i.courseId)!, i.n, s));
+    const rest = queues.math.filter((i) => !isCritical(byId.get(i.courseId)!, i.n, s));
+    queues.math = [...crit, ...rest];
+  }
+  return queues;
+}
+
+/** 기준 계획에서 강좌별로 'd까지 누적 몇 강'을 빠르게 구하는 함수 */
+export function baselineCounter(baseline: PlanDays, initial: Record<string, number> = INITIAL_DONE) {
+  const dates = Object.keys(baseline).sort();
+  const perCourse = new Map<string, ISODate[]>();
+  for (const d of dates) {
+    for (const [cid, ns] of Object.entries(baseline[d])) {
+      const arr = perCourse.get(cid) ?? [];
+      for (let i = 0; i < ns.length; i++) arr.push(d);
+      perCourse.set(cid, arr);
+    }
+  }
+  return (cid: string, d: ISODate): number | null => {
+    const arr = perCourse.get(cid);
+    if (!arr) return null;
+    let k = 0;
+    while (k < arr.length && arr[k] <= d) k++;
+    return (initial[cid] ?? 0) + k;
+  };
+}
+
+export function generatePlan(
+  courses: Course[], state: Pick<AppState, 'progress'>, s: Settings, opt: GenerateOptions,
+): GenerateResult {
+  const to = opt.to ?? PERIOD.planEnd;
+  const criticalFirst = !!opt.criticalFirst;
+  const queues = buildQueues(courses, state, s, criticalFirst, opt.exclude);
+  const byId = new Map(courses.map((c) => [c.id, c]));
+  const days: PlanDays = {};
+  const assignedCount = new Map<string, number>();
+  const target = s.spreadTarget;
+  const counter = opt.baseline ? baselineCounter(opt.baseline, opt.baselineInitial) : null;
+
+  const put = (d: ISODate, it: Item) => {
+    (days[d] ??= {});
+    (days[d][it.courseId] ??= []).push(it.n);
+    assignedCount.set(it.courseId, (assignedCount.get(it.courseId) ?? 0) + 1);
+  };
+
+  // 같은 강좌 안에서는 순서대로만 꺼낸다(앞 강이 막히면 그 강좌는 그날 건너뜀)
+  const take = (track: TrackId, d: ISODate, cap: number, filter: (c: Course) => boolean) => {
+    const q = queues[track];
+    const blocked = new Set<string>();
+    let taken = 0;
+    for (let i = 0; i < q.length && taken < cap; ) {
+      const it = q[i];
+      const c = byId.get(it.courseId)!;
+      if (blocked.has(c.id) || !filter(c)) { i++; continue; }
+      if (!available(c, it.n, d)) { blocked.add(c.id); i++; continue; }
+      put(d, it);
+      q.splice(i, 1);
+      taken++;
+    }
+    return taken;
+  };
+
+  // spread 트랙: 목표일까지 남은 '해당 요일' 수
+  const eligibleLeft = (track: TrackId, d: ISODate) => {
+    let n = 0;
+    for (const x of eachDay(d, target)) if (spreadEligible(track, x)) n++;
+    return n;
+  };
+
+  for (const d of eachDay(opt.from, to)) {
+    const type = dayType(d);
+    for (const track of TRACKS) {
+      if (track === 'math' || track === 'sci') {
+        const cap = fixedCap(track, type, s, !!opt.baselineMode, d);
+        if (cap > 0) take(track, d, cap, () => true);
+        continue;
+      }
+      if (!spreadEligible(track, d)) continue;
+      if (opt.baselineMode && d < PERIOD.vacationStart) continue;
+      const spreadLeft = queues[track].filter((i) => byId.get(i.courseId)!.mode === 'spread').length;
+      let got = 0;
+      if (spreadLeft > 0) {
+        const cap = d <= target ? Math.ceil(spreadLeft / Math.max(1, eligibleLeft(track, d))) : 1;
+        got = take(track, d, cap, (c) => c.mode === 'spread');
+      }
+      if (got === 0) take(track, d, 1, (c) => c.mode !== 'spread');
+    }
+    // 일요일 보충: 기준선보다 뒤처진 강좌만, 우선순위 순으로
+    if (type === 'sun' && counter && !opt.baselineMode && d <= PERIOD.springEnd && s.sundayCatchup > 0) {
+      for (let k = 0; k < s.sundayCatchup; k++) {
+        let best: { track: TrackId; it: Item; p: number } | null = null;
+        for (const track of TRACKS) {
+          const it = queues[track].find((x) => available(byId.get(x.courseId)!, x.n, d));
+          if (!it) continue;
+          const c = byId.get(it.courseId)!;
+          const base = counter(c.id, d);
+          if (base == null) continue;
+          const projected = doneSet(state, c.id).size + (assignedCount.get(c.id) ?? 0);
+          if (projected >= base) continue;
+          const p = priorityOf(c, it.n, s);
+          if (!best || p < best.p) best = { track, it, p };
+        }
+        if (!best) break;
+        put(d, best.it);
+        queues[best.track].splice(queues[best.track].indexOf(best.it), 1);
+      }
+    }
+  }
+
+  const overflow: Record<string, number[]> = {};
+  for (const track of TRACKS) for (const it of queues[track]) (overflow[it.courseId] ??= []).push(it.n);
+
+  // 학평 범위가 3/24 뒤로 밀리면 → 학평 범위 먼저 배치하는 모드로 다시
+  if (!criticalFirst && !opt.baselineMode) {
+    const lateCritical = Object.entries(overflow).some(([cid, ns]) => ns.some((n) => isCritical(byId.get(cid)!, n, s)));
+    if (lateCritical) return generatePlan(courses, state, s, { ...opt, criticalFirst: true });
+  }
+  return { days, overflow, criticalFirst };
+}
+
+/** 기존 계획에서 from 이전(지난 날)은 기록으로 남기고, from부터 새로 채운다 */
+export function rebuildPlan(state: AppState, from: ISODate, today: ISODate = from): Plan {
+  const keep: PlanDays = {};
+  const exclude = new Set<string>();
+  for (const [d, v] of Object.entries(state.plan?.days ?? {})) {
+    if (d >= from) continue;
+    keep[d] = v;
+    // '내일부터' 재배치일 때 오늘 잡힌 강은 오늘에 그대로 둔다(중복 방지)
+    if (d >= today) for (const [cid, ns] of Object.entries(v)) for (const n of ns) exclude.add(`${cid}#${n}`);
+  }
+  const res = generatePlan(state.courses, state, state.settings, { from, baseline: state.baseline, baselineInitial: state.baselineInitial, exclude });
+  return {
+    generatedAt: new Date().toISOString(),
+    from,
+    days: { ...keep, ...res.days },
+    overflow: res.overflow,
+    criticalFirst: res.criticalFirst,
+  };
+}
+
+export function buildBaseline(courses: Course[], state: Pick<AppState, 'progress'>, s: Settings, from: ISODate = PERIOD.vacationStart): PlanDays {
+  return generatePlan(courses, state, s, { from, baselineMode: true }).days;
+}
+
+/** 지난 날짜에 배치됐는데 아직 안 들은 강 */
+export function overdueItems(state: AppState, today: ISODate): { courseId: string; n: number; date: ISODate }[] {
+  const out: { courseId: string; n: number; date: ISODate }[] = [];
+  // 오늘 이후로 이미 다시 배치된 강은 '밀림'으로 치지 않음
+  const ahead = new Set<string>();
+  for (const [d, v] of Object.entries(state.plan.days)) {
+    if (d < today) continue;
+    for (const [cid, ns] of Object.entries(v)) for (const n of ns) ahead.add(`${cid}#${n}`);
+  }
+  for (const [d, v] of Object.entries(state.plan.days)) {
+    if (d >= today) continue;
+    for (const [cid, ns] of Object.entries(v)) {
+      const done = doneSet(state, cid);
+      for (const n of ns) if (!done.has(n) && !ahead.has(`${cid}#${n}`)) out.push({ courseId: cid, n, date: d });
+    }
+  }
+  return out.sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+
+/** 강좌별 계획상 마지막 날(예상 완강일). 넘친 강이 있으면 null */
+export function expectedFinish(state: AppState, cid: string): ISODate | 'done' | 'overflow' | null {
+  const c = state.courses.find((x) => x.id === cid);
+  if (!c?.totalLectures) return null;
+  const done = doneSet(state, cid);
+  if (done.size >= c.totalLectures) return 'done';
+  if (state.plan.overflow[cid]?.length) return 'overflow';
+  let last: ISODate | null = null;
+  for (const [d, v] of Object.entries(state.plan.days)) {
+    const ns = v[cid];
+    if (!ns) continue;
+    if (ns.some((n) => !done.has(n)) && (!last || d > last)) last = d;
+  }
+  return last;
+}
+
+export function nextStudyDay(d: ISODate): ISODate {
+  return addDays(d, 1);
+}

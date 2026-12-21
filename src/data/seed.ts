@@ -1,0 +1,217 @@
+// 기준 데이터: 2026-12-21 11:50경 메가스터디·대성마이맥 로그인 화면 확인값 + 사용자 보고 진도.
+// 앱 첫 실행 때 localStorage로 복사되고, 이후엔 앱에서 고친 값이 우선한다.
+import type { Book, Course, Settings, Todo } from '../types';
+import type { ISODate } from '../lib/date';
+
+export const SEED_DATE: ISODate = '2026-12-21';
+
+export const COURSES: Course[] = [
+  // ───────── 국어 ─────────
+  {
+    id: 'ksr-origin', subject: 'kor', teacher: '김승리', stage: '입문',
+    name: 'All Of KICE [Origin : 감각]', platform: 'mimac', totalLectures: 18, released: true,
+    endDate: '2027-11-30', track: 'kor-ksr', order: 3, mode: 'fixed', optional: true,
+    note: '선택 수강. Frame 출시 전까지 화·목·금 김승리 시간에 1강씩.',
+  },
+  {
+    id: 'ksr-frame-dokjak', subject: 'kor', teacher: '김승리', stage: '개념',
+    name: 'All Of KICE [Frame : 독서와 작문]', platform: 'mimac', totalLectures: null, released: false,
+    track: 'kor-ksr', order: 1, mode: 'spread', note: '12월 말 교재 입고 예정. 출시되면 강 수 입력.',
+  },
+  {
+    id: 'ksr-frame-lit', subject: 'kor', teacher: '김승리', stage: '개념',
+    name: 'All Of KICE [Frame : 문학]', platform: 'mimac', totalLectures: null, released: false,
+    track: 'kor-ksr', order: 2, mode: 'spread',
+  },
+  { id: 'ksr-t1m', subject: 'kor', teacher: '김승리', stage: '3~4월', name: 'T.1.M · 결격사유', platform: 'mimac', totalLectures: null, released: false, upcoming: '2027년 3월·4월' },
+  { id: 'ksr-ebs', subject: 'kor', teacher: '김승리', stage: 'EBS', name: 'KBS · EB-Schema', platform: 'mimac', totalLectures: null, released: false, upcoming: '수특 3월~, 수완 7월' },
+  { id: 'ksr-mock', subject: 'kor', teacher: '김승리', stage: '실모', name: '김승리 실모 · 이감×김승리 실모 시즌1·2', platform: 'mimac', totalLectures: null, released: false, upcoming: '4월·8월' },
+  {
+    id: 'ydj-chongron', subject: 'kor', teacher: '유대종', stage: '개념',
+    name: '2028 언어·화법·작문 총론', platform: 'mimac', totalLectures: null, released: false,
+    track: 'kor-ydj', order: 1, mode: 'spread', note: '교재 패키지 구매 완료(12/21). 출시되면 강 수 입력.',
+  },
+  {
+    id: 'runner', subject: 'kor', teacher: '강민철', stage: '월간지', name: '러너 (문학·독서)',
+    platform: 'none', totalLectures: null, released: true, noLectures: true,
+    note: '매월승리 대신 사용. 월·수·토 독서, 화·목·금 문학.',
+  },
+  {
+    id: 'kmc-gangibon', subject: 'kor', teacher: '강민철', stage: '개념', name: '강기본 (남은 부분)',
+    platform: 'mega', totalLectures: null, released: true, noLectures: true,
+    note: '방학 전(12/29)까지 마저 듣고 끝.',
+  },
+
+  // ───────── 수학 (김기현) ─────────
+  {
+    id: 'kickoff-algebra', subject: 'math', teacher: '김기현', stage: '킥오프',
+    name: '수능 KICK-OFF 대수', platform: 'mega', totalLectures: 22, avgMinutes: 61, released: true,
+    endDate: '2026-12-31', track: 'math', order: 1, mode: 'fixed', critical: 'all', note: 'OT 별도. 워크북 같이 풀기.',
+  },
+  {
+    id: 'kickoff-calc1', subject: 'math', teacher: '김기현', stage: '킥오프',
+    name: '수능 KICK-OFF 미적분Ⅰ', platform: 'mega', totalLectures: 19, avgMinutes: 57, released: true,
+    endDate: '2026-12-31', track: 'math', order: 2, mode: 'fixed', critical: 'all',
+  },
+  {
+    id: 'kickoff-stat', subject: 'math', teacher: '김기현', stage: '킥오프',
+    name: '수능 KICK-OFF 확률과 통계', platform: 'mega', totalLectures: 16, avgMinutes: 54, released: true,
+    endDate: '2026-12-31', track: 'math', order: 3, mode: 'fixed', critical: 2, note: '1–2강 = 순열과 조합(3/24 범위).',
+  },
+  {
+    id: 'idea-algebra', subject: 'math', teacher: '김기현', stage: 'IDEA',
+    name: '2028 IDEA 대수 (현장ver.)', platform: 'mega', totalLectures: 33, avgMinutes: 60, released: true,
+    openDate: '2027-01-04', track: 'math', order: 4, mode: 'fixed', critical: 'all',
+  },
+  {
+    id: 'idea-calc1', subject: 'math', teacher: '김기현', stage: 'IDEA',
+    name: '2028 IDEA 미적분Ⅰ (현장ver.)', platform: 'mega', totalLectures: 42, avgMinutes: 60, released: true,
+    openDate: '2027-01-06', track: 'math', order: 5, mode: 'fixed', critical: 'all',
+  },
+  {
+    id: 'idea-stat', subject: 'math', teacher: '김기현', stage: 'IDEA',
+    name: '2028 IDEA 확률과 통계', platform: 'mega', totalLectures: 27, avgMinutes: 60, released: true,
+    openDate: '2026-12-22', track: 'math', order: 6, mode: 'fixed', critical: 'setting',
+    note: '순열과 조합 범위는 3/24 전 완료(끝 강 번호는 설정에서 조정).',
+  },
+  { id: 'kgsj4-algebra', subject: 'math', teacher: '김기현', stage: '기출', name: '2028 기출생각집 4점 대수', platform: 'mega', totalLectures: null, released: true, endDate: '2027-11-30', openDate: '2027-03-02', track: 'math', order: 7, mode: 'fixed', note: '3월부터 기출 시작.' },
+  { id: 'kgsj4-calc1', subject: 'math', teacher: '김기현', stage: '기출', name: '2028 기출생각집 4점 미적분Ⅰ', platform: 'mega', totalLectures: null, released: true, endDate: '2027-11-30', openDate: '2027-03-02', track: 'math', order: 8, mode: 'fixed' },
+  { id: 'kgsj4-stat', subject: 'math', teacher: '김기현', stage: '기출', name: '2028 기출생각집 4점 확률과 통계', platform: 'mega', totalLectures: null, released: true, endDate: '2027-11-30', openDate: '2027-03-02', track: 'math', order: 9, mode: 'fixed' },
+  { id: 'neuron', subject: 'math', teacher: '현우진', name: '뉴런 3과목', platform: 'mega', totalLectures: null, released: true, hidden: true, note: '계획에 없음' },
+
+  // ───────── 통합과학 ─────────
+  {
+    id: 'jnb-master', subject: 'sci', teacher: '정훈구&백호', stage: '개념',
+    name: '2028 J&B 마스터 개념완성', platform: 'mega', totalLectures: 80, avgMinutes: 50, released: true,
+    endDate: '2026-12-31', track: 'sci', order: 1, mode: 'fixed', note: '문제편 포함 → 전부 풀기. OT 별도.',
+  },
+  {
+    id: 'crossout', subject: 'sci', teacher: '정석준', stage: '심화개념',
+    name: 'CROSS OUT', platform: 'mimac', totalLectures: 39, released: true,
+    endDate: '2027-11-30', track: 'sci', order: 2, mode: 'fixed',
+    note: '제작중. J&B 끝나고 시작, 학기 중까지 이어가도 됨. 별도 문제편 없음.',
+  },
+  {
+    id: 'seasonzero', subject: 'sci', teacher: '정석준', name: 'SEASON ZERO', platform: 'mimac',
+    totalLectures: 15, released: true, skip: true, endDate: '2027-11-30', note: '안 듣기로 결정 (대성에 신청만 돼 있음).',
+  },
+  { id: 'bkb-150', subject: 'sci', teacher: '배기범', name: '150제', platform: 'mega', totalLectures: null, released: true, hidden: true, note: '계획에 없음' },
+
+  // ───────── 통합사회 ─────────
+  {
+    id: 'ajg-start', subject: 'soc', teacher: '어준규&이기상', stage: '입문',
+    name: '2028 이것이 시작이다 (쇼츠 기출25)', platform: 'mega', totalLectures: null, released: true,
+    endDate: '2027-11-30', note: '강 수를 입력하면 강 번호 체크 가능.',
+  },
+  {
+    id: 'ajg-real-concept', subject: 'soc', teacher: '어준규&이기상', stage: '개념',
+    name: '2028 이것이 진짜 개념이다', platform: 'mega', totalLectures: null, released: false,
+    openDate: '2026-12-30', track: 'soc', order: 1, mode: 'spread',
+    note: '12/30 개강. 강 수 나오면 입력 → 2/28 완강 목표로 자동 배분.',
+  },
+];
+
+/** 사용자 보고 진도(강 번호 기준) */
+export const INITIAL_DONE: Record<string, number> = {
+  'jnb-master': 23,
+  'kickoff-algebra': 2,
+  'ksr-origin': 1,
+};
+
+export const INITIAL_SITE_PERCENT: Record<string, number> = {
+  'jnb-master': 24,
+  'kickoff-algebra': 3,
+  'kickoff-calc1': 10,
+  'ajg-start': 7,
+};
+
+export const EXAMS: { date: ISODate; name: string; key?: boolean }[] = [
+  { date: '2027-03-24', name: '3월 학평', key: true },
+  { date: '2027-05-11', name: '5월 학평' },
+  { date: '2027-06-03', name: '6월 모평(예정)' },
+  { date: '2027-07-08', name: '7월 학평' },
+  { date: '2027-08-25', name: '9월 모평(예정)' },
+  { date: '2027-10-19', name: '10월 학평' },
+  { date: '2027-11-18', name: '2028 수능', key: true },
+];
+
+export const EXAM_RANGE_0324 = [
+  { subject: '국어', range: '전 범위' },
+  { subject: '수학', range: '대수·미적분Ⅰ 전 범위 + 확률과 통계 Ⅰ. 경우의 수 – 1. 순열과 조합 [12확통01-02]' },
+  { subject: '영어', range: '영어Ⅰ·Ⅱ' },
+  { subject: '한국사', range: '출제' },
+  { subject: '통합사회', range: '1·2 전 범위' },
+  { subject: '통합과학', range: '범위 확인 필요' },
+];
+
+export const SCHOOL_EVENTS: { from: ISODate; to: ISODate; label: string }[] = [
+  { from: '2026-12-22', to: '2026-12-29', label: '등교 (방학 전)' },
+  { from: '2026-12-24', to: '2026-12-24', label: '학교 축제' },
+  { from: '2026-12-29', to: '2026-12-29', label: '방학식' },
+  { from: '2026-12-30', to: '2027-02-02', label: '겨울방학' },
+  { from: '2027-02-03', to: '2027-02-05', label: '등교' },
+  { from: '2027-02-06', to: '2027-02-09', label: '설 연휴 · 대체공휴일' },
+  { from: '2027-02-06', to: '2027-02-28', label: '봄방학' },
+  { from: '2027-03-02', to: '2027-03-02', label: '개학' },
+];
+
+export const BOOKS: Book[] = [
+  { id: 'kickoff', name: '킥오프 대수·미적Ⅰ·확통', price: '–', status: 'owned' },
+  { id: 'runner', name: '러너', price: '–', status: 'owned' },
+  { id: 'jnb', name: 'J&B 개념완성 (본교재+문제편)', price: '52,000', status: 'owned' },
+  { id: 'ydj', name: '유대종 총론 교재패키지 (언어·화법·작문 총론 + 휴대종, 4권)', price: '46,800', status: 'ordered', note: '12/21 구매' },
+  { id: 'crossout', name: 'CROSS OUT 교재 (통과1·2)', price: '49,000', status: 'ordered', note: '12/21 구매 · 입고 12/30, 1/15' },
+  { id: 'idea-alg', name: 'IDEA 대수', price: '26,000', status: 'cart', note: '메가 장바구니(미결제)' },
+  { id: 'idea-calc', name: 'IDEA 미적분Ⅰ', price: '27,000', status: 'cart', note: '메가 장바구니(미결제)' },
+  { id: 'idea-stat', name: 'IDEA 확률과 통계', price: '26,000', status: 'none', note: '12/24 입고' },
+  { id: 'jnb800', name: 'J&B 실전 800제', price: '43,000', status: 'cart', note: '메가 장바구니(미결제) · 일요일 실모용' },
+  { id: 'vic', name: '김승리 THE VIC EDITION 교재패스', price: '405,500', status: 'deciding', note: '정가 522,000 · ~12/31 25% 할인 · 1년 김승리 유지면 구매' },
+  { id: 'ajg-book', name: '어준규&이기상 진짜 개념이다 교재 2권', price: '미정', status: 'none', note: '가격 나오면 구매' },
+  { id: 'idea-wb', name: 'IDEA 워크북', price: '각 11,000', status: 'optional' },
+];
+
+export const TODOS: Todo[] = [
+  { id: 'mega-repass', text: '메가 고3 패스로 킥오프 3과목·J&B 재신청', due: '2027-01-01', done: false, detail: '고2 패스라 12/31에 끝남. 1/1 이후 재신청, 안 되면 고객센터 1599-1010.' },
+  { id: 'vic-pass', text: '김승리 교재패스 구매 결정', due: '2026-12-31', done: false, detail: '25% 할인은 12/31까지 (405,500원).' },
+  { id: 'idea-stat-book', text: 'IDEA 확통 교재 장바구니에 담기', due: '2026-12-24', done: false, detail: '12/24 입고.' },
+  { id: 'cart-pay', text: '메가 장바구니 결제 (IDEA 대수·미적Ⅰ, J&B 800제)', due: '2027-01-03', done: false, detail: 'IDEA 대수 1/4 개강 전.' },
+  { id: 'ajg-count', text: '진짜 개념이다 강 수 확인 후 앱에 입력', due: '2026-12-30', done: false, detail: '12/30 개강.' },
+  { id: 'release-check', text: '김승리 Frame · 유대종 총론 강의 출시 확인', done: false, detail: '출시되면 커리큘럼에서 강 수 입력 → 재배치.' },
+  { id: 'sci-range', text: '3/24 학평 통합과학 출제 범위 확인', due: '2027-03-01', done: false },
+];
+
+export const DEFAULT_SETTINGS: Settings = {
+  startTime: '08:30',
+  lunchStart: '12:00',
+  dinnerStart: '17:00',
+  mealMinutes: 100,
+  speed: 1.5,
+  mathPerDay: 3,
+  sciPerDay: 2,
+  sundayCatchup: 3,
+  ideaStatPermUpTo: 11,
+  dailyTargetHours: 10,
+  spreadTarget: '2027-02-28',
+};
+
+export const PERIOD = {
+  start: '2026-12-21' as ISODate,
+  vacationStart: '2026-12-30' as ISODate,
+  springEnd: '2027-02-28' as ISODate,
+  examDay: '2027-03-24' as ISODate,
+  planEnd: '2027-03-23' as ISODate,
+};
+
+export const WEEKS: { id: string; label: string; from: ISODate; to: ISODate; note?: string }[] = [
+  { id: 'W0', label: 'W0', from: '2026-12-21', to: '2026-12-27', note: '방학 전 · 강기본 잔여' },
+  { id: 'W1', label: 'W1', from: '2026-12-28', to: '2027-01-03', note: '12/30 방학 · 통사 개강' },
+  { id: 'W2', label: 'W2', from: '2027-01-04', to: '2027-01-10' },
+  { id: 'W3', label: 'W3', from: '2027-01-11', to: '2027-01-17' },
+  { id: 'W4', label: 'W4', from: '2027-01-18', to: '2027-01-24' },
+  { id: 'W5', label: 'W5', from: '2027-01-25', to: '2027-01-31' },
+  { id: 'W6', label: 'W6', from: '2027-02-01', to: '2027-02-07', note: '2/3–8 신규 진도 없음' },
+  { id: 'W7', label: 'W7', from: '2027-02-08', to: '2027-02-14' },
+  { id: 'W8', label: 'W8', from: '2027-02-15', to: '2027-02-21' },
+  { id: 'W9', label: 'W9', from: '2027-02-22', to: '2027-02-28' },
+  { id: 'M3', label: '3월', from: '2027-03-01', to: '2027-03-24', note: '3/24 학평' },
+];

@@ -198,7 +198,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
                           const on = !!state.progress[it.courseId]?.done[it.n];
                           return (
                             <button key={`${it.courseId}-${it.n}`} className="lec" aria-pressed={on} onClick={() => update((d) => toggleLecture(d, it.courseId, it.n, today))}>
-                              <span className="muted tiny">{shortName(byId.get(it.courseId))}</span>{unitName(byId.get(it.courseId), it.n)}
+                              <span className="muted tiny">{shortName(byId.get(it.courseId))}</span>{unitName(byId.get(it.courseId), it.n)}{state.progress[it.courseId]?.prob?.[it.n] && <span className="muted tiny">문풀</span>}
                             </button>
                           );
                         })}

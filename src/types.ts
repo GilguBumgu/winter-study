@@ -63,6 +63,8 @@ export interface CourseProgress {
   done: Record<number, ISODate>;
   /** 안 듣기로 한 강(골라 듣는 문풀·해설 강) → 표시한 날짜. 진도·계획에선 끝낸 것으로 친다 */
   skip?: Record<number, ISODate>;
+  /** 문풀 강 표시(완강 계산·계획엔 그대로 포함, 표시용) */
+  prob?: Record<number, true>;
   sitePercent?: number | null;
   siteCheckedAt?: string;
   siteSource?: string;

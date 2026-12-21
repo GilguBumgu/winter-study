@@ -93,7 +93,7 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
   const [open, setOpen] = useState(false);
   const [cal, setCal] = useState(false);
   const [unitMode, setUnitMode] = useState(false);
-  const [skipMode, setSkipMode] = useState(false);
+  const [probMode, setProbMode] = useState(false);
   const [totalDraft, setTotalDraft] = useState<string>(c.totalLectures ? String(c.totalLectures) : '');
   const counter = useMemo(() => baselineCounter(state.baseline, state.baselineInitial), [state.baseline]);
   const st = courseStat(state, c, today, counter);
@@ -177,14 +177,15 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
               const on = !!prog?.done[n];
               const ue = !!c.unitEnds?.includes(n);
               const sk = !!prog?.skip?.[n];
+              const pb = !!prog?.prob?.[n];
               return (
-                <button key={n} aria-pressed={unitMode ? ue : skipMode ? sk : on} className={[plannedToday.has(n) && !unitMode && 'planned-today', ue && 'unit-end', sk && 'skip'].filter(Boolean).join(' ') || undefined}
-                  aria-label={unitMode ? `${n}강에서 소단원 끝${ue ? ' (지정됨)' : ''}` : skipMode ? `${n}강 안 듣기${sk ? ' (지정됨)' : ''}` : `${shortName(c)} ${unitName(c, n)}${on ? ' 완료' : sk ? ' 안 들음' : ''}${ue ? ' · 소단원 끝' : ''}`}
+                <button key={n} aria-pressed={unitMode ? ue : probMode ? pb : on} className={[plannedToday.has(n) && !unitMode && 'planned-today', ue && 'unit-end', sk && 'skip', pb && 'prob'].filter(Boolean).join(' ') || undefined}
+                  aria-label={unitMode ? `${n}강에서 소단원 끝${ue ? ' (지정됨)' : ''}` : probMode ? `${n}강 문풀 강${pb ? ' (지정됨)' : ''}` : `${shortName(c)} ${unitName(c, n)}${pb ? ' 문풀' : ''}${on ? ' 완료' : sk ? ' 안 들음' : ''}${ue ? ' · 소단원 끝' : ''}`}
                   title={c.labels?.[n - 1]}
                   onClick={() => unitMode
                     ? update((d) => { const x = d.courses.find((y) => y.id === c.id)!; const set = new Set(x.unitEnds ?? []); if (set.has(n)) set.delete(n); else set.add(n); x.unitEnds = [...set].sort((a, b) => a - b); })
-                    : skipMode
-                      ? update((d) => { const p = (d.progress[c.id] ??= { done: {} }); p.skip ??= {}; if (p.skip[n]) delete p.skip[n]; else { p.skip[n] = today; delete p.done[n]; } })
+                    : probMode
+                      ? update((d) => { const p = (d.progress[c.id] ??= { done: {} }); p.prob ??= {}; if (p.prob[n]) delete p.prob[n]; else p.prob[n] = true; if (p.skip) delete p.skip[n]; })
                       : update((d) => toggleLecture(d, c.id, n, today))}>
                   {n}
                 </button>
@@ -194,8 +195,8 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
           <div className="row wrap" style={{ marginTop: 10, gap: 8 }}>
             <AvailableEditor c={c} />
             {c.selective && (
-              <button className="btn small quiet" aria-pressed={skipMode} onClick={() => { setSkipMode((v) => !v); setUnitMode(false); }}>
-                {skipMode ? '안 들을 강 표시 끝' : '안 들을 강 표시'}
+              <button className="btn small quiet" aria-pressed={probMode} onClick={() => { setProbMode((v) => !v); setUnitMode(false); }}>
+                {probMode ? '문풀 강 표시 끝' : '문풀 강 표시'}
               </button>
             )}
             {c.track === 'sci' && (
@@ -216,9 +217,9 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
           {c.track === 'sci' && unitMode && <UnitPaste c={c} onDone={() => setUnitMode(false)} />}
           {c.selective && (
             <p className="tiny muted" style={{ marginTop: 6 }}>
-              {skipMode
-                ? '안 들을 강(틀린 문제만 골라 볼 문풀·해설 강)을 누르세요. 점선으로 바뀌고, 진도·계획에서는 끝낸 것으로 쳐요.'
-                : `${c.selective}${Object.keys(prog?.skip ?? {}).length ? ` · 안 들을 강 ${Object.keys(prog!.skip!).length}개` : ''}`}
+              {probMode
+                ? '문풀 강(본책 문제 풀고 틀린 것만 해설 보는 강)을 누르세요. 아래 점이 생기고, 계획·완강에는 그대로 들어가요.'
+                : `${c.selective}${Object.keys(prog?.prob ?? {}).length ? ` · 문풀 강 ${Object.keys(prog!.prob!).length}개 표시됨` : ''}`}
             </p>
           )}
         </div>

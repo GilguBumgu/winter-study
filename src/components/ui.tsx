@@ -39,7 +39,7 @@ export function Icon({ name, title }: { name: IconName; title?: string }) {
     inbox: <><path d="M3.5 13.5l2.5-8h12l2.5 8v5h-17z" {...P} /><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5" {...P} /></>,
   };
   return (
-    <svg viewBox="0 0 24 24" aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}>
+    <svg viewBox="0 0 24 24" width="1.2em" height="1.2em" aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}>
       {title && <title>{title}</title>}
       {paths[name]}
     </svg>

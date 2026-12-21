@@ -198,6 +198,8 @@ button { cursor: pointer; }
 .btn svg { width: 18px; height: 18px; }
 .link-btn { border: 0; background: none; color: var(--blue); padding: 8px 0; min-height: 44px; font-weight: 600; }
 .link-btn:active { opacity: 0.6; }
+.link-btn { display: inline-flex; align-items: center; gap: 6px; }
+.link-btn svg { width: 16px; height: 16px; flex: none; }
 .icon-btn {
   width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--hair); background: var(--canvas);
   display: inline-flex; align-items: center; justify-content: center; color: var(--ink-80);
@@ -571,6 +573,8 @@ a.btn { text-decoration: none; }
 
 .lec-grid button.skip { border-style: dashed; color: var(--ink-56); background: transparent; text-decoration: line-through; }
 .lec-grid button.skip[aria-pressed='true'] { background: transparent; color: var(--ink-56); border-color: var(--ink-56); }
+.lec-grid button.prob { position: relative; }
+.lec-grid button.prob::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; opacity: .6; }
 
 /* 앱 수정 요청 */
 textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; padding-top: 10px; font-family: inherit; font-size: 16px; }

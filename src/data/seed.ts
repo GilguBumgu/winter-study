@@ -46,17 +46,17 @@ export const COURSES: Course[] = [
   {
     id: 'kickoff-algebra', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 대수', platform: 'mega', totalLectures: 22, avgMinutes: 61, released: true,
-    endDate: '2026-12-31', track: 'math', order: 1, mode: 'fixed', setMinutes: [120, 150], selective: '소단원 = 개념 강 + 문풀 강. 문풀은 틀린 것만 골라 봄 → 소단원 하나 2시간(뒤쪽은 2시간 30분).', critical: 'all', note: 'OT 별도. 워크북 같이 풀기.',
+    endDate: '2026-12-31', track: 'math', order: 1, mode: 'fixed', setMinutes: [120, 150], selective: '한 세트 = 개념 강(약 1시간) + 문풀 강(본책 문제 풀고 틀린 것만 해설, 약 1시간) → 2시간, 뒤쪽은 2시간 30분.', critical: 'all', note: 'OT 별도. 워크북 같이 풀기.',
   },
   {
     id: 'kickoff-calc1', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 미적분Ⅰ', platform: 'mega', totalLectures: 19, avgMinutes: 57, released: true,
-    endDate: '2026-12-31', track: 'math', order: 2, mode: 'fixed', setMinutes: [120, 150], selective: '소단원 = 개념 강 + 문풀 강. 문풀은 틀린 것만 골라 봄 → 소단원 하나 2시간(뒤쪽은 2시간 30분).', critical: 'all',
+    endDate: '2026-12-31', track: 'math', order: 2, mode: 'fixed', setMinutes: [120, 150], selective: '한 세트 = 개념 강(약 1시간) + 문풀 강(본책 문제 풀고 틀린 것만 해설, 약 1시간) → 2시간, 뒤쪽은 2시간 30분.', critical: 'all',
   },
   {
     id: 'kickoff-stat', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 확률과 통계', platform: 'mega', totalLectures: 16, avgMinutes: 54, released: true,
-    endDate: '2026-12-31', track: 'math', order: 3, mode: 'fixed', setMinutes: [120, 150], selective: '소단원 = 개념 강 + 문풀 강. 문풀은 틀린 것만 골라 봄 → 소단원 하나 2시간(뒤쪽은 2시간 30분).', critical: 2, note: '1–2강 = 순열과 조합(3/24 범위).',
+    endDate: '2026-12-31', track: 'math', order: 3, mode: 'fixed', setMinutes: [120, 150], selective: '한 세트 = 개념 강(약 1시간) + 문풀 강(본책 문제 풀고 틀린 것만 해설, 약 1시간) → 2시간, 뒤쪽은 2시간 30분.', critical: 2, note: '1–2강 = 순열과 조합(3/24 범위).',
   },
   {
     id: 'idea-algebra', subject: 'math', teacher: '김기현', stage: 'IDEA',
@@ -92,7 +92,7 @@ export const COURSES: Course[] = [
   {
     id: 'jnb-master', subject: 'sci', teacher: '정훈구&백호', stage: '개념',
     name: '2028 J&B 마스터 개념완성', platform: 'mega', totalLectures: 80, avgMinutes: 50, released: true,
-    endDate: '2026-12-31', track: 'sci', order: 1, mode: 'fixed', selective: '[문제편] 해설 강은 틀린 것만 골라 봄(완강 안 함).', note: '문제편은 풀고, 해설 강은 골라 보기. OT 별도.',
+    endDate: '2026-12-31', track: 'sci', order: 1, mode: 'fixed', selective: '[문제편] 해설 강은 문제 풀고 틀린 것만 해설 시청.', note: '문제편은 풀고, 해설 강은 골라 보기. OT 별도.',
   },
   {
     id: 'crossout', subject: 'sci', teacher: '정석준', stage: '심화개념',

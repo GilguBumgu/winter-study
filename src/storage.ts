@@ -58,6 +58,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['wb-units-1221', ['kickoff-wb-algebra', 'kickoff-wb-calc1', 'kickoff-wb-stat'], ['totalLectures', 'unit', 'labels', 'note']],
   ['kor-1221', ['ksr-origin'], ['skip', 'note']],
   ['kor-1221b', ['kmc-gangibon'], ['track', 'order', 'mode', 'noLectures', 'note']],
+  ['prob-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['selective']],
   ['selective-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['setMinutes', 'selective', 'note']],
 ];
 
@@ -89,6 +90,11 @@ function migrate(s: AppState): AppState {
       if (fields.includes('totalLectures') && cur.totalLectures != null) {
         const p = s.progress[cid];
         if (p) for (const n of Object.keys(p.done)) if (Number(n) > cur.totalLectures) delete p.done[Number(n)];
+      }
+      // '안 들을 강'으로 표시했던 강은 '문풀 강' 표시로 옮김(완강·계획에 다시 포함)
+      if (id === 'prob-1221') {
+        const p = s.progress[cid];
+        if (p?.skip) { p.prob ??= {}; for (const n of Object.keys(p.skip)) p.prob[Number(n)] = true; delete p.skip; }
       }
     }
     s.patches.push(id);

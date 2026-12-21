@@ -3,9 +3,9 @@ import {
   BOOKS, COURSES, DEFAULT_SETTINGS, INITIAL_DONE, INITIAL_SITE_PERCENT, SEED_DATE, TODOS,
 } from './data/seed';
 import { buildBaseline, rebuildPlan } from './lib/planner';
-import { todayISO } from './lib/date';
+import { addDays, todayISO } from './lib/date';
 import { studyDay } from './lib/studyday';
-import type { AppState, CourseProgress } from './types';
+import type { AppState, Course, CourseProgress } from './types';
 
 const KEY = 'winter-study:v1';
 
@@ -38,6 +38,8 @@ export function createInitialState(): AppState {
     todos: TODOS.map((t) => ({ ...t })),
     events: [],
     news: [],
+    // 새로 만든 데이터는 이미 최신 기준이라 고침을 다시 적용할 필요 없음
+    patches: PATCHES.map(([id]) => id),
     settings,
   };
   base.baseline = buildBaseline(courses, base, settings);
@@ -50,6 +52,14 @@ export function isValidState(x: unknown): x is AppState {
   const s = x as AppState;
   return !!s && s.version === 1 && Array.isArray(s.courses) && !!s.progress && !!s.plan && !!s.settings;
 }
+
+/** [이름, 강좌들, 다시 가져올 칸] — 12/21: 워크북 소단원, Origin 대신 강기본, 문풀 골라 듣기 */
+const PATCHES: [string, string[], (keyof Course)[]][] = [
+  ['wb-units-1221', ['kickoff-wb-algebra', 'kickoff-wb-calc1', 'kickoff-wb-stat'], ['totalLectures', 'unit', 'labels', 'note']],
+  ['kor-1221', ['ksr-origin'], ['skip', 'note']],
+  ['kor-1221b', ['kmc-gangibon'], ['track', 'order', 'mode', 'noLectures', 'note']],
+  ['selective-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['setMinutes', 'selective', 'note']],
+];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
 function migrate(s: AppState): AppState {
@@ -67,8 +77,26 @@ function migrate(s: AppState): AppState {
   s.sessions ??= [];
   s.events ??= [];
   s.news ??= [];
-  // 계획에 들어가는 새 강좌(워크북·실모 등)가 생기면 오늘부터 계획을 다시 짠다
-  if (added) s.plan = rebuildPlan(s, studyDay(Date.now()));
+  // 이미 저장된 강좌에 바뀐 기준을 한 번씩 반영(사용자가 직접 바꾼 강 수·진도는 건드리지 않음)
+  s.patches ??= [];
+  for (const [id, cids, fields] of PATCHES) {
+    if (s.patches.includes(id)) continue;
+    for (const cid of cids) {
+      const seed = COURSES.find((c) => c.id === cid);
+      const cur = s.courses.find((c) => c.id === cid);
+      if (!seed || !cur) continue;
+      for (const f of fields) (cur as unknown as Record<string, unknown>)[f] = (seed as unknown as Record<string, unknown>)[f];
+      if (fields.includes('totalLectures') && cur.totalLectures != null) {
+        const p = s.progress[cid];
+        if (p) for (const n of Object.keys(p.done)) if (Number(n) > cur.totalLectures) delete p.done[Number(n)];
+      }
+    }
+    s.patches.push(id);
+    added = true;
+  }
+  // 계획에 들어가는 새 강좌(워크북·실모 등)나 기준이 바뀌면 오늘부터 계획을 다시 짠다
+  // 오늘 이미 체크한 강이 화면에서 사라지지 않게, 오늘은 그대로 두고 내일부터
+  if (added) { const t = studyDay(Date.now()); s.plan = rebuildPlan(s, addDays(t, 1), t); }
   return s;
 }
 

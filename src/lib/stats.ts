@@ -95,8 +95,10 @@ export function dayAchieved(state: AppState, d: ISODate): boolean | null {
   let any = false;
   for (const [cid, ns] of Object.entries(v)) {
     const done = state.progress[cid]?.done ?? {};
+    const skip = state.progress[cid]?.skip ?? {};
     for (const n of ns) {
       any = true;
+      if (skip[n]) continue;
       if (!done[n] || done[n] > d) return false;
     }
   }

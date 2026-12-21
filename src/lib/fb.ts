@@ -1,7 +1,7 @@
 // Firestore 접근(필요할 때만 불러오는 모듈 — 첫 화면을 무겁게 하지 않음)
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
-  collection, connectFirestoreEmulator, doc, getDoc, getFirestore, onSnapshot, query, runTransaction, serverTimestamp,
+  addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, onSnapshot, query, runTransaction, serverTimestamp,
   updateDoc, where, type Firestore, type Unsubscribe,
 } from 'firebase/firestore';
 import type { FbConfig } from './fbconfig';
@@ -57,4 +57,27 @@ export function watchInbox(cfg: FbConfig, iid: string, cb: (items: InboxDoc[]) =
 
 export async function markInbox(cfg: FbConfig, iid: string, id: string, status: string) {
   await updateDoc(doc(getDb(cfg), 'inbox', iid, 'items', id), { status, appliedAt: new Date().toISOString() });
+}
+
+/** 앱 수정 요청(Claude가 읽고 앱을 고쳐서 올림). status: new → working → done | error */
+export interface RequestDoc { id: string; text: string; at: string; status: string; appliedAt?: string; from?: string }
+
+export async function sendRequest(cfg: FbConfig, iid: string, text: string, from: string) {
+  await addDoc(collection(getDb(cfg), 'inbox', iid, 'items'), {
+    type: 'request', text: JSON.stringify({ text }), from, status: 'new', at: new Date().toISOString(),
+  });
+}
+
+export function watchRequests(cfg: FbConfig, iid: string, cb: (items: RequestDoc[]) => void, err: (e: Error) => void): Unsubscribe {
+  const q = query(collection(getDb(cfg), 'inbox', iid, 'items'), where('type', '==', 'request'));
+  return onSnapshot(q, (s) => cb(s.docs.map((d) => {
+    const x = d.data() as { text?: string; at?: string; status?: string; appliedAt?: string; from?: string };
+    let text = x.text ?? '';
+    try { text = (JSON.parse(text) as { text?: string }).text ?? text; } catch { /* 글 그대로 */ }
+    return { id: d.id, text, at: x.at ?? '', status: x.status ?? 'new', appliedAt: x.appliedAt, from: x.from };
+  }).sort((a, b) => (a.at < b.at ? 1 : -1))), err);
+}
+
+export async function deleteRequest(cfg: FbConfig, iid: string, id: string) {
+  await deleteDoc(doc(getDb(cfg), 'inbox', iid, 'items', id));
 }

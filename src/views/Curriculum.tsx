@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
-import { Bar, Icon, Seg, Sheet, fmtUnits, pct, shortName } from '../components/ui';
+import { Bar, Icon, Seg, Sheet, fmtUnits, pct, shortName, unitName } from '../components/ui';
 import { MonthCal, fmtMonth, monthOf, shiftMonth, type DayMark } from '../components/MonthCal';
 import { PERIOD } from '../data/seed';
 import { courseStat } from '../lib/stats';
@@ -93,6 +93,7 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
   const [open, setOpen] = useState(false);
   const [cal, setCal] = useState(false);
   const [unitMode, setUnitMode] = useState(false);
+  const [skipMode, setSkipMode] = useState(false);
   const [totalDraft, setTotalDraft] = useState<string>(c.totalLectures ? String(c.totalLectures) : '');
   const counter = useMemo(() => baselineCounter(state.baseline, state.baselineInitial), [state.baseline]);
   const st = courseStat(state, c, today, counter);
@@ -175,12 +176,16 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
             {Array.from({ length: st.total }, (_, i) => i + 1).map((n) => {
               const on = !!prog?.done[n];
               const ue = !!c.unitEnds?.includes(n);
+              const sk = !!prog?.skip?.[n];
               return (
-                <button key={n} aria-pressed={unitMode ? ue : on} className={[plannedToday.has(n) && !unitMode && 'planned-today', ue && 'unit-end'].filter(Boolean).join(' ') || undefined}
-                  aria-label={unitMode ? `${n}강에서 소단원 끝${ue ? ' (지정됨)' : ''}` : `${shortName(c)} ${n}강${on ? ' 완료' : ''}${ue ? ' · 소단원 끝' : ''}`}
+                <button key={n} aria-pressed={unitMode ? ue : skipMode ? sk : on} className={[plannedToday.has(n) && !unitMode && 'planned-today', ue && 'unit-end', sk && 'skip'].filter(Boolean).join(' ') || undefined}
+                  aria-label={unitMode ? `${n}강에서 소단원 끝${ue ? ' (지정됨)' : ''}` : skipMode ? `${n}강 안 듣기${sk ? ' (지정됨)' : ''}` : `${shortName(c)} ${unitName(c, n)}${on ? ' 완료' : sk ? ' 안 들음' : ''}${ue ? ' · 소단원 끝' : ''}`}
+                  title={c.labels?.[n - 1]}
                   onClick={() => unitMode
                     ? update((d) => { const x = d.courses.find((y) => y.id === c.id)!; const set = new Set(x.unitEnds ?? []); if (set.has(n)) set.delete(n); else set.add(n); x.unitEnds = [...set].sort((a, b) => a - b); })
-                    : update((d) => toggleLecture(d, c.id, n, today))}>
+                    : skipMode
+                      ? update((d) => { const p = (d.progress[c.id] ??= { done: {} }); p.skip ??= {}; if (p.skip[n]) delete p.skip[n]; else { p.skip[n] = today; delete p.done[n]; } })
+                      : update((d) => toggleLecture(d, c.id, n, today))}>
                   {n}
                 </button>
               );
@@ -188,6 +193,11 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
           </div>
           <div className="row wrap" style={{ marginTop: 10, gap: 8 }}>
             <AvailableEditor c={c} />
+            {c.selective && (
+              <button className="btn small quiet" aria-pressed={skipMode} onClick={() => { setSkipMode((v) => !v); setUnitMode(false); }}>
+                {skipMode ? '안 들을 강 표시 끝' : '안 들을 강 표시'}
+              </button>
+            )}
             {c.track === 'sci' && (
               <button className="btn small quiet" aria-pressed={unitMode} onClick={() => setUnitMode((v) => !v)}>
                 {unitMode ? '소단원 나누기 끝' : '소단원 나누기'}
@@ -204,6 +214,13 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
             </p>
           )}
           {c.track === 'sci' && unitMode && <UnitPaste c={c} onDone={() => setUnitMode(false)} />}
+          {c.selective && (
+            <p className="tiny muted" style={{ marginTop: 6 }}>
+              {skipMode
+                ? '안 들을 강(틀린 문제만 골라 볼 문풀·해설 강)을 누르세요. 점선으로 바뀌고, 진도·계획에서는 끝낸 것으로 쳐요.'
+                : `${c.selective}${Object.keys(prog?.skip ?? {}).length ? ` · 안 들을 강 ${Object.keys(prog!.skip!).length}개` : ''}`}
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { RequestBox } from '../components/Requests';
 import { useRef, useState } from 'react';
 import { useStore } from '../store';
 import { Sheet } from '../components/ui';
@@ -66,6 +67,11 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
   return (
     <div className="page fade-in">
       <div className="page-head"><div><h1>설정</h1><p>동기화·백업·진도 업데이트·시간표 기준값.</p></div></div>
+
+      <section className="section">
+        <h2>앱 수정 요청</h2>
+        <RequestBox />
+      </section>
 
       <section className="section">
         <h2>기기 간 동기화</h2>

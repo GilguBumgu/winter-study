@@ -147,8 +147,13 @@ export function templateFor(d: ISODate): Tpl[] {
 }
 
 /** 하루 블록 목록(시간 계산 + 드래그로 옮긴 시간 반영) */
-export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, events?: CalEvent[]): Block[] {
-  const blocks = baseBlocks(d, settings, moves);
+export interface BlockOpts {
+  /** 그날 수학 본강 블록 전체 길이(분): 계획된 강에 맞춰 늘이고 줄인다 */
+  mathMinutes?: number;
+}
+
+export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, events?: CalEvent[], opts?: BlockOpts): Block[] {
+  const blocks = baseBlocks(d, settings, moves, opts);
   const busy = busyRanges(events, d);
   if (!busy.length) return blocks;
   // 일정과 겹치는 공부 블록은 빼고, 일정 자체를 블록으로 보여 준다
@@ -160,9 +165,24 @@ export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string,
   return [...kept, ...evBlocks].sort((a, b) => a.start - b.start);
 }
 
-function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>): Block[] {
+function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, opts?: BlockOpts): Block[] {
   const type = dayType(d);
-  const tpl = templateFor(d);
+  let tpl = templateFor(d);
+  if (opts?.mathMinutes && isFullDay(type)) {
+    // 수학 본강 블록(개념·문풀)을 그날 분량에 맞춰 비율대로 늘이거나 줄인다(5분 단위)
+    const math = tpl.filter((b) => b.track === 'math');
+    const total = math.reduce((a, b) => a + b.minutes, 0);
+    if (total > 0) {
+      let left = opts.mathMinutes;
+      tpl = tpl.map((b) => {
+        if (b.track !== 'math') return b;
+        const last = b === math[math.length - 1];
+        const m = last ? left : Math.max(30, Math.round((b.minutes * opts.mathMinutes!) / total / 5) * 5);
+        left -= m;
+        return { ...b, minutes: Math.max(30, m) };
+      });
+    }
+  }
   if (!tpl.length) return [];
   const meal = settings.mealMinutes;
   const lunch = hmToMin(settings.lunchStart);

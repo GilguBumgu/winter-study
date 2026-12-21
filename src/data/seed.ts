@@ -10,8 +10,8 @@ export const COURSES: Course[] = [
   {
     id: 'ksr-origin', subject: 'kor', teacher: '김승리', stage: '입문',
     name: 'All Of KICE [Origin : 감각]', platform: 'mimac', totalLectures: 18, released: true,
-    endDate: '2027-11-30', track: 'kor-ksr', order: 3, mode: 'fixed', optional: true,
-    note: '선택 수강. Frame 출시 전까지 화·목·금 김승리 시간에 1강씩.',
+    endDate: '2027-11-30', track: 'kor-ksr', order: 3, mode: 'fixed', optional: true, skip: true,
+    note: '안 듣기로 함(12/21). 대신 강기본 마저 듣고 Frame부터 시작.',
   },
   {
     id: 'ksr-frame-dokjak', subject: 'kor', teacher: '김승리', stage: '개념',
@@ -38,25 +38,25 @@ export const COURSES: Course[] = [
   },
   {
     id: 'kmc-gangibon', subject: 'kor', teacher: '강민철', stage: '개념', name: '강기본 (남은 부분)',
-    platform: 'mega', totalLectures: null, released: true, noLectures: true,
-    note: '방학 전(12/29)까지 마저 듣고 끝.',
+    platform: 'mega', totalLectures: null, released: true, track: 'kor-ksr', order: 0, mode: 'fixed',
+    note: 'Origin 대신 마저 듣기. Frame 출시 전까지 화·목·금 김승리 시간에. 남은 강 수를 넣으면 계획에 들어가요.',
   },
 
   // ───────── 수학 (김기현) ─────────
   {
     id: 'kickoff-algebra', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 대수', platform: 'mega', totalLectures: 22, avgMinutes: 61, released: true,
-    endDate: '2026-12-31', track: 'math', order: 1, mode: 'fixed', critical: 'all', note: 'OT 별도. 워크북 같이 풀기.',
+    endDate: '2026-12-31', track: 'math', order: 1, mode: 'fixed', setMinutes: [120, 150], selective: '소단원 = 개념 강 + 문풀 강. 문풀은 틀린 것만 골라 봄 → 소단원 하나 2시간(뒤쪽은 2시간 30분).', critical: 'all', note: 'OT 별도. 워크북 같이 풀기.',
   },
   {
     id: 'kickoff-calc1', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 미적분Ⅰ', platform: 'mega', totalLectures: 19, avgMinutes: 57, released: true,
-    endDate: '2026-12-31', track: 'math', order: 2, mode: 'fixed', critical: 'all',
+    endDate: '2026-12-31', track: 'math', order: 2, mode: 'fixed', setMinutes: [120, 150], selective: '소단원 = 개념 강 + 문풀 강. 문풀은 틀린 것만 골라 봄 → 소단원 하나 2시간(뒤쪽은 2시간 30분).', critical: 'all',
   },
   {
     id: 'kickoff-stat', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 확률과 통계', platform: 'mega', totalLectures: 16, avgMinutes: 54, released: true,
-    endDate: '2026-12-31', track: 'math', order: 3, mode: 'fixed', critical: 2, note: '1–2강 = 순열과 조합(3/24 범위).',
+    endDate: '2026-12-31', track: 'math', order: 3, mode: 'fixed', setMinutes: [120, 150], selective: '소단원 = 개념 강 + 문풀 강. 문풀은 틀린 것만 골라 봄 → 소단원 하나 2시간(뒤쪽은 2시간 30분).', critical: 2, note: '1–2강 = 순열과 조합(3/24 범위).',
   },
   {
     id: 'idea-algebra', subject: 'math', teacher: '김기현', stage: 'IDEA',
@@ -77,9 +77,11 @@ export const COURSES: Course[] = [
   // 워크북·실모: 본강 한 단계 뒤에서 따라감
   //   킥오프 대수 → 킥오프 미적 + 워크북 대수 → 킥오프 확통 + 워크북 미적 → 워크북 확통 + IDEA 대수
   //   → IDEA 미적 + 전체범위 실모 → IDEA 확통 → 3모
-  { id: 'kickoff-wb-algebra', subject: 'math', teacher: '김기현', stage: '워크북', name: '수능 KICK-OFF 워크북 대수', platform: 'none', totalLectures: 22, released: true, track: 'mathwb', order: 1, mode: 'fixed', after: 'kickoff-algebra', unit: '강분', note: '본강 강 번호에 맞춰 풀기.' },
-  { id: 'kickoff-wb-calc1', subject: 'math', teacher: '김기현', stage: '워크북', name: '수능 KICK-OFF 워크북 미적분Ⅰ', platform: 'none', totalLectures: 19, released: true, track: 'mathwb', order: 2, mode: 'fixed', after: 'kickoff-calc1', unit: '강분' },
-  { id: 'kickoff-wb-stat', subject: 'math', teacher: '김기현', stage: '워크북', name: '수능 KICK-OFF 워크북 확률과 통계', platform: 'none', totalLectures: 16, released: true, track: 'mathwb', order: 3, mode: 'fixed', after: 'kickoff-stat', unit: '강분' },
+  { id: 'kickoff-wb-algebra', subject: 'math', teacher: '김기현', stage: '워크북', name: '수능 KICK-OFF 워크북 대수', platform: 'none', totalLectures: 11, released: true, track: 'mathwb', order: 1, mode: 'fixed', after: 'kickoff-algebra', unit: '단원',
+    labels: ['지수 p.3–7', '로그 p.8–13', '지수함수 p.14–22', '로그함수 p.23–32', '삼각함수 p.33–38', '삼각함수의 그래프 p.39–53', '삼각함수의 활용 p.54–59', '등차수열 p.60–68', '등비수열 p.69–75', '수열의 합 p.76–83', '수학적 귀납법 p.84–'],
+    note: '소단원 11개(약 90쪽) · 본강 세트 하나 = 워크북 소단원 하나. 차례 사진 확인(12/21).' },
+  { id: 'kickoff-wb-calc1', subject: 'math', teacher: '김기현', stage: '워크북', name: '수능 KICK-OFF 워크북 미적분Ⅰ', platform: 'none', totalLectures: 10, released: true, track: 'mathwb', order: 2, mode: 'fixed', after: 'kickoff-calc1', unit: '단원', note: '소단원 수는 본강(19강)÷2로 짐작. 차례 사진 주면 고침.' },
+  { id: 'kickoff-wb-stat', subject: 'math', teacher: '김기현', stage: '워크북', name: '수능 KICK-OFF 워크북 확률과 통계', platform: 'none', totalLectures: 8, released: true, track: 'mathwb', order: 3, mode: 'fixed', after: 'kickoff-stat', unit: '단원', note: '소단원 수는 본강(16강)÷2로 짐작. 차례 사진 주면 고침.' },
   { id: 'math-mock', subject: 'math', teacher: '', stage: '실모', name: '수학 전체범위 실모', platform: 'none', totalLectures: 4, released: true, track: 'mathwb', order: 4, mode: 'fixed', after: 'kickoff-wb-stat', until: 'idea-calc1', weekdays: [3, 6], perDay: 1, unit: '회', note: 'IDEA 미적 기간 수·토. 회 수는 강 수 칸에서 바꾸기.' },
   { id: 'kgsj4-algebra', subject: 'math', teacher: '김기현', stage: '기출', name: '2028 기출생각집 4점 대수', platform: 'mega', totalLectures: null, released: true, endDate: '2027-11-30', openDate: '2027-03-02', track: 'math', order: 7, mode: 'fixed', note: '3월부터 기출 시작.' },
   { id: 'kgsj4-calc1', subject: 'math', teacher: '김기현', stage: '기출', name: '2028 기출생각집 4점 미적분Ⅰ', platform: 'mega', totalLectures: null, released: true, endDate: '2027-11-30', openDate: '2027-03-02', track: 'math', order: 8, mode: 'fixed' },
@@ -90,7 +92,7 @@ export const COURSES: Course[] = [
   {
     id: 'jnb-master', subject: 'sci', teacher: '정훈구&백호', stage: '개념',
     name: '2028 J&B 마스터 개념완성', platform: 'mega', totalLectures: 80, avgMinutes: 50, released: true,
-    endDate: '2026-12-31', track: 'sci', order: 1, mode: 'fixed', note: '문제편 포함 → 전부 풀기. OT 별도.',
+    endDate: '2026-12-31', track: 'sci', order: 1, mode: 'fixed', selective: '[문제편] 해설 강은 틀린 것만 골라 봄(완강 안 함).', note: '문제편은 풀고, 해설 강은 골라 보기. OT 별도.',
   },
   {
     id: 'crossout', subject: 'sci', teacher: '정석준', stage: '심화개념',

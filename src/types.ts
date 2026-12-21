@@ -47,6 +47,12 @@ export interface Course {
   perDay?: number;
   /** 진도 단위 이름(기본 '강') */
   unit?: string;
+  /** 칸마다 이름(워크북 소단원·쪽수 등) — 있으면 번호 대신 보여 줌 */
+  labels?: string[];
+  /** 세트(2강) 하나에 걸리는 분: [앞 절반, 뒤 절반] — 뒤로 갈수록 어려워짐 */
+  setMinutes?: [number, number];
+  /** 문풀·해설 강은 틀린 것만 골라 봄(전부 듣지 않음) */
+  selective?: string;
   /** 선택 수강 */
   optional?: boolean;
   note?: string;
@@ -55,6 +61,8 @@ export interface Course {
 export interface CourseProgress {
   /** 강 번호 → 완료한 날짜 */
   done: Record<number, ISODate>;
+  /** 안 듣기로 한 강(골라 듣는 문풀·해설 강) → 표시한 날짜. 진도·계획에선 끝낸 것으로 친다 */
+  skip?: Record<number, ISODate>;
   sitePercent?: number | null;
   siteCheckedAt?: string;
   siteSource?: string;
@@ -144,6 +152,8 @@ export interface Settings {
   sundayCatchup: number;
   ideaStatPermUpTo: number;
   dailyTargetHours: number;
+  /** 수학 세트(2강) 기본 시간(분) — 킥오프처럼 따로 정한 강좌는 그 값 */
+  mathSetMinutes?: number;
   /** 화면을 벗어나고 이 초가 지나면 자동 일시정지(인강 선택 시 제외). 0이면 끔 */
   idlePauseSec: number;
   /** 한 구간이 이 시간을 넘으면 '잠드셨나요?' */
@@ -201,6 +211,8 @@ export interface AppState {
   todos: Todo[];
   events: CalEvent[];
   news: NewsItem[];
+  /** 이미 적용한 데이터 고침 이름(한 번만 적용) */
+  patches?: string[];
   /** 워드마스터 스스로 하기 계획(학원 진도에 워드마스터가 없을 때) */
   wordMaster?: WordMaster;
   settings: Settings;

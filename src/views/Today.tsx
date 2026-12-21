@@ -6,7 +6,7 @@ import { diffDays, fmtLong, fmtMD, fmtMDW, minToHM, type ISODate } from '../lib/
 import { EXAMS } from '../data/seed';
 import { overdueItems } from '../lib/planner';
 import { fmtClock, setBlockDone, setLectures, startTimer, stopTimer, pauseTimer, resumeTimer, timerElapsedMs, toggleLecture } from '../lib/actions';
-import { Check, Icon, Sheet, fmtUnits, shortName } from '../components/ui';
+import { Check, Icon, Sheet, fmtUnits, shortName, unitName } from '../components/ui';
 import { SUBJECT_NAME, type AppState, type SubjectId } from '../types';
 import { msOn, dayStartMs, sessionMsOn } from '../lib/studyday';
 import { TodoSection, NewsSection } from '../components/Todos';
@@ -40,7 +40,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
 
   const blockSubject = (b: DayBlock): SubjectId | null => b.subject ?? (b.lectures[0] ? byId.get(b.lectures[0].courseId)?.subject ?? null : null);
   const isBlockDone = (b: DayBlock) => {
-    if (b.lectures.length) return b.lectures.every((it) => state.progress[it.courseId]?.done[it.n]);
+    if (b.lectures.length) return b.lectures.every((it) => state.progress[it.courseId]?.done[it.n] || state.progress[it.courseId]?.skip?.[it.n]);
     return !!state.blockDone[today]?.[b.key];
   };
   const toggleBlock = (b: DayBlock) => {
@@ -198,7 +198,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
                           const on = !!state.progress[it.courseId]?.done[it.n];
                           return (
                             <button key={`${it.courseId}-${it.n}`} className="lec" aria-pressed={on} onClick={() => update((d) => toggleLecture(d, it.courseId, it.n, today))}>
-                              <span className="muted tiny">{shortName(byId.get(it.courseId))}</span>{it.n}{byId.get(it.courseId)?.unit ?? '강'}
+                              <span className="muted tiny">{shortName(byId.get(it.courseId))}</span>{unitName(byId.get(it.courseId), it.n)}
                             </button>
                           );
                         })}

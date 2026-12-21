@@ -202,8 +202,10 @@ async function watch() {
   } catch (e) { fail(e); }
 }
 
-async function handleInbox(items: InboxDoc[]) {
+async function handleInbox(all: InboxDoc[]) {
   if (!getState || !iid) return;
+  // 수정 요청은 앱이 반영하는 게 아니라 Claude가 읽어 가는 것 → 건드리지 않음
+  const items = all.filter((x) => x.type !== 'request');
   const mode = getState().settings.inboxMode ?? 'auto';
   if (mode === 'review') { set({ pending: items }); return; }
   set({ pending: [] });
@@ -317,4 +319,28 @@ async function start() {
     else { window.clearTimeout(pushTimer); void push(); }
   });
   window.addEventListener('online', () => { if (cfg) { void watch(); void syncNow(); } });
+}
+
+// ---------- 앱 수정 요청 ----------
+export type { RequestDoc } from './fb';
+export async function sendAppRequest(text: string) {
+  if (!iid) throw new Error('기기 간 동기화를 먼저 켜 주세요.');
+  const fb = await fbmod();
+  await fb.sendRequest(need(), iid, text.trim(), deviceName(deviceId()));
+}
+export async function removeAppRequest(id: string) {
+  if (!iid) return;
+  const fb = await fbmod();
+  await fb.deleteRequest(need(), iid, id);
+}
+export async function watchAppRequests(cb: (items: import('./fb').RequestDoc[]) => void): Promise<() => void> {
+  if (!iid) return () => {};
+  const fb = await fbmod();
+  return fb.watchRequests(need(), iid, cb, (e) => console.warn('requests', e));
+}
+/** Claude(예약 작업)에게 줄 연결 정보: 프로젝트·공개 키·수신함 주소(동기화 코드 자체는 넣지 않음) */
+export function claudeLink(): string | null {
+  const c = getFbConfig();
+  if (!c || !iid) return null;
+  return JSON.stringify({ projectId: c.projectId, apiKey: c.apiKey, inbox: iid });
 }

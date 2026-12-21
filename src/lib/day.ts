@@ -15,7 +15,7 @@ function fallbackText(state: AppState, b: Block): string | undefined {
   const byId = (id: string) => state.courses.find((c) => c.id === id) as Course | undefined;
   if (b.track === 'kor-ksr') {
     const frames = ['ksr-frame-dokjak', 'ksr-frame-lit'].map(byId);
-    return frames.some((c) => c && !c.released) ? 'Frame 출시 대기 · 러너 · 기출로 대체' : '러너 · 기출 복습';
+    return frames.some((c) => c && !c.released) ? 'Frame 출시 대기 · 강기본 남은 강 이어서' : '러너 · 기출 복습';
   }
   if (b.track === 'kor-ydj') {
     const c = byId('ydj-chongron');
@@ -32,9 +32,31 @@ function fallbackText(state: AppState, b: Block): string | undefined {
   return undefined;
 }
 
+/**
+ * 수학 본강 하루 분량(분).
+ * 킥오프: 소단원(2강 = 개념 + 문풀, 문풀은 골라 봄) 하나에 2시간, 뒤로 갈수록 어려워져 후반부는 2시간 30분.
+ * 그 밖의 수학 강좌는 세트(2강)당 settings.mathSetMinutes(기본 165분).
+ */
+export function mathMinutesFor(state: AppState, plan: Record<string, number[]>): number | undefined {
+  let total = 0;
+  for (const [cid, ns] of Object.entries(plan)) {
+    const c = state.courses.find((x) => x.id === cid);
+    if (!c || c.track !== 'math') continue;
+    const per = (n: number) => {
+      if (c.setMinutes) {
+        const half = (c.totalLectures ?? 0) / 2;
+        return (n > half ? c.setMinutes[1] : c.setMinutes[0]) / 2;
+      }
+      return (state.settings.mathSetMinutes ?? 165) / 2;
+    };
+    for (const n of ns) total += per(n);
+  }
+  return total > 0 ? Math.round(total / 5) * 5 : undefined;
+}
+
 export function buildDay(state: AppState, date: ISODate): DayBlock[] {
-  const blocks = dayBlocks(date, state.settings, state.blockMoves[date], state.events);
   const plan = state.plan.days[date] ?? {};
+  const blocks = dayBlocks(date, state.settings, state.blockMoves[date], state.events, { mathMinutes: mathMinutesFor(state, plan) });
   const byId = new Map(state.courses.map((c) => [c.id, c]));
   const items: LecItem[] = [];
   for (const [cid, ns] of Object.entries(plan)) for (const n of ns) items.push({ courseId: cid, n });

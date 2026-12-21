@@ -133,7 +133,7 @@ function TodaySummary() {
   const ms = msOn(state.sessions, today, state.timer, now);
   const goal = state.settings.dailyTargetHours * 3600_000;
   const blocks = buildDay(state, today).filter((b) => b.kind !== 'meal' && b.kind !== 'event');
-  const doneBlocks = blocks.filter((b) => b.lectures.length ? b.lectures.every((it) => state.progress[it.courseId]?.done[it.n]) : state.blockDone[today]?.[b.key]).length;
+  const doneBlocks = blocks.filter((b) => b.lectures.length ? b.lectures.every((it) => state.progress[it.courseId]?.done[it.n] || state.progress[it.courseId]?.skip?.[it.n]) : state.blockDone[today]?.[b.key]).length;
   return (
     <section className="section" aria-label="오늘">
       <h2>오늘</h2>

@@ -124,7 +124,10 @@ export function shortName(c: Course | undefined): string {
 
 /** [7,8,9] → '7–9강', [3,5] → '3·5강' */
 /** 강좌 단위로 '3–4강분' · '2회' 등 */
-export const fmtUnits = (c: Course | undefined, ns: number[]) => fmtLectures(ns, c?.unit ?? '강');
+export const fmtUnits = (c: Course | undefined, ns: number[]) =>
+  c?.labels ? [...ns].sort((a, b) => a - b).map((n) => c.labels![n - 1] ?? `${n}${c.unit ?? ''}`).join(' · ') : fmtLectures(ns, c?.unit ?? '강');
+/** 칸 하나 이름: 이름표가 있으면 그것, 없으면 '3강' */
+export const unitName = (c: Course | undefined, n: number) => c?.labels?.[n - 1] ?? `${n}${c?.unit ?? '강'}`;
 
 export function fmtLectures(ns: number[], unit = '강'): string {
   if (!ns.length) return '';

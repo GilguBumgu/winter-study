@@ -32,8 +32,10 @@ export function priorityOf(c: Course, n: number, s: Settings): number {
   return 5;
 }
 
+/** 끝낸 강 + 안 듣기로 한 강(골라 듣는 문풀·해설) */
 export function doneSet(state: Pick<AppState, 'progress'>, id: string): Set<number> {
-  return new Set(Object.keys(state.progress[id]?.done ?? {}).map(Number));
+  const p = state.progress[id];
+  return new Set([...Object.keys(p?.done ?? {}), ...Object.keys(p?.skip ?? {})].map(Number));
 }
 
 function available(c: Course, n: number, d: ISODate): boolean {
@@ -51,8 +53,8 @@ function fixedCap(track: TrackId, type: DayType, s: Settings, baselineMode: bool
     return 0;
   }
   if (track === 'mathwb') {
-    // 워크북은 본강 속도(하루 세트 수 × 2강분)에 맞춘다. 종일 공부하는 날만
-    if (isFullDay(type)) return pre && baselineMode ? 0 : Math.max(1, s.mathSetsPerDay ?? 1) * 2;
+    // 워크북은 본강 속도에 맞춘다: 본강 세트 하나 = 워크북 소단원 하나. 종일 공부하는 날만
+    if (isFullDay(type)) return pre && baselineMode ? 0 : Math.max(1, s.mathSetsPerDay ?? 1);
     return 0;
   }
   if (track === 'sci') {

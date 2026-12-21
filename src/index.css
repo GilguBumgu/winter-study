@@ -568,3 +568,16 @@ a.btn { text-decoration: none; }
 .qr-frame { position: absolute; inset: 18%; border: 2px solid rgba(255, 255, 255, 0.9); border-radius: 16px; }
 .qr-wait { position: absolute; inset: 0; display: grid; place-items: center; color: #f5f5f7; }
 .ios-note { background: var(--blue-tint); border-radius: var(--r-md); padding: 12px 14px; }
+
+.lec-grid button.skip { border-style: dashed; color: var(--ink-56); background: transparent; text-decoration: line-through; }
+.lec-grid button.skip[aria-pressed='true'] { background: transparent; color: var(--ink-56); border-color: var(--ink-56); }
+
+/* 앱 수정 요청 */
+textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; padding-top: 10px; font-family: inherit; font-size: 16px; }
+.req-list { border-top: 1px solid var(--divider); }
+.req-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--divider); }
+.req-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.req-status { flex: none; font-size: 13px; color: var(--ink-56); padding-top: 2px; }
+.req-status.st-working { color: var(--blue); font-weight: 600; }
+.req-status.st-done, .req-status.st-applied { color: var(--ink); font-weight: 600; }
+.req-status.st-error { color: #c4332b; font-weight: 600; }

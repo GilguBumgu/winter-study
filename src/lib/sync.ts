@@ -248,12 +248,28 @@ export async function startNew(): Promise<string> {
   return code;
 }
 
+/** 서버가 응답이 없을 때 버튼이 멈춘 것처럼 보이지 않게 */
+function withTimeout<T>(p: Promise<T>, ms = 15000): Promise<T> {
+  return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('서버가 응답하지 않아요. 인터넷 연결을 확인하고 다시 눌러 주세요.')), ms))]);
+}
+
+/** 코드 칸에 코드 또는 연결 링크(QR 내용)를 넣어도 되게: { code, fb } */
+export function parseJoinInput(raw: string): { code: string; fb: string | null } {
+  const t = raw.trim();
+  const m = t.match(/[?&]sync=([^&#\s]+)/);
+  if (m) {
+    const q = new URLSearchParams(t.slice(t.indexOf('?') + 1));
+    return { code: normalizeCode(decodeURIComponent(m[1])), fb: q.get('fb') };
+  }
+  return { code: normalizeCode(t), fb: null };
+}
+
 export async function peek(code: string, fbc?: FbConfig | null): Promise<{ rev: number; device?: string } | null> {
   if (fbc) setFbConfig(fbc);
   refreshConfigured();
   try {
     const fb = await fbmod();
-    const d = await fb.readSpace(need(), await spaceIdOf(code));
+    const d = await withTimeout(fb.readSpace(need(), await spaceIdOf(code)));
     return d ? { rev: d.rev, device: d.device } : null;
   } catch (e) {
     const t = errText(e);
@@ -264,7 +280,7 @@ export async function peek(code: string, fbc?: FbConfig | null): Promise<{ rev: 
 export async function join(code: string): Promise<void> {
   const fb = await fbmod();
   const sp = await spaceIdOf(code);
-  const d = await fb.readSpace(need(), sp).catch((e) => { const t = errText(e); throw new Error(t === 'offline' ? '인터넷에 연결되어 있지 않아요.' : t); });
+  const d = await withTimeout(fb.readSpace(need(), sp)).catch((e) => { const t = errText(e); throw new Error(t === 'offline' ? '인터넷에 연결되어 있지 않아요.' : t); });
   const remote = d && normalizeState(JSON.parse(d.data));
   if (!d || !remote) throw new Error('이 코드로 저장된 데이터가 없어요. 코드를 다시 확인해 주세요.');
   cfg = { code, rev: d.rev };

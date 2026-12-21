@@ -46,3 +46,12 @@ describe('캘린더 AI가 보낸 일정', () => {
     expect(() => applyInboxItem(s, parseInbox('y', 'weird', {}), '2027-01-05')).toThrow();
   });
 });
+
+import { parseJoinInput } from '../lib/sync';
+describe('연결 칸: 코드 또는 링크', () => {
+  it('코드만', () => expect(parseJoinInput('abcd-efgh-jkmn-pqrs-tuvw-xyz2')).toEqual({ code: 'ABCDEFGHJKMNPQRSTUVWXYZ2', fb: null }));
+  it('QR 링크 통째로', () => {
+    const r = parseJoinInput('https://gilgubumgu.github.io/winter-study/#/settings?sync=ABCDEFGHJKMNPQRSTUVWXYZ2&fb=eyJhIjoxfQ');
+    expect(r).toEqual({ code: 'ABCDEFGHJKMNPQRSTUVWXYZ2', fb: 'eyJhIjoxfQ' });
+  });
+});

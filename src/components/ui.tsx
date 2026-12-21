@@ -5,7 +5,7 @@ const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLineca
 
 export type IconName =
   | 'today' | 'curriculum' | 'achieve' | 'plan' | 'time' | 'book' | 'settings'
-  | 'check' | 'play' | 'pause' | 'stop' | 'alert' | 'chev-l' | 'chev-r' | 'chev-d' | 'chev-u' | 'plus' | 'grip' | 'close'
+  | 'check' | 'play' | 'pause' | 'stop' | 'alert' | 'chev-l' | 'chev-r' | 'chev-d' | 'chev-u' | 'camera' | 'plus' | 'grip' | 'close'
   | 'desk' | 'sound' | 'edit' | 'trash' | 'sun' | 'moon' | 'inbox';
 
 export function Icon({ name, title }: { name: IconName; title?: string }) {
@@ -25,6 +25,7 @@ export function Icon({ name, title }: { name: IconName; title?: string }) {
     'chev-l': <path d="M14.5 5.5L8 12l6.5 6.5" {...P} strokeWidth={2} />,
     'chev-r': <path d="M9.5 5.5L16 12l-6.5 6.5" {...P} strokeWidth={2} />,
     'chev-d': <path d="M5.5 9.5L12 16l6.5-6.5" {...P} strokeWidth={2} />,
+    camera: <g {...P}><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.3-2h6l1.3 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" /><circle cx="12" cy="12.5" r="3.5" /></g>,
     'chev-u': <path d="M5.5 14.5L12 8l6.5 6.5" {...P} strokeWidth={2} />,
     plus: <path d="M12 5v14M5 12h14" {...P} strokeWidth={2} />,
     grip: <><circle cx="9" cy="7" r="1.3" fill="currentColor" /><circle cx="15" cy="7" r="1.3" fill="currentColor" /><circle cx="9" cy="12" r="1.3" fill="currentColor" /><circle cx="15" cy="12" r="1.3" fill="currentColor" /><circle cx="9" cy="17" r="1.3" fill="currentColor" /><circle cx="15" cy="17" r="1.3" fill="currentColor" /></>,

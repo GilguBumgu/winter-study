@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { useStore, useNow } from '../store';
 import { Icon, Sheet } from './ui';
+import { QrScan } from './QrScan';
 import {
-  applyInboxDoc, deviceName, disconnect, isCodeShape, join, joinLink, normalizeCode, peek, prettyCode, refreshConfigured,
+  applyInboxDoc, deviceName, disconnect, isCodeShape, join, joinLink, normalizeCode, parseJoinInput, peek, prettyCode, refreshConfigured,
   startNew, syncNow, useSync, type SyncSnap,
 } from '../lib/sync';
 import { getFbConfig, parseFbConfig, setFbConfig, unpackFb, type FbConfig } from '../lib/fbconfig';
@@ -96,17 +97,23 @@ export function SyncSettings({ initialCode, initialFb }: { initialCode?: string 
   const [editFb, setEditFb] = useState(false);
   const linkFb = initialFb ? unpackFb(initialFb) : null;
 
+  const [scan, setScan] = useState(false);
+  const errRef = useRef<HTMLParagraphElement>(null);
+  const showErr = (m: string) => { setErr(m); setTimeout(() => errRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50); };
   const check = async (raw: string, fbc: FbConfig | null = linkFb) => {
-    const code = normalizeCode(raw);
+    const parsed = parseJoinInput(raw);
+    const code = parsed.code;
+    const fromLink = parsed.fb ? unpackFb(parsed.fb) : null;
+    const cfgUse = fromLink ?? fbc;
     setErr(null);
-    if (!isCodeShape(code)) { setErr('코드는 24자리예요(하이픈은 빼도 됩니다). 다시 확인해 주세요.'); return; }
-    if (!fbc && !getFbConfig()) { setErr('먼저 Firebase 설정을 넣어 주세요(첫 기기에서 만든 QR로 열면 자동으로 들어가요).'); return; }
+    if (!isCodeShape(code)) { showErr('코드는 24자리예요(하이픈은 빼도 됩니다). QR을 찍거나 연결 링크를 통째로 붙여 넣어도 돼요.'); return; }
+    if (!cfgUse && !getFbConfig()) { showErr('이 기기엔 아직 Firebase 설정이 없어서 코드만으로는 연결이 안 돼요. "QR 찍어서 연결"을 누르거나, 아이패드에서 "연결 링크 복사"한 링크를 이 칸에 통째로 붙여 넣어 주세요.'); return; }
     setBusy(true);
     try {
-      const h = await peek(code, fbc);
-      if (!h) setErr('이 코드로 저장된 데이터가 없어요. 코드를 다시 확인해 주세요.');
-      else setConfirm({ code, device: deviceName(h.device ?? null), fb: fbc });
-    } catch (e) { setErr((e as Error).message); }
+      const h = await peek(code, cfgUse);
+      if (!h) showErr('이 코드로 저장된 데이터가 없어요. 코드를 다시 확인해 주세요.');
+      else setConfirm({ code, device: deviceName(h.device ?? null), fb: cfgUse });
+    } catch (e) { showErr((e as Error).message); }
     finally { setBusy(false); }
   };
 
@@ -166,30 +173,41 @@ export function SyncSettings({ initialCode, initialFb }: { initialCode?: string 
   }
 
   const configured = s.configured || !!linkFb;
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
   return (
     <div className="card stack" style={{ gap: 16 }}>
-      <p className="small muted">아이패드·폰·PC가 같은 진도·계획·공부시간을 실시간으로 함께 씁니다(Firebase). 처음 한 번, 데이터가 있는 기기에서 시작하고 다른 기기에서 QR이나 코드로 연결하세요.</p>
+      <p className="small muted">아이패드·폰·PC가 같은 진도·계획·공부시간을 실시간으로 함께 씁니다(Firebase). 데이터가 있는 기기에서 한 번 시작하고, 다른 기기는 QR로 연결하세요.</p>
+      {ios && !standalone && (
+        <div className="ios-note small">
+          <p className="strong">아이폰·아이패드는 홈 화면 앱 안에서 연결하세요</p>
+          <p>사파리와 홈 화면 앱은 저장 공간이 따로라, 사파리에서 연결해도 홈 화면 앱엔 남지 않아요. 공유 → 홈 화면에 추가 → 그 앱을 열고 설정 → "QR 찍어서 연결"을 눌러 주세요.</p>
+        </div>
+      )}
+      <h3>다른 기기에서 이미 시작했다면</h3>
+      <div className="row wrap">
+        <button className="btn" type="button" disabled={busy} onClick={() => setScan(true)}><Icon name="camera" />QR 찍어서 연결</button>
+      </div>
+      <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); void check(input); }}>
+        <label className="field">또는 동기화 코드·연결 링크
+          <input className="input sync-input" value={input} onChange={(e) => setInput(e.target.value)}
+            placeholder="코드 24자리 또는 복사한 연결 링크" autoCapitalize="characters" autoComplete="off" spellCheck={false} />
+        </label>
+        <div className="row"><button className="btn ghost" disabled={busy || !input.trim()}>{busy ? '확인하는 중…' : '코드로 연결'}</button></div>
+      </form>
+      {err && <p ref={errRef} className="small strong sync-err" role="alert">{err}</p>}
+      {scan && <QrScan onClose={() => setScan(false)} onResult={(t) => { setScan(false); setInput(t.includes('sync=') ? '' : t); void check(t); }} />}
+      <h3 style={{ marginTop: 8 }}>처음 시작하는 기기라면</h3>
       {!configured || editFb ? (
-        <>
-          <h3>1. Firebase 프로젝트 연결 <span className="muted small" style={{ fontWeight: 400 }}>처음 기기에서 한 번만</span></h3>
-          <FirebaseSetup onDone={() => setEditFb(false)} />
-        </>
+        <FirebaseSetup onDone={() => setEditFb(false)} />
       ) : (
         <>
           <p className="small">Firebase 프로젝트 <span className="strong">{(linkFb ?? getFbConfig())?.projectId}</span> <button className="link-btn small" onClick={() => setEditFb(true)}>바꾸기</button></p>
           <div className="row wrap">
-            <button className="btn" disabled={busy} onClick={doStart}>{busy && !confirm ? '시작하는 중…' : '이 기기 데이터로 동기화 시작'}</button>
+            <button className="btn ghost" disabled={busy} onClick={doStart}>{busy && !confirm ? '시작하는 중…' : '이 기기 데이터로 동기화 시작'}</button>
           </div>
         </>
       )}
-      <form className="stack" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); void check(input); }}>
-        <label className="field">이미 시작한 기기가 있으면: 동기화 코드
-          <input className="input sync-input" value={input} onChange={(e) => setInput(e.target.value)}
-            placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autoCapitalize="characters" autoComplete="off" spellCheck={false} />
-        </label>
-        <div className="row"><button className="btn ghost" disabled={busy || !input.trim()}>코드로 연결</button></div>
-      </form>
-      {err && <p className="small strong" role="alert">{err}</p>}
       {confirm && (
         <Sheet title="이 기기를 연결할까요?" onClose={() => setConfirm(null)}>
           <div className="stack" style={{ gap: 16 }}>

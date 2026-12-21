@@ -542,3 +542,8 @@ body.has-yt .toast { bottom: calc(96px + 116px + env(safe-area-inset-bottom)); }
   .yt-dock { left: auto; right: 24px; bottom: 24px; width: 380px; }
   body.has-yt .toast { bottom: 32px; }
 }
+
+.file-btn { position: relative; overflow: hidden; align-self: flex-start; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.file-btn.disabled { opacity: 0.5; pointer-events: none; }
+a.btn { text-decoration: none; }

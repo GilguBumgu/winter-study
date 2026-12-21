@@ -7,10 +7,12 @@ let src: AudioBufferSourceNode | null = null;
 let gain: GainNode | null = null;
 let cur: NoiseKind | null = null;
 let yt: string | null = null; // 재생 중인 유튜브 영상 id
+let file: string | null = null; // 재생 중인 내 소리 파일 id
+let audio: HTMLAudioElement | null = null;
 let vol = 0.4;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
-export const noiseState = () => ({ kind: cur, yt, volume: vol });
+export const noiseState = () => ({ kind: cur, yt, file, volume: vol });
 export function onNoise(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; }
 
 function buffer(c: AudioContext, kind: NoiseKind): AudioBuffer {
@@ -59,12 +61,14 @@ export function stopNoise(notify = true) {
   try { src?.stop(); } catch { /* 이미 멈춤 */ }
   src?.disconnect(); gain?.disconnect();
   src = null; gain = null; cur = null;
+  stopFile();
   if (notify) { yt = null; emit(); }
 }
 
 export function setNoiseVolume(v: number) {
   vol = Math.max(0, Math.min(1, v));
   if (gain) gain.gain.value = vol;
+  if (audio) audio.volume = vol;
   emit();
 }
 
@@ -110,4 +114,64 @@ export async function fetchYtTitle(id: string): Promise<string | null> {
     const j = (await r.json()) as { title?: string };
     return j.title?.trim() || null;
   } catch { return null; }
+}
+
+
+// ── 내 소리 파일: 이 기기의 IndexedDB에만 저장(서버·동기화로 올라가지 않음) ──
+export type FileSound = { id: string; name: string; size: number; type: string; blob?: Blob };
+const DB = 'winter-study-sounds';
+function db(): Promise<IDBDatabase> {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return db().then((d) => new Promise<T>((res, rej) => {
+    const q = fn(d.transaction('files', mode).objectStore('files'));
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
+  }));
+}
+export const MAX_SOUND_MB = 300;
+export async function addSoundFile(f: File): Promise<FileSound> {
+  if (!/^(audio|video)\//.test(f.type) && !/\.(mp3|m4a|mp4|aac|wav|ogg|webm)$/i.test(f.name)) throw new Error('소리 파일(mp3·m4a·mp4 등)만 넣을 수 있어요.');
+  if (f.size > MAX_SOUND_MB * 1024 * 1024) throw new Error(`${MAX_SOUND_MB}MB보다 큰 파일은 못 넣어요.`);
+  const item: FileSound = { id: `f${Date.now()}`, name: f.name.replace(/\.[^.]+$/, ''), size: f.size, type: f.type, blob: f };
+  await tx('readwrite', (s) => s.put(item));
+  emit();
+  return item;
+}
+export async function listSoundFiles(): Promise<FileSound[]> {
+  try {
+    const all = await tx<FileSound[]>('readonly', (s) => s.getAll() as IDBRequest<FileSound[]>);
+    return all.map(({ blob: _b, ...x }) => x).sort((a, b) => (a.id < b.id ? -1 : 1));
+  } catch { return []; }
+}
+export async function removeSoundFile(id: string) {
+  if (file === id) stopNoise();
+  await tx('readwrite', (s) => s.delete(id));
+  emit();
+}
+let fileUrl: string | null = null;
+function stopFile() {
+  if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load(); }
+  if (fileUrl) URL.revokeObjectURL(fileUrl);
+  audio = null; fileUrl = null; file = null;
+}
+export async function playFile(id: string) {
+  const item = await tx<FileSound | undefined>('readonly', (s) => s.get(id) as IDBRequest<FileSound | undefined>);
+  if (!item?.blob) return;
+  stopNoise(false);
+  yt = null;
+  fileUrl = URL.createObjectURL(item.blob);
+  audio = new Audio(fileUrl);
+  audio.loop = true;
+  audio.volume = vol;
+  audio.setAttribute('playsinline', '');
+  file = id;
+  emit();
+  try { await audio.play(); } catch (e) { console.warn('파일을 재생하지 못했어요', e); stopNoise(); }
 }

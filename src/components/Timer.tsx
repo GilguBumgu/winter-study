@@ -2,12 +2,12 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNow, useStore } from '../store';
 import { Bar, Icon, Sheet, shortName } from './ui';
-import { endAtLastSeen, fmtClock, pauseTimer, resumeTimer, startTimer, stopTimer, timerElapsedMs, toggleLecture } from '../lib/actions';
+import { DICT_MAX_MIN, endAtLastSeen, fmtClock, markDict, pauseTimer, resumeTimer, startTimer, stopTimer, timerElapsedMs, toggleLecture } from '../lib/actions';
 import { addDays, fmtDuration, fmtMDW, hmToMin, minToHM, type ISODate } from '../lib/date';
 import { currentFocusMs, dayStartMs, maxFocusMs, msOn, sessionEnd, studyDay } from '../lib/studyday';
 import { doneSet } from '../lib/planner';
 import { deviceId } from '../lib/device';
-import { NOISE_LABEL, fetchYtTitle, noiseState, onNoise, parseYtId, playNoise, playYt, saveYtSounds, setNoiseVolume, stopNoise, ytSounds, type NoiseKind } from '../lib/noise';
+import { NOISE_LABEL, addSoundFile, listSoundFiles, playFile, removeSoundFile, type FileSound, fetchYtTitle, noiseState, onNoise, parseYtId, playNoise, playYt, saveYtSounds, setNoiseVolume, stopNoise, ytSounds, type NoiseKind } from '../lib/noise';
 import { SUBJECTS, SUBJECT_COLOR, SUBJECT_NAME, type AppState, type Session, type SubjectId } from '../types';
 
 const lectureCourses = (state: AppState, subj: SubjectId) =>
@@ -100,7 +100,14 @@ export function TimerPanel() {
         {timer && <button className="btn" onClick={stop}><Icon name="stop" />종료</button>}
         <button className="btn quiet" onClick={() => setDesk(true)}><Icon name="desk" />탁상모드</button>
         <NoiseButton />
+        {timer?.runningSince && timer.subject === 'eng' && (
+          <a className="btn quiet" href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer"
+            onClick={() => update((d) => markDict(d, Date.now()))}><Icon name="book" />사전 사용하기</a>
+        )}
       </div>
+      {timer?.runningSince && timer.subject === 'eng' && (
+        <p className="tiny muted" style={{ marginTop: -8 }}>사전을 보는 동안은 화면을 떠나도 영어 공부시간으로 계속 셉니다(한 번에 {DICT_MAX_MIN}분까지).</p>
+      )}
 
       {asked && (
         <div className="notice">
@@ -140,7 +147,7 @@ function LecturePicker({ subject, value, onChange }: {
 
 function useNoise() {
   const raw = useSyncExternalStore(onNoise, () => JSON.stringify(noiseState()));
-  return JSON.parse(raw) as { kind: NoiseKind | null; yt: string | null; volume: number };
+  return JSON.parse(raw) as { kind: NoiseKind | null; yt: string | null; file: string | null; volume: number };
 }
 export function NoiseButton() {
   const { toast } = useStore();
@@ -149,7 +156,17 @@ export function NoiseButton() {
   const [link, setLink] = useState('');
   const [, bump] = useState(0);
   const list = ytSounds();
-  const playing = n.kind ? NOISE_LABEL[n.kind] : n.yt ? (list.find((x) => x.id === n.yt)?.title ?? '유튜브 소리') : null;
+  const [files, setFiles] = useState<FileSound[]>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { const load = () => void listSoundFiles().then(setFiles); load(); return onNoise(load); }, []);
+  const playing = n.kind ? NOISE_LABEL[n.kind] : n.file ? (files.find((x) => x.id === n.file)?.name ?? '내 소리') : n.yt ? (list.find((x) => x.id === n.yt)?.title ?? '유튜브 소리') : null;
+  const addFile = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    try { const it = await addSoundFile(f); toast('넣었어요. 이 기기에만 저장돼요.'); void playFile(it.id); }
+    catch (e) { toast(e instanceof Error ? e.message : '파일을 넣지 못했어요.'); }
+    finally { setBusy(false); }
+  };
   // 기본으로 넣어 둔 영상 이름을 한 번 받아 오기
   useEffect(() => {
     if (!open) return;
@@ -186,6 +203,26 @@ export function NoiseButton() {
                 <input type="range" min={0} max={1} step={0.05} value={n.volume} onChange={(e) => setNoiseVolume(Number(e.target.value))} />
               </label>
               <p className="tiny muted">인터넷이 없어도 나요. 아이패드 무음 스위치가 켜져 있으면 안 들릴 수 있어요.</p>
+            </div>
+            <div className="stack" style={{ gap: 8 }}>
+              <h3 className="small strong">내 소리 파일</h3>
+              {files.length > 0 && (
+                <div className="card flush list">
+                  {files.map((x) => (
+                    <div key={x.id} className="yt-row">
+                      <button className="yt-play" aria-pressed={n.file === x.id} onClick={() => (n.file === x.id ? stopNoise() : void playFile(x.id))}>
+                        <Icon name={n.file === x.id ? 'pause' : 'play'} /><span>{x.name}</span><span className="tiny muted num" style={{ marginLeft: 'auto', flex: 'none' }}>{x.size < 1048576 ? `${Math.max(1, Math.round(x.size / 1024))}KB` : `${Math.round(x.size / 1048576)}MB`}</span>
+                      </button>
+                      <button className="icon-btn" aria-label={`${x.name} 지우기`} onClick={() => void removeSoundFile(x.id)}><Icon name="trash" /></button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <label className={`btn quiet file-btn${busy ? ' disabled' : ''}`}>
+                <Icon name="plus" />{busy ? '넣는 중…' : 'mp3·m4a·mp4 파일 넣기'}
+                <input type="file" accept="audio/*,video/mp4,.mp3,.m4a,.mp4,.aac,.wav" disabled={busy} onChange={(e) => { void addFile(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+              <p className="tiny muted">이 기기 안에만 저장돼서 인터넷 없이도 나고, 다른 기기로는 넘어가지 않아요. 볼륨 막대가 적용돼요.</p>
             </div>
             <div className="stack" style={{ gap: 8 }}>
               <h3 className="small strong">유튜브</h3>

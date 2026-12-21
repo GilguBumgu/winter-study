@@ -1,6 +1,6 @@
 // 지시서 7장 '테스트해야 할 경우' — npm test (TZ=Asia/Seoul)
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyAway, endAtLastSeen, pauseTimer, resumeTimer, startTimer, stopTimer, timerElapsedMs } from '../lib/actions';
+import { applyAway, endAtLastSeen, markDict, pauseTimer, resumeTimer, startTimer, stopTimer, timerElapsedMs } from '../lib/actions';
 import { currentFocusMs, maxFocusMs, msOn, studyDay } from '../lib/studyday';
 import { courseStatus } from '../lib/stats';
 import { createInitialState, loadState, loadProblem } from '../storage';
@@ -82,6 +82,35 @@ describe('딴짓 방지', () => {
     st.timer!.hiddenAt = t0 + 60000;
     expect(applyAway(st, t0 + 40 * 60000, 30)).toBe(0);
     expect(st.timer!.runningSince).toBe(t0);
+  });
+  it('영어 타이머에서 사전을 열고 10분 보고 와도 공부시간으로 인정', () => {
+    const t0 = at('2027-01-05T10:00:00+09:00');
+    startTimer(st, 'eng', t0);
+    markDict(st, t0 + 5 * 60000);
+    st.timer!.hiddenAt = t0 + 5 * 60000;
+    expect(applyAway(st, t0 + 15 * 60000, 30)).toBe(0);
+    expect(st.timer!.runningSince).toBe(t0);
+    expect(msOn(st.sessions, '2027-01-05', st.timer, t0 + 15 * 60000) / 60000).toBe(15);
+    expect(st.timer!.dictSince).toBeUndefined();
+  });
+  it('사전은 한 번에 30분까지만 인정, 그 뒤는 빠진다', () => {
+    const t0 = at('2027-01-05T10:00:00+09:00');
+    startTimer(st, 'eng', t0);
+    markDict(st, t0); st.timer!.hiddenAt = t0;
+    expect(applyAway(st, t0 + 50 * 60000, 30)).toBe(20 * 60000);
+    expect(st.timer!.runningSince).toBeNull();
+    expect(msOn(st.sessions, '2027-01-05', st.timer, t0 + 50 * 60000) / 60000).toBe(30);
+  });
+  it('사전 인정은 영어 타이머에서만, 한 번 돌아오면 끝', () => {
+    const t0 = at('2027-01-05T10:00:00+09:00');
+    startTimer(st, 'math', t0);
+    markDict(st, t0);
+    expect(st.timer!.dictSince).toBeUndefined();
+    stopTimer(st);
+    startTimer(st, 'eng', t0);
+    markDict(st, t0); st.timer!.hiddenAt = t0; applyAway(st, t0 + 60000, 30);
+    st.timer!.hiddenAt = t0 + 2 * 60000;
+    expect(applyAway(st, t0 + 4 * 60000, 30)).toBe(2 * 60000);
   });
   it('9시간 경고에서 "네" → 마지막으로 본 시각에서 끝난다', () => {
     const t0 = at('2027-01-05T10:00:00+09:00');

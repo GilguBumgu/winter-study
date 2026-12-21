@@ -80,10 +80,33 @@ export function startTimer(d: AppState, subject: SubjectId, now = Date.now(), op
 }
 
 /** 화면을 벗어났다가 돌아왔을 때: 기준 초를 넘겼으면 떠난 시각에서 멈춤(떠나 있던 시간은 빠짐) */
+/** 사전을 보러 나가 있어도 공부로 쳐 주는 최대 시간(한 번 나갈 때마다) */
+export const DICT_MAX_MIN = 30;
+
+/** 영어 타이머 중 '사전 사용하기': 이번에 화면을 떠나는 건 자동 정지하지 않는다 */
+export function markDict(d: AppState, now: number) {
+  if (d.timer?.runningSince && d.timer.subject === 'eng') d.timer.dictSince = now;
+}
+
 export function applyAway(d: AppState, now: number, limitSec: number): number {
   const t = d.timer;
-  if (!t?.runningSince || !t.hiddenAt) { if (t) t.hiddenAt = null; return 0; }
+  if (!t?.runningSince || !t.hiddenAt) { if (t) { t.hiddenAt = null; delete t.dictSince; } return 0; }
   const away = now - t.hiddenAt;
+  if (t.dictSince) {
+    delete t.dictSince;
+    const max = DICT_MAX_MIN * 60_000;
+    if (away > max) {
+      // 사전 시간은 인정하되, 그 뒤로 오래 안 돌아왔으면 거기서 멈춘다
+      const at = t.hiddenAt + max;
+      closeSegment(d, at);
+      t.autoPaused = { at, awayMs: away - max };
+      t.hiddenAt = null;
+      return away - max;
+    }
+    t.hiddenAt = null;
+    t.lastSeen = now;
+    return 0;
+  }
   if (limitSec > 0 && !t.courseId && away > limitSec * 1000) {
     const at = t.hiddenAt;
     closeSegment(d, at);

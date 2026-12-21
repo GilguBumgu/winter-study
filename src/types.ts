@@ -98,6 +98,8 @@ export interface TimerState {
   warnDismissed?: number;
   /** 자동으로 멈춘 이유(화면에 한 번 알려 줌) */
   autoPaused?: { at: number; awayMs: number };
+  /** 영어 타이머 중 사전을 연 시각: 이때 화면을 떠나도 공부시간으로 인정(최대 DICT_MAX_MIN분) */
+  dictSince?: number;
 }
 
 export type BookStatus = 'owned' | 'ordered' | 'cart' | 'none' | 'deciding' | 'optional';

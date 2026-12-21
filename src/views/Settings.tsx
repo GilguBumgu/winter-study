@@ -7,6 +7,7 @@ import { buildBaseline, doneSet, rebuildPlan } from '../lib/planner';
 import { PERIOD } from '../data/seed';
 import { fmtMD } from '../lib/date';
 import type { AppState, Settings as S } from '../types';
+import { AcademySettings } from '../components/Academy';
 
 type Pending =
   | { kind: 'update'; data: ProgressUpdate; changes: Change[]; unknown: string[] }
@@ -64,6 +65,11 @@ export default function Settings({ go }: { go: (r: string) => void }) {
   return (
     <div className="page fade-in">
       <div className="page-head"><div><h1>설정</h1><p>백업·진도 업데이트·시간표 기준값.</p></div></div>
+
+      <section className="section">
+        <h2>영어 숙제 앱 연결</h2>
+        <AcademySettings />
+      </section>
 
       <section className="section">
         <h2>백업 내보내기</h2>

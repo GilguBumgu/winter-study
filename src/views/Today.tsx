@@ -12,7 +12,7 @@ import { msOn, dayStartMs, sessionMsOn } from '../lib/studyday';
 import { TodoSection, NewsSection } from '../components/Todos';
 import { DictButton, ManualEntry } from '../components/Timer';
 import { deviceId } from '../lib/device';
-import { AcademyHomework, AcademyWords } from '../components/Academy';
+import { AcademyHomework, AcademyWords, WordMasterBlock } from '../components/Academy';
 
 function mockNumber(state: AppState, today: ISODate): string {
   const n = Object.entries(state.blockDone).filter(([d, v]) => d < today && v.mock).length + 1;
@@ -204,8 +204,8 @@ export default function Today({ go }: { go: (r: string) => void }) {
                         })}
                       </div>
                     ) : b.fallback ? <p className="small muted" style={{ marginTop: 2 }}>{b.fallback}</p> : null}
-                    {b.key === 'vocab' && <VocabInput date={today} />}
                     {b.key === 'vocab' && <AcademyWords />}
+                    {b.key === 'vocab' && <WordMasterBlock />}
                     {b.key === hwHost && <AcademyHomework />}
                   </div>
                   <div className="blk-actions">
@@ -244,21 +244,4 @@ function blockActualMs(state: AppState, day: ISODate, b: DayBlock, now: number):
     ms += Math.max(0, Math.min(s.end, s1) - Math.max(s.start, s0));
   }
   return ms;
-}
-
-function VocabInput({ date }: { date: ISODate }) {
-  const { state, update } = useStore();
-  const v = state.vocab[date] ?? { score: null, total: null };
-  const set = (k: 'score' | 'total', val: string) =>
-    update((d) => { const cur = (d.vocab[date] ??= { score: null, total: null }); cur[k] = val === '' ? null : Math.max(0, Number(val)); });
-  return (
-    <div className="row" style={{ gap: 8, marginTop: 8 }}>
-      <label className="sr-only" htmlFor="vocab-score">단어 시험 맞은 개수</label>
-      <input id="vocab-score" className="input narrow num" inputMode="numeric" type="number" placeholder="맞음" value={v.score ?? ''} onChange={(e) => set('score', e.target.value)} />
-      <span className="muted">/</span>
-      <label className="sr-only" htmlFor="vocab-total">단어 시험 전체 개수</label>
-      <input id="vocab-total" className="input narrow num" inputMode="numeric" type="number" placeholder="전체" value={v.total ?? ''} onChange={(e) => set('total', e.target.value)} />
-      <span className="small muted">단어 시험</span>
-    </div>
-  );
 }

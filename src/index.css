@@ -547,3 +547,17 @@ body.has-yt .toast { bottom: calc(96px + 116px + env(safe-area-inset-bottom)); }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
 .file-btn.disabled { opacity: 0.5; pointer-events: none; }
 a.btn { text-decoration: none; }
+
+/* 워드마스터 */
+.wm-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.wm-kind { width: 2.5em; color: var(--ink-56); flex: none; }
+.wm-item { appearance: none; font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: var(--r-sm); border: 1px solid var(--hair); background: var(--canvas); color: var(--ink); }
+.wm-item svg { width: 16px; height: 16px; color: var(--ink-56); opacity: 0.35; }
+.wm-item.on { background: var(--blue-tint); border-color: transparent; color: var(--ink-56); text-decoration: line-through; }
+.wm-item.on svg { color: var(--blue); opacity: 1; }
+@media (hover: hover) { .wm-item:hover { background: var(--hover); } }
+
+.vocab-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.vw { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.vw i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--hair); }
+.vw.on i { background: var(--blue); border-color: var(--blue); }

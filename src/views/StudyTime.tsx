@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNow, useStore } from '../store';
-import { Icon } from '../components/ui';
+import { Check, Icon } from '../components/ui';
+import { setBlockDone } from '../lib/actions';
 import { DayTimeline, ManualEntry, SessionSheet, TimerPanel } from '../components/Timer';
 import { addDays, eachDay, fmtDuration, fmtMD, fmtMDW, mondayOf, weekday, WEEKDAY_KO, type ISODate } from '../lib/date';
 import { minutesBySubject } from '../lib/stats';
@@ -118,32 +119,30 @@ function WeekChart({ days, mins, target, today }: { days: ISODate[]; mins: numbe
   );
 }
 
+/** 영어 단어: 점수 대신 했는지만(오늘 화면의 '영어 단어' 블록 체크) */
 function VocabLog() {
   const { state, update, today } = useStore();
-  const v = state.vocab[today] ?? { score: null, total: null };
-  const set = (k: 'score' | 'total', val: string) =>
-    update((d) => { const cur = (d.vocab[today] ??= { score: null, total: null }); cur[k] = val === '' ? null : Math.max(0, Number(val)); });
-  const recent = Object.entries(state.vocab).filter(([, x]) => x.score != null).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, 7);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const isDone = (d: string) => !!state.blockDone[d]?.vocab;
+  const streak = (() => { let n = 0; for (let d = isDone(today) ? today : addDays(today, -1); isDone(d); d = addDays(d, -1)) n++; return n; })();
   return (
     <section className="section">
-      <h2>영어 단어 시험</h2>
-      <div className="card stack" style={{ gap: 12 }}>
-        <div className="row" style={{ gap: 8 }}>
-          <label className="field" style={{ flex: 1 }}>오늘 맞은 개수<input className="input num" type="number" inputMode="numeric" value={v.score ?? ''} onChange={(e) => set('score', e.target.value)} /></label>
-          <label className="field" style={{ flex: 1 }}>전체 개수<input className="input num" type="number" inputMode="numeric" value={v.total ?? ''} onChange={(e) => set('total', e.target.value)} /></label>
+      <h2>영어 단어</h2>
+      <div className="card stack" style={{ gap: 14 }}>
+        <div className="row" style={{ gap: 12 }}>
+          <Check on={isDone(today)} label="오늘 영어 단어 했음" onToggle={() => update((d) => setBlockDone(d, today, 'vocab', !isDone(today)))} />
+          <span className="strong">{isDone(today) ? '오늘 단어 했어요' : '오늘 단어 아직'}</span>
+          <span className="spacer" />
+          {streak > 1 && <span className="small muted num">{streak}일 연속</span>}
         </div>
-        {recent.length > 0 ? (
-          <div className="list small">
-            {recent.map(([d, x]) => (
-              <div key={d} className="row" style={{ padding: '8px 0' }}>
-                <span className="muted num" style={{ width: 72 }}>{fmtMD(d)}</span>
-                <span className="num strong">{x.score}{x.total ? `/${x.total}` : ''}</span>
-                <span className="spacer" />
-                {x.total ? <span className="num muted">{Math.round(((x.score ?? 0) / x.total) * 100)}%</span> : null}
-              </div>
-            ))}
-          </div>
-        ) : <p className="small muted">점수를 넣으면 최근 7일 기록이 여기 쌓입니다.</p>}
+        <div className="vocab-week" aria-label="최근 7일 단어">
+          {days.map((d) => (
+            <div key={d} className={`vw${isDone(d) ? ' on' : ''}`} title={`${fmtMD(d)} ${isDone(d) ? '했음' : '안 함'}`}>
+              <span className="tiny muted num">{fmtMD(d)}</span>
+              <i aria-label={isDone(d) ? '했음' : '안 함'} />
+            </div>
+          ))}
+        </div>
       </div>
     </section>
   );

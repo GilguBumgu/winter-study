@@ -191,7 +191,21 @@ export interface AppState {
   todos: Todo[];
   events: CalEvent[];
   news: NewsItem[];
+  /** 워드마스터 스스로 하기 계획(학원 진도에 워드마스터가 없을 때) */
+  wordMaster?: WordMaster;
   settings: Settings;
+}
+
+/** 워드마스터: 앞 번호부터 하루에 뜻 n개·철자 n개, 못 끝낸 건 다음 날 그대로 */
+export interface WordMaster {
+  title: string;
+  /** 번호 앞에 붙는 말(예: Day) */
+  unit: string;
+  from: number;
+  to: number;
+  perDay: number;
+  /** 번호 → 끝낸 날 */
+  done: { mean: Record<string, ISODate>; spell: Record<string, ISODate> };
 }
 
 export const SUBJECTS: { id: SubjectId; name: string }[] = [

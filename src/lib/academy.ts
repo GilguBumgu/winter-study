@@ -2,6 +2,7 @@
 // - 로그인하면 서버가 주는 토큰만 이 기기에 저장(비밀번호는 저장하지 않음)
 // - 토큰과 받아 온 내용은 백업 JSON에 넣지 않는다(다른 기기로 옮겨지지 않게)
 import { useSyncExternalStore } from 'react';
+import { isLessonWord } from './wordmaster';
 
 // unified-sys의 config.js에 있는 공개(anon) 키. 권한은 서버 RLS가 막으므로 공개돼도 안전한 값.
 export const SB_URL = 'https://jbxhatmzflnhqmikcjco.supabase.co';
@@ -124,8 +125,8 @@ export const STATUS_LABEL: Record<string, string> = { done: '완료', fail: '미
 export const isLive = (a: Assignment) => a.status === 'fail' || a.status === 'none';
 
 /** 오늘 볼 과제: 밀린 것(14일 안) + 오늘~3일 뒤 할 일 + 오늘 끝낸 것 */
-export function homeworkFor(data: Portal | null, today: string, ago14: string, in3: string): Assignment[] {
-  const list = (data?.assignments ?? []).filter((a) =>
+export function homeworkFor(data: Portal | null, today: string, ago14: string, in3: string, words = false): Assignment[] {
+  const list = (data?.assignments ?? []).filter((a) => isLessonWord(a) === words).filter((a) =>
     (isLive(a) && a.date >= ago14 && a.date <= in3) || (a.status === 'done' && a.date === today));
   return list.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }

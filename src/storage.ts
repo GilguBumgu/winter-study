@@ -59,6 +59,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['wb-units-1221', ['kickoff-wb-algebra', 'kickoff-wb-calc1', 'kickoff-wb-stat'], ['totalLectures', 'unit', 'labels', 'note']],
   ['kor-1221', ['ksr-origin'], ['skip', 'note']],
   ['kor-1221b', ['kmc-gangibon'], ['track', 'order', 'mode', 'noLectures', 'note']],
+  ['idea-count-1222', ['idea-algebra', 'idea-calc1', 'idea-stat'], ['totalLectures']],
   ['wb-units-1221b', ['kickoff-wb-calc1', 'kickoff-wb-stat'], ['totalLectures', 'unit', 'labels', 'note']],
   ['prob-site-1222', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['probLectures']],
   ['prob-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['selective']],

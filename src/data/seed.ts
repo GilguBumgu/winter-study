@@ -60,17 +60,17 @@ export const COURSES: Course[] = [
   },
   {
     id: 'idea-algebra', subject: 'math', teacher: '김기현', stage: 'IDEA',
-    name: '2028 IDEA 대수 (현장ver.)', platform: 'mega', totalLectures: 33, avgMinutes: 60, released: true,
+    name: '2028 IDEA 대수 (현장ver.)', platform: 'mega', totalLectures: 18, avgMinutes: 60, released: true,
     openDate: '2027-01-04', track: 'math', order: 4, mode: 'fixed', critical: 'all',
   },
   {
     id: 'idea-calc1', subject: 'math', teacher: '김기현', stage: 'IDEA',
-    name: '2028 IDEA 미적분Ⅰ (현장ver.)', platform: 'mega', totalLectures: 42, avgMinutes: 60, released: true,
+    name: '2028 IDEA 미적분Ⅰ (현장ver.)', platform: 'mega', totalLectures: 24, avgMinutes: 60, released: true,
     openDate: '2027-01-06', track: 'math', order: 5, mode: 'fixed', critical: 'all',
   },
   {
     id: 'idea-stat', subject: 'math', teacher: '김기현', stage: 'IDEA',
-    name: '2028 IDEA 확률과 통계', platform: 'mega', totalLectures: 27, avgMinutes: 60, released: true,
+    name: '2028 IDEA 확률과 통계', platform: 'mega', totalLectures: 29, avgMinutes: 60, released: true,
     openDate: '2026-12-22', track: 'math', order: 6, mode: 'fixed', critical: 'setting',
     note: '순열과 조합 범위는 3/24 전 완료(끝 강 번호는 설정에서 조정).',
   },

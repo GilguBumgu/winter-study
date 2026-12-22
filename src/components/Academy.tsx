@@ -16,6 +16,7 @@ const ago = (ms: number) => {
 export function AcademyWords() {
   const { state, update, today } = useStore();
   const a = useAcademy();
+  const [dayEdit, setDayEdit] = useState(false);
   useEffect(() => { academyRefresh(false); }, []);
   if (!a.connected || !a.data) return null;
   const checks = state.wordChecks ?? {};
@@ -28,8 +29,7 @@ export function AcademyWords() {
   });
   // 수업 단어: 전에 친 건 숨기고, 오늘 친 건 체크된 채로, 못 친 건 계속 남김
   const lesson = homeworkFor(a.data, today, addDays(today, -14), addDays(today, 3), true)
-    .filter((x) => !checks[lessonKey(x)] || checks[lessonKey(x)] >= today)
-    ;
+;
   const words = pendingWords(a.data, today).map((w) => ({ ...w, ...parseWordText(w.text) }));
   const wm = words.filter((w) => w.wm);
   // 워드마스터: 뜻·철자마다 가장 앞 진도 하나에서 오늘 칠 번호 하나
@@ -38,22 +38,25 @@ export function AcademyWords() {
     const r = first && parseWmRange(first.text);
     if (!first || !r) return [];
     const kk = k ?? 'etc';
-    return wmPick(checks, (n) => wmKey(kk, n), r.from, r.to, today).map((n) => ({ key: wmKey(kk, n), kind: k, n, book: r.book, retry: first.retry, last: n === r.to }));
+    const own = state.wmStart?.[kk];
+    const from = own ?? r.from;
+    return wmPick(checks, (n) => wmKey(kk, n), from, Math.max(r.to, from + 200), today).map((n) => ({ key: wmKey(kk, n), kind: k, n, book: r.book, retry: first.retry, last: n === r.to }));
   });
   const rest = words.filter((w) => !w.wm);
   return (
     <div className="small stack" style={{ marginTop: 8, gap: 10 }}>
       {lesson.length > 0 && (
         <div className="stack" style={{ gap: 6 }}>
-          <p className="muted tiny">수업 단어 · 친 것만 체크 (못 친 건 내일로)</p>
+          <p className="muted tiny">수업 단어 (학원 과제 · 다음 수업 전까지) · 외운 것 체크</p>
           {lesson.map((x) => {
             const key = lessonKey(x);
-            const on = !!checks[key];
-            const late = x.date < today && !on;
+            const on = !!checks[key] || x.status === 'done';
+            const late = isLive(x) && x.date < today;
             return (
               <button key={key} className={`wchk${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(key)}>
                 <Icon name="check" />
-                <span><span className="num muted">{x.date === today ? '오늘' : fmtMD(x.date)}</span> {x.name}{x.wb && x.wb !== x.name && <span className="muted"> ({x.wb})</span>}{late && <span className="strong"> · 밀림</span>}</span>
+                <span><span className="num muted">{x.date === today ? '오늘' : fmtMD(x.date)}</span> {x.name}{x.wb ? <span className="muted"> ({x.wb})</span> : ''}{' '}
+                  <span className={late || x.status === 'fail' ? 'strong' : 'muted'}>· {late && x.status === 'none' ? '밀림' : STATUS_LABEL[x.status] ?? x.status}</span></span>
               </button>
             );
           })}
@@ -61,13 +64,17 @@ export function AcademyWords() {
       )}
       {wmRows.length > 0 && (
         <div className="stack" style={{ gap: 6 }}>
-          <p className="muted tiny">워드마스터 · 오늘 칠 번호 (못 치면 내일 그대로)</p>
+          <div className="row" style={{ gap: 8 }}>
+            <p className="muted tiny" style={{ flex: 1 }}>워드마스터 · 오늘 칠 Day (못 치면 내일 그대로)</p>
+            <button className="link-btn tiny" onClick={() => setDayEdit(true)}>Day 바꾸기</button>
+          </div>
+          {dayEdit && <WmDaySheet rows={wmRows.map((w) => ({ kind: w.key.split(':')[1], label: w.kind ? WM_KIND_LABEL[w.kind] : '워드마스터', n: w.n }))} onClose={() => setDayEdit(false)} />}
           {wmRows.map((w) => {
             const on = !!checks[w.key];
             return (
               <button key={w.key} className={`wchk${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(w.key)}>
                 <Icon name="check" />
-                <span>{w.kind && <span className="muted">{WM_KIND_LABEL[w.kind]} </span>}<span className="strong num">{w.n}</span>
+                <span>{w.kind && <span className="muted">{WM_KIND_LABEL[w.kind]} </span>}<span className="strong num">Day {w.n}</span>
                   <span className="muted"> · {w.book}{w.retry ? ` · 재시험 ${w.retry}` : ''}</span></span>
               </button>
             );
@@ -84,6 +91,44 @@ export function AcademyWords() {
         </div>
       ) : !lesson.length && !wmRows.length ? <p className="muted">학원 단어 · 밀린 범위 없음</p> : null}
     </div>
+  );
+}
+
+/** 워드마스터 뜻·철자 Day를 각각 맞추기: 정한 Day부터 하루 하나씩, 못 치면 그대로 */
+function WmDaySheet({ rows, onClose }: { rows: { kind: string; label: string; n: number }[]; onClose: () => void }) {
+  const { update, toast, today } = useStore();
+  const [val, setVal] = useState<Record<string, string>>(() => Object.fromEntries(rows.map((r) => [r.kind, String(r.n)])));
+  const save = () => {
+    update((d) => {
+      const m = (d.wmStart ??= {});
+      const c = (d.wordChecks ??= {});
+      for (const r of rows) {
+        const n = Math.floor(Number(val[r.kind]));
+        if (!Number.isFinite(n) || n < 0) continue;
+        m[r.kind] = n;
+        // 새로 정한 Day부터 다시 보이도록 그 Day 이후의 지난 체크는 지움
+        for (const k of Object.keys(c)) if (k.startsWith(`W:${r.kind}:`) && Number(k.split(':')[2]) >= n && c[k] < today) delete c[k];
+      }
+    });
+    toast('바꿨어요.'); onClose();
+  };
+  return (
+    <Sheet title="워드마스터 Day 맞추기" onClose={onClose}>
+      <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <p className="small muted">오늘 칠 Day를 뜻·철자 따로 적어 주세요. 그 Day부터 하루 하나씩 나오고, 체크 못 한 Day는 다음 날 그대로 나와요.</p>
+        <div className="settings-grid">
+          {rows.map((r) => (
+            <label key={r.kind} className="field">{r.label} Day
+              <input className="input num" type="number" inputMode="numeric" value={val[r.kind] ?? ''} onChange={(e) => setVal({ ...val, [r.kind]: e.target.value })} />
+            </label>
+          ))}
+        </div>
+        <div className="row wrap">
+          <button className="btn" type="submit">저장</button>
+          <button type="button" className="btn quiet" onClick={() => { update((d) => { delete d.wmStart; }); toast('학원 진도대로 돌렸어요.'); onClose(); }}>학원 진도대로</button>
+        </div>
+      </form>
+    </Sheet>
   );
 }
 

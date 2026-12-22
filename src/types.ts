@@ -221,6 +221,8 @@ export interface AppState {
   wordMaster?: WordMaster;
   /** 단어 체크리스트: 친 단어 키 → 친 날(수업 단어 L:날짜:이름, 워드마스터 W:뜻/철자:번호) */
   wordChecks?: Record<string, ISODate>;
+  /** 워드마스터 오늘 Day 직접 맞춤(뜻/철자 따로). 없으면 학원 진도 시작 번호 */
+  wmStart?: Record<string, number>;
   /** 오늘 공부 마무리 기록(날짜별) */
   reviews?: Record<ISODate, DayReview>;
   settings: Settings;

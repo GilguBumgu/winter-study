@@ -87,6 +87,9 @@ function TodoSheet({ todo, onClose, onAdded }: { todo: Todo | null; onClose: () 
   );
 }
 
+/** 설명에서 링크(주소)는 빼고 보여 줌 */
+const plainDetail = (t: string) => t.replace(/\s*[·:-]?\s*https?:\/\/\S+/g, '').trim();
+
 const NEWS_KIND: Record<NewsItem['kind'], string> = { delivery: '배송', book: '교재 입고', teacher: '선생님 소식', progress: '진도', calendar: '일정', note: '알림' };
 
 /** 캘린더 AI·Claude가 보낸 소식(배송·입고·공지 등) */
@@ -105,7 +108,7 @@ export function NewsSection() {
             <div className="todo-body static">
               <span className="small muted">{NEWS_KIND[n.kind]} · {n.at.slice(5, 10).replace('-', '/')}</span>
               <span className="strong">{n.title}</span>
-              {n.detail && <span className="small muted">{n.detail}</span>}
+              {n.detail && plainDetail(n.detail) && <span className="small muted">{plainDetail(n.detail)}</span>}
             </div>
             <button className="icon-btn" aria-label={`${n.title} 읽음`} onClick={() => update((d) => { const x = d.news.find((y) => y.id === n.id); if (x) x.read = true; })}><Icon name="close" /></button>
           </div>

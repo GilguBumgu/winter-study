@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { Icon, Sheet } from './ui';
-import { WM_KIND_LABEL, parseWordText, wmLeft, wmToday, type WmKind } from '../lib/wordmaster';
+import { WM_KIND_LABEL, lessonKey, parseWmRange, parseWordText, wmKey, wmLeft, wmPick, wmToday, type WmKind } from '../lib/wordmaster';
 import { addDays, fmtMD } from '../lib/date';
 import {
   HW_APP_URL, STATUS_LABEL, type Assignment, academyLogin, academyLogout, academyRefresh, homeworkFor, isLive, pendingWords, useAcademy,
@@ -12,36 +12,66 @@ const ago = (ms: number) => {
   return m < 1 ? '방금' : m < 60 ? `${m}분 전` : `${Math.round(m / 60)}시간 전`;
 };
 
-/** 오늘 화면: 영어 단어 블록 안 — 수업 단어(학원 과제) · 워드마스터 · 그 밖의 단어 진도 */
+/** 오늘 화면: 영어 단어 블록 안 — 수업 단어·워드마스터 체크리스트(친 것만 체크, 못 친 건 다음 날로) */
 export function AcademyWords() {
-  const { today } = useStore();
+  const { state, update, today } = useStore();
   const a = useAcademy();
   useEffect(() => { academyRefresh(false); }, []);
   if (!a.connected || !a.data) return null;
-  const lesson = homeworkFor(a.data, today, addDays(today, -14), addDays(today, 3), true);
+  const checks = state.wordChecks ?? {};
+  const toggle = (key: string) => update((d) => {
+    const m = (d.wordChecks ??= {});
+    if (m[key]) delete m[key]; else m[key] = today;
+    // 오래된 체크 기록 정리(60일)
+    const old = addDays(today, -60);
+    for (const k of Object.keys(m)) if (m[k] < old) delete m[k];
+  });
+  // 수업 단어: 전에 친 건 숨기고, 오늘 친 건 체크된 채로, 못 친 건 계속 남김
+  const lesson = homeworkFor(a.data, today, addDays(today, -14), addDays(today, 3), true)
+    .filter((x) => !checks[lessonKey(x)] || checks[lessonKey(x)] >= today)
+    ;
   const words = pendingWords(a.data, today).map((w) => ({ ...w, ...parseWordText(w.text) }));
   const wm = words.filter((w) => w.wm);
-  const wmShow = (['mean', 'spell'] as WmKind[]).map((k) => ({ k, list: wm.filter((w) => w.kind === k).sort((x, y) => x.start - y.start) }));
-  const wmOther = wm.filter((w) => !w.kind).sort((x, y) => x.start - y.start);
+  // 워드마스터: 뜻·철자마다 가장 앞 진도 하나에서 오늘 칠 번호 하나
+  const wmRows = (['mean', 'spell', null] as (WmKind | null)[]).flatMap((k) => {
+    const first = wm.filter((w) => w.kind === k).sort((x, y) => x.start - y.start)[0];
+    const r = first && parseWmRange(first.text);
+    if (!first || !r) return [];
+    const kk = k ?? 'etc';
+    return wmPick(checks, (n) => wmKey(kk, n), r.from, r.to, today).map((n) => ({ key: wmKey(kk, n), kind: k, n, book: r.book, retry: first.retry, last: n === r.to }));
+  });
   const rest = words.filter((w) => !w.wm);
   return (
     <div className="small stack" style={{ marginTop: 8, gap: 10 }}>
       {lesson.length > 0 && (
-        <div>
-          <p className="muted tiny">수업 단어 (학원 과제)</p>
-          {lesson.map((x, i) => <AsgLine key={i} x={x} today={today} />)}
+        <div className="stack" style={{ gap: 6 }}>
+          <p className="muted tiny">수업 단어 · 친 것만 체크 (못 친 건 내일로)</p>
+          {lesson.map((x) => {
+            const key = lessonKey(x);
+            const on = !!checks[key];
+            const late = x.date < today && !on;
+            return (
+              <button key={key} className={`wchk${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(key)}>
+                <Icon name="check" />
+                <span><span className="num muted">{x.date === today ? '오늘' : fmtMD(x.date)}</span> {x.name}{x.wb && x.wb !== x.name && <span className="muted"> ({x.wb})</span>}{late && <span className="strong"> · 밀림</span>}</span>
+              </button>
+            );
+          })}
         </div>
       )}
-      {wm.length > 0 && (
-        <div>
-          <p className="muted tiny">워드마스터 · 앞 번호부터 2개씩 (통과 전이면 내일도 그대로)</p>
-          {wmShow.filter((g) => g.list.length).map((g) => (
-            <p key={g.k}><span className="muted">{WM_KIND_LABEL[g.k]}</span>{' '}
-              {g.list.slice(0, 2).map((w, i) => <span key={i}>{i > 0 && <span className="muted"> · </span>}<span className="strong">{w.text}</span>{w.retry ? <span className="muted"> (재시험 {w.retry})</span> : ''}</span>)}
-              {g.list.length > 2 && <span className="tiny muted"> · 뒤에 {g.list.length - 2}개</span>}
-            </p>
-          ))}
-          {wmOther.slice(0, 2).map((w, i) => <p key={`o${i}`}><span className="strong">{w.text}</span></p>)}
+      {wmRows.length > 0 && (
+        <div className="stack" style={{ gap: 6 }}>
+          <p className="muted tiny">워드마스터 · 오늘 칠 번호 (못 치면 내일 그대로)</p>
+          {wmRows.map((w) => {
+            const on = !!checks[w.key];
+            return (
+              <button key={w.key} className={`wchk${on ? ' on' : ''}`} aria-pressed={on} onClick={() => toggle(w.key)}>
+                <Icon name="check" />
+                <span>{w.kind && <span className="muted">{WM_KIND_LABEL[w.kind]} </span>}<span className="strong num">{w.n}</span>
+                  <span className="muted"> · {w.book}{w.retry ? ` · 재시험 ${w.retry}` : ''}</span></span>
+              </button>
+            );
+          })}
         </div>
       )}
       {rest.length > 0 ? (
@@ -52,7 +82,7 @@ export function AcademyWords() {
           ))}
           {rest.length > 3 && <p className="tiny muted">외 {rest.length - 3}개</p>}
         </div>
-      ) : !lesson.length && !wm.length ? <p className="muted">학원 단어 · 밀린 범위 없음</p> : null}
+      ) : !lesson.length && !wmRows.length ? <p className="muted">학원 단어 · 밀린 범위 없음</p> : null}
     </div>
   );
 }
@@ -156,13 +186,13 @@ function WordMasterSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** 오늘 화면: 영어 숙제(또는 코칭) 블록 안 — 학원 과제 */
-export function AcademyHomework() {
+export function AcademyHomework({ standalone = false }: { standalone?: boolean }) {
   const { today } = useStore();
   const a = useAcademy();
   if (!a.connected) return null;
   const list = homeworkFor(a.data, today, addDays(today, -14), addDays(today, 3));
-  return (
-    <div className="small" style={{ marginTop: 8 }}>
+  const body = (
+    <div className="small" style={{ marginTop: standalone ? 0 : 8 }}>
       {a.data && list.length === 0 && <p className="muted">학원 과제 · 남은 것 없음</p>}
       {list.map((x, i) => <AsgLine key={i} x={x} today={today} />)}
       <div className="row" style={{ gap: 16 }}>
@@ -170,6 +200,13 @@ export function AcademyHomework() {
         {a.error ? <span className="tiny muted">{a.error}</span> : a.fetchedAt ? <span className="tiny muted">{ago(a.fetchedAt)} 받음</span> : null}
       </div>
     </div>
+  );
+  if (!standalone) return body;
+  return (
+    <section className="section" aria-label="영어 숙제">
+      <div className="section-head"><h2>영어 숙제</h2></div>
+      <div className="card">{body}</div>
+    </section>
   );
 }
 

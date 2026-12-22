@@ -24,8 +24,8 @@ export default function Today({ go }: { go: (r: string) => void }) {
   const { state, update, today } = useStore();
   const now = useNow(true, 1000);
   const blocks = useMemo(() => buildDay(state, today), [state, today]);
-  // 학원 과제는 영어 숙제 → 영어 코칭 → 영어 단어 블록 중 그날 있는 첫 블록에 표시
-  const hwHost = ['enghw', 'coach', 'vocab'].find((k) => blocks.some((b) => b.key === k));
+  // 학원 과제는 영어 숙제 → 영어 코칭 블록에 표시. 둘 다 없는 날은 시간표 아래 따로(단어 블록에는 단어만)
+  const hwHost = ['enghw', 'coach'].find((k) => blocks.some((b) => b.key === k));
   const nowMin = new Date(now).getHours() * 60 + new Date(now).getMinutes();
   const current = blocks.find((b) => b.kind !== 'meal' && nowMin >= b.start && nowMin < b.end);
   const overdue = useMemo(() => overdueItems(state, today), [state, today]);
@@ -227,6 +227,8 @@ export default function Today({ go }: { go: (r: string) => void }) {
           </div>
         )}
       </section>
+
+      {!hwHost && blocks.length > 0 && <AcademyHomework standalone />}
 
       <WrapupSection />
     </div>

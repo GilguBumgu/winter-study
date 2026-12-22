@@ -219,6 +219,8 @@ export interface AppState {
   patches?: string[];
   /** 워드마스터 스스로 하기 계획(학원 진도에 워드마스터가 없을 때) */
   wordMaster?: WordMaster;
+  /** 단어 체크리스트: 친 단어 키 → 친 날(수업 단어 L:날짜:이름, 워드마스터 W:뜻/철자:번호) */
+  wordChecks?: Record<string, ISODate>;
   /** 오늘 공부 마무리 기록(날짜별) */
   reviews?: Record<ISODate, DayReview>;
   settings: Settings;

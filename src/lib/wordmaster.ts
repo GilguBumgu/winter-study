@@ -38,3 +38,26 @@ export function parseWordText(text: string): { wm: boolean; kind: WmKind | null;
 export function isLessonWord(a: { name: string; wb?: string }): boolean {
   return !!a.wb || /단어/.test(a.name);
 }
+
+/** 학원 워드마스터 진도 글자 → 책 이름과 번호 범위. "워드마스터 수능2000(뜻) 11-28" → { book: "워드마스터 수능2000", from: 11, to: 28 } */
+export function parseWmRange(text: string): { book: string; from: number; to: number } | null {
+  const t = text.replace(/[~～]/g, '-');
+  const m = t.match(/(\d+)(?:\s*-\s*(\d+))?\s*$/);
+  if (!m) return null;
+  const from = Number(m[1]); const to = m[2] ? Number(m[2]) : from;
+  const book = t.slice(0, m.index).replace(/\((뜻|철자|의미|스펠링?)\)/g, '').replace(/\s+/g, ' ').trim();
+  return { book, from, to: Math.max(from, to) };
+}
+
+/** 오늘 칠 번호(하루 perDay개): 오늘 체크한 번호는 그대로 남기고, 그 전에 친 번호는 건너뛴다. 못 친 번호는 다음 날 다시. */
+export function wmPick(checks: Record<string, string>, key: (n: number) => string, from: number, to: number, today: string, perDay = 1): number[] {
+  const out: number[] = [];
+  for (let n = from; n <= to && out.length < perDay; n++) {
+    const d = checks[key(n)];
+    if (!d || d >= today) out.push(n);
+  }
+  return out;
+}
+
+export const lessonKey = (a: { date: string; name: string }) => `L:${a.date}:${a.name}`;
+export const wmKey = (kind: string, n: number) => `W:${kind}:${n}`;

@@ -122,6 +122,8 @@ export interface TimerState {
   autoPaused?: { at: number; awayMs: number };
   /** 영어 타이머 중 사전을 연 시각: 이때 화면을 떠나도 공부시간으로 인정(최대 DICT_MAX_MIN분) */
   dictSince?: number;
+  /** 단어 외우기 타이머: 다른 단어 앱으로 나가 있어도 자동으로 멈추지 않음 */
+  words?: boolean;
 }
 
 export type BookStatus = 'owned' | 'ordered' | 'cart' | 'none' | 'deciding' | 'optional';

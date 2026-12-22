@@ -10,7 +10,7 @@ import { Check, Icon, Sheet, fmtUnits, shortName, unitName } from '../components
 import { SUBJECT_NAME, type AppState, type SubjectId } from '../types';
 import { msOn, dayStartMs, sessionMsOn } from '../lib/studyday';
 import { TodoSection, NewsSection } from '../components/Todos';
-import { DictButton, ManualEntry } from '../components/Timer';
+import { DictButton, ManualEntry, WordsTimerButton } from '../components/Timer';
 import { deviceId } from '../lib/device';
 import { AcademyHomework, AcademyWords, WordMasterBlock } from '../components/Academy';
 import { WrapupSection } from '../components/Wrapup';
@@ -207,6 +207,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
                     ) : b.fallback ? <p className="small muted" style={{ marginTop: 2 }}>{b.fallback}</p> : null}
                     {b.key === 'vocab' && <AcademyWords />}
                     {b.key === 'vocab' && <WordMasterBlock />}
+                    {b.key === 'vocab' && <WordsTimerButton />}
                     {b.key === hwHost && <AcademyHomework />}
                   </div>
                   <div className="blk-actions">

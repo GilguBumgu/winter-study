@@ -501,3 +501,33 @@ export function DictButton({ dark = false }: { dark?: boolean }) {
     </a>
   );
 }
+
+/** 오늘 화면 영어 단어 칸: 단어 외우기 타이머. 단어 앱으로 나가 있어도 멈추지 않는다 */
+export function WordsTimerButton() {
+  const { state, update } = useStore();
+  const t = state.timer;
+  const on = !!t?.words && t.subject === 'eng';
+  const running = on && !!t?.runningSince;
+  const start = () => update((d) => {
+    const now = Date.now();
+    if (d.timer && (d.timer.subject !== 'eng' || !d.timer.words)) stopTimer(d, now);
+    if (!d.timer) startTimer(d, 'eng', now, { device: deviceId(), memo: '단어 외우기', words: true });
+    else if (!d.timer.runningSince) resumeTimer(d);
+  });
+  return (
+    <div className="row wrap" style={{ gap: 10, marginTop: 10 }}>
+      {running ? (
+        <>
+          <button className="btn quiet" onClick={() => update((d) => pauseTimer(d))}><Icon name="pause" />단어 타이머 멈춤</button>
+          <button className="btn quiet" onClick={() => update((d) => stopTimer(d, Date.now()))}><Icon name="stop" />끝내기</button>
+          <span className="tiny muted">단어 외우는 중 · 다른 앱으로 나가도 안 멈춰요</span>
+        </>
+      ) : (
+        <>
+          <button className="btn quiet" onClick={start}><Icon name="play" />{on ? '단어 타이머 이어서' : '단어 외우기 타이머'}</button>
+          <span className="tiny muted">켜 두면 단어 앱으로 나가 있어도 영어 공부시간으로 계속 세요</span>
+        </>
+      )}
+    </div>
+  );
+}

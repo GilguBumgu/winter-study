@@ -65,7 +65,7 @@ export function stopTimer(d: AppState, now = Date.now()): number {
   return minutes;
 }
 
-export interface StartOpts { courseId?: string; lecture?: number; memo?: string; device?: string }
+export interface StartOpts { courseId?: string; lecture?: number; memo?: string; device?: string; words?: boolean }
 
 /** 과목을 누르면 바로 시작. 다른 과목이 돌고 있으면 그건 닫고 새로(동시에 1개만) */
 export function startTimer(d: AppState, subject: SubjectId, now = Date.now(), opts: StartOpts = {}) {
@@ -107,7 +107,7 @@ export function applyAway(d: AppState, now: number, limitSec: number): number {
     t.lastSeen = now;
     return 0;
   }
-  if (limitSec > 0 && !t.courseId && away > limitSec * 1000) {
+  if (limitSec > 0 && !t.courseId && !t.words && away > limitSec * 1000) {
     const at = t.hiddenAt;
     closeSegment(d, at);
     t.autoPaused = { at, awayMs: away };

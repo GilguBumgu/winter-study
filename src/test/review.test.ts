@@ -35,3 +35,17 @@ describe('오늘 공부 마무리', () => {
     expect(overdueItems(next, addDays(today, 1)).filter((o) => o.date === today && review.moved.some((m) => m.to && m.courseId === o.courseId && m.n === o.n))).toEqual([]);
   });
 });
+
+import { applyAway, startTimer as st2 } from '../lib/actions';
+import { createInitialState as cis } from '../storage';
+describe('단어 외우기 타이머', () => {
+  it('화면을 오래 떠나도 멈추지 않는다', () => {
+    const d = cis(); const t0 = Date.parse('2026-12-22T19:00:00+09:00');
+    st2(d, 'eng', t0, { words: true, memo: '단어 외우기' });
+    d.timer!.hiddenAt = t0 + 60_000;
+    expect(applyAway(d, t0 + 40 * 60_000, 60)).toBe(0);
+    expect(d.timer!.runningSince).toBe(t0);
+    const e = cis(); st2(e, 'eng', t0); e.timer!.hiddenAt = t0 + 60_000;
+    expect(applyAway(e, t0 + 40 * 60_000, 60)).toBeGreaterThan(0);
+  });
+});

@@ -91,7 +91,7 @@ export const COURSES: Course[] = [
   // ───────── 통합과학 ─────────
   {
     id: 'jnb-master', subject: 'sci', teacher: '정훈구&백호', stage: '개념',
-    name: '2028 J&B 마스터 개념완성', probLectures: [3, 6, 10, 13, 16, 19, 22, 26, 30, 34, 37, 40, 42, 45, 48, 51, 55, 60, 62, 64, 66], platform: 'mega', totalLectures: 80, avgMinutes: 50, released: true,
+    name: '2028 J&B 마스터 개념완성', probLectures: [3, 6, 10, 13, 16, 19, 22, 26, 30, 34, 37, 40, 42, 45, 48, 51, 55, 60, 62, 64, 66, 70, 72, 75, 77, 79], platform: 'mega', totalLectures: 80, avgMinutes: 50, released: true,
     endDate: '2026-12-31', track: 'sci', order: 1, mode: 'fixed', selective: '[문제편] 해설 강은 문제 풀고 틀린 것만 해설 시청.', note: '문제편은 풀고, 해설 강은 골라 보기. OT 별도.',
   },
   {

@@ -62,6 +62,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['idea-count-1222', ['idea-algebra', 'idea-calc1', 'idea-stat'], ['totalLectures']],
   ['wb-units-1221b', ['kickoff-wb-calc1', 'kickoff-wb-stat'], ['totalLectures', 'unit', 'labels', 'note']],
   ['prob-site-1222', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['probLectures']],
+  ['prob-jnb-1223', ['jnb-master'], ['probLectures']],
   ['prob-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['selective']],
   ['selective-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['setMinutes', 'selective', 'note']],
 ];
@@ -96,7 +97,7 @@ function migrate(s: AppState): AppState {
         if (p) for (const n of Object.keys(p.done)) if (Number(n) > cur.totalLectures) delete p.done[Number(n)];
       }
       // 사이트 강의 목록에서 확인한 문풀 강을 '문풀 강' 표시로(사용자가 표시한 것은 그대로 둠)
-      if (id === 'prob-site-1222' && seed.probLectures) {
+      if ((id === 'prob-site-1222' || id === 'prob-jnb-1223') && seed.probLectures) {
         const p = (s.progress[cid] ??= { done: {} });
         p.prob ??= {};
         for (const n of seed.probLectures) p.prob[n] = true;

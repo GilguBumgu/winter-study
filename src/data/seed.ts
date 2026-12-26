@@ -16,11 +16,13 @@ export const COURSES: Course[] = [
   {
     id: 'ksr-frame-dokjak', subject: 'kor', teacher: '김승리', stage: '개념',
     name: 'All Of KICE [Frame : 독서와 작문]', platform: 'mimac', totalLectures: null, released: false,
+    openDate: '2027-01-05',
     track: 'kor-ksr', order: 1, mode: 'spread', note: '12월 말 교재 입고 예정. 출시되면 강 수 입력.',
   },
   {
     id: 'ksr-frame-lit', subject: 'kor', teacher: '김승리', stage: '개념',
     name: 'All Of KICE [Frame : 문학]', platform: 'mimac', totalLectures: null, released: false,
+    openDate: '2027-01-12',
     track: 'kor-ksr', order: 2, mode: 'spread',
   },
   { id: 'ksr-t1m', subject: 'kor', teacher: '김승리', stage: '3~4월', name: 'T.1.M · 결격사유', platform: 'mimac', totalLectures: null, released: false, upcoming: '2027년 3월·4월' },
@@ -185,6 +187,8 @@ export const TODOS: Todo[] = [
   { id: 'idea-stat-book', text: 'IDEA 확통 교재 장바구니에 담기', due: '2026-12-24', done: false, detail: '12/24 입고.' },
   { id: 'cart-pay', text: '메가 장바구니 결제 (IDEA 대수·미적Ⅰ, J&B 800제)', due: '2027-01-03', done: false, detail: 'IDEA 대수 1/4 개강 전.' },
   { id: 'ajg-count', text: '진짜 개념이다 강 수 확인 후 앱에 입력', due: '2026-12-30', done: false, detail: '12/30 개강.' },
+  { id: 'frame-dokjak-count', text: 'Frame 독서와 작문 개강 — 강 수 확인 후 앱에 입력', due: '2027-01-05', done: false, detail: '1/5 개강(김승리 국어연구실 조교 답변). 강 수를 넣으면 계획에 들어가요.' },
+  { id: 'frame-lit-count', text: 'Frame 문학 개강 — 강 수 확인 후 앱에 입력', due: '2027-01-12', done: false, detail: '1/12 개강(김승리 국어연구실 조교 답변).' },
   { id: 'release-check', text: '김승리 Frame · 유대종 총론 강의 출시 확인', done: false, detail: '출시되면 커리큘럼에서 강 수 입력 → 재배치.' },
   { id: 'sci-range', text: '3/24 학평 통합과학 출제 범위 확인', due: '2027-03-01', done: false },
 ];

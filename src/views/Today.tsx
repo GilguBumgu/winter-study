@@ -20,6 +20,12 @@ function mockNumber(state: AppState, today: ISODate): string {
   return n <= 6 ? `J&B 800제 기본 모의고사 ${n}회` : 'J&B 800제 수능 실전 문항';
 }
 
+/** 공부 사이트 바로가기. 앱 안에 끼워 넣으면 아이패드에서 로그인이 유지되지 않을 수 있어 새 창으로 연다 */
+const QUICK_LINKS = [
+  { name: 'J&B 사이언스 퀘스트', desc: '통합과학 개념 퀴즈 · OX와 빈칸', url: 'https://jnb-science-quest.vercel.app/' },
+  { name: 'VIC SPHERE', desc: '김승리 국어', url: 'https://vicsphere.ai/' },
+];
+
 export default function Today({ go }: { go: (r: string) => void }) {
   const { state, update, today } = useStore();
   const now = useNow(true, 1000);
@@ -230,6 +236,18 @@ export default function Today({ go }: { go: (r: string) => void }) {
       </section>
 
       {!hwHost && blocks.length > 0 && <AcademyHomework standalone />}
+
+      <section className="section" aria-label="바로가기">
+        <div className="section-head"><h2>바로가기</h2></div>
+        <div className="card flush list">
+          {QUICK_LINKS.map((l) => (
+            <a key={l.url} className="quick-link" href={l.url} target="_blank" rel="noreferrer">
+              <span className="strong">{l.name}</span>
+              <span className="small muted">{l.desc}</span>
+            </a>
+          ))}
+        </div>
+      </section>
 
       <WrapupSection />
     </div>

@@ -604,3 +604,6 @@ textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; 
 @media (max-width: 520px) { .review-body { padding-left: 20px; } }
 .self-seg .seg { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; border-radius: 14px; }
 .self-seg .seg button { padding: 8px 4px; min-height: 44px; white-space: normal; word-break: keep-all; line-height: 1.2; font-size: 14px; border-radius: 12px; }
+
+.quick-link { display: flex; flex-direction: column; gap: 2px; min-height: 56px; justify-content: center; padding: 12px 20px; color: var(--ink); text-decoration: none; }
+@media (hover: hover) { .quick-link:hover { background: var(--hover); } }

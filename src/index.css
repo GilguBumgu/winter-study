@@ -613,5 +613,18 @@ textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; 
 .grade-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .grade-val { min-width: 76px; text-align: right; }
 @media (hover: hover) { .grade-row:hover { background: var(--hover); } }
-.mock-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+.mock-row { display: grid; grid-template-columns: 60px repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }
 .mock-row .input { width: 100%; min-width: 0; }
+
+.univ-list { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .univ-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.univ-row { appearance: none; font: inherit; color: var(--ink); background: none; border: 0; box-shadow: 0 1px 0 var(--hair); text-align: left; cursor: pointer; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 20px; min-width: 0; }
+@media (hover: hover) { .univ-row:hover { background: var(--hover); } }
+.univ-logo { flex: none; width: 48px; height: 48px; border-radius: 12px; background: #fff; border: 1px solid var(--hair); display: grid; place-items: center; }
+.univ-logo img { width: 36px; height: 36px; object-fit: contain; }
+.univ-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.univ-val { flex: none; display: flex; flex-direction: column; align-items: flex-end; text-align: right; }
+.univ-subj { list-style: none; margin: 6px 0; padding: 0; font-size: 14px; }
+.univ-subj li { display: flex; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--hair); }
+.univ-subj li > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.univ-subj li > :last-child { min-width: 76px; text-align: right; }

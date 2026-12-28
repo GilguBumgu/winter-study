@@ -235,12 +235,16 @@ export interface AppState {
 }
 
 export type Term = '1-1' | '1-2' | '2-1' | '2-2' | '3-1' | '3-2';
+/** 2022 개정 과목 종류: 공통·일반선택·진로선택·융합선택 */
+export type SubjectKind = 'common' | 'general' | 'career' | 'fusion';
 export type GradeGroup = 'kor' | 'math' | 'eng' | 'soc' | 'sci' | 'etc';
 export interface SchoolGrade {
   id: string;
   term: Term;
   subject: string;
   group: GradeGroup;
+  /** 과목 종류. 없으면 이름으로 짐작 */
+  kind?: SubjectKind;
   credits: number;
   /** 석차등급(5등급제). 성취도만 나오는 과목은 없음 */
   grade?: number;
@@ -251,7 +255,7 @@ export interface MockScore {
   id: string;
   date: ISODate;
   name: string;
-  scores: Partial<Record<MockSubject, { raw?: number; grade?: number }>>;
+  scores: Partial<Record<MockSubject, { raw?: number; grade?: number; /** 백분위 */ pct?: number }>>;
 }
 
 /** 오늘 공부 마무리: 한 것 정리 · 바뀐 계획 · 평가 */

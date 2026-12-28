@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { ReviewHistory } from '../components/Wrapup';
 import { useStore } from '../store';
 import { GradesSection } from '../components/Grades';
+import { JungsiSection, SusiSection } from '../components/Admission';
 import { Bar, pct, shortName, signed } from '../components/ui';
 import { courseStat, examReadiness, streak, subjectProgress, weeklyRate } from '../lib/stats';
 import { baselineCounter, isPlannable } from '../lib/planner';
@@ -66,6 +67,8 @@ export default function Achievement() {
       </section>
 
       <GradesSection />
+      <SusiSection />
+      <JungsiSection />
       <TodaySummary />
       <Grass />
       <ReviewHistory />

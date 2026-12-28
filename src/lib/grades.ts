@@ -19,7 +19,7 @@ export const MOCK_SUBJECTS: { id: MockSubject; label: string; max: number }[] = 
 /** 과목 이름으로 교과 짐작(틀리면 화면에서 고침) */
 export function guessGroup(name: string): GradeGroup {
   const n = name.replace(/\s/g, '');
-  if (/정보|인공지능|한문|일본어|중국어|제2외국어|기술|가정|체육|운동|음악|미술|진로|교양/.test(n)) return 'etc';
+  if (/스포츠|연주|정보|인공지능|한문|일본어|중국어|제2외국어|기술|가정|체육|운동|음악|미술|진로|교양/.test(n)) return 'etc';
   if (/영어|영미/.test(n)) return 'eng';
   if (/국어|문학|독서|화법|언어|작문|매체/.test(n)) return 'kor';
   if (/수학|대수|미적분|확률|통계|기하/.test(n)) return 'math';

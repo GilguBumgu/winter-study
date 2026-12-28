@@ -19,6 +19,6 @@ describe('성적', () => {
     expect(b.map((g) => [g.id, g.grade])).toEqual([['x', 2], ['y', 1]]);
   });
   it('교과 짐작', () => {
-    expect(['화법과 언어', '미적분Ⅰ', '영미 문학 읽기', '통합사회1', '물리학', '정보'].map(guessGroup)).toEqual(['kor', 'math', 'eng', 'soc', 'sci', 'etc']);
+    expect(['화법과 언어', '미적분Ⅰ', '영미 문학 읽기', '통합사회1', '물리학', '정보', '스포츠 문화', '스포츠 과학'].map(guessGroup)).toEqual(['kor', 'math', 'eng', 'soc', 'sci', 'etc', 'etc', 'etc']);
   });
 });

@@ -1,6 +1,6 @@
 {
-  "name": "겨울방학 공부 관리",
-  "short_name": "공부 관리",
+  "name": "Rime",
+  "short_name": "Rime",
   "description": "인강 진도·계획·공부시간 관리",
   "lang": "ko",
   "start_url": "./#/today",

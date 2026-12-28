@@ -234,7 +234,7 @@ const EXAMPLE_CAL = {
 
 export function aiGuide(fb: FbConfig, iid: string, appUrl: string): string {
   const url = `https://firestore.googleapis.com/v1/projects/${fb.projectId}/databases/(default)/documents/inbox/${iid}/items?key=${fb.apiKey}`;
-  return `[겨울방학 공부 관리 앱 — 일정·소식 보내는 법]
+  return `[Rime(겨울방학 공부 관리) 앱 — 일정·소식 보내는 법]
 내 애플 캘린더 일정이 생기거나 바뀌거나 지워지면, 아래 주소로 바로 보내 줘. 앱이 받자마자 그 시간 공부를 다른 날로 옮겨서 계획을 다시 짜.
 
 ■ 방법 1: HTTP POST (가능하면 이걸로)

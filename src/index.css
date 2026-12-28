@@ -607,3 +607,11 @@ textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; 
 
 .quick-link { display: flex; flex-direction: column; gap: 2px; min-height: 56px; justify-content: center; padding: 12px 20px; color: var(--ink); text-decoration: none; }
 @media (hover: hover) { .quick-link:hover { background: var(--hover); } }
+
+.grade-head { padding: 14px 20px; }
+.grade-row { appearance: none; font: inherit; color: var(--ink); background: none; border: 0; border-top: 1px solid var(--hair); width: 100%; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 20px; }
+.grade-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.grade-val { min-width: 76px; text-align: right; }
+@media (hover: hover) { .grade-row:hover { background: var(--hover); } }
+.mock-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+.mock-row .input { width: 100%; min-width: 0; }

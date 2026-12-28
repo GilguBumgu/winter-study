@@ -227,7 +227,31 @@ export interface AppState {
   wmStart?: Record<string, number>;
   /** 오늘 공부 마무리 기록(날짜별) */
   reviews?: Record<ISODate, DayReview>;
+  /** 내신(과목별) */
+  grades?: SchoolGrade[];
+  /** 모의고사 */
+  mocks?: MockScore[];
   settings: Settings;
+}
+
+export type Term = '1-1' | '1-2' | '2-1' | '2-2' | '3-1' | '3-2';
+export type GradeGroup = 'kor' | 'math' | 'eng' | 'soc' | 'sci' | 'etc';
+export interface SchoolGrade {
+  id: string;
+  term: Term;
+  subject: string;
+  group: GradeGroup;
+  credits: number;
+  /** 석차등급(5등급제). 성취도만 나오는 과목은 없음 */
+  grade?: number;
+  achieve?: 'A' | 'B' | 'C' | 'D' | 'E';
+}
+export type MockSubject = 'kor' | 'math' | 'eng' | 'hist' | 'soc' | 'sci';
+export interface MockScore {
+  id: string;
+  date: ISODate;
+  name: string;
+  scores: Partial<Record<MockSubject, { raw?: number; grade?: number }>>;
 }
 
 /** 오늘 공부 마무리: 한 것 정리 · 바뀐 계획 · 평가 */

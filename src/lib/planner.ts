@@ -1,6 +1,6 @@
 // 강의 배치(계획 생성)와 자동 재배치
 import { addDays, eachDay, weekday, type ISODate } from './date';
-import { dayBlocks, dayType, isFullDay, type DayType } from './schedule';
+import { dayBlocks, dayType, isFullDay, templateFor, type DayType } from './schedule';
 import { busyRanges } from './events';
 import { INITIAL_DONE, PERIOD } from '../data/seed';
 import type { AppState, CalEvent, Course, Plan, PlanDays, Settings, TrackId } from '../types';
@@ -182,6 +182,25 @@ export function generatePlan(
     return taken;
   };
 
+  // 두 국어 시간을 같이 쓰는 강좌: 그날 국어 블록 길이에 맞춰 강의 시간으로 담는다(조금 넘는 건 허용)
+  const takeShared = (track: TrackId, d: ISODate): number => {
+    const q = queues['kor-ksr'];
+    const i = q.findIndex((x) => byId.get(x.courseId)!.bothUntil);
+    if (i < 0) return 0;
+    const c = byId.get(q[i].courseId)!;
+    if ((c.openDate && d < c.openDate) || (d >= c.bothUntil! && track !== 'kor-ydj')) return 0;
+    const slot = templateFor(d).find((b) => b.track === track);
+    if (!slot) return 0;
+    const cap = slot.minutes * 1.32;
+    let used = 0, got = 0;
+    while (q[i]?.courseId === c.id) {
+      const m = (c.lecMinutes?.[q[i].n - 1] ?? c.avgMinutes ?? 60) / (s.speed || 1);
+      if (got && used + m > cap) break;
+      put(d, q[i]); q.splice(i, 1); used += m; got++;
+    }
+    return got;
+  };
+
   // spread 트랙: 목표일까지 남은 '해당 요일' 수
   const eligibleLeft = (track: TrackId, d: ISODate) => {
     let n = 0;
@@ -237,15 +256,18 @@ export function generatePlan(
         } else take(track, d, cap, () => true);
         continue;
       }
+      if (track.startsWith('kor') && !(opt.baselineMode && d < PERIOD.vacationStart) && type !== 'febschool' && takeShared(track, d)) continue;
       if (!spreadEligible(track, d)) continue;
       if (opt.baselineMode && d < PERIOD.vacationStart) continue;
       const spreadLeft = queues[track].filter((i) => byId.get(i.courseId)!.mode === 'spread').length;
       let got = 0;
       if (spreadLeft > 0) {
         const cap = d <= target ? Math.ceil(spreadLeft / Math.max(1, eligibleLeft(track, d))) : 1;
-        got = take(track, d, cap, (c) => c.mode === 'spread');
+        // 하루 상한은 그날 첫 강좌 기준(강의 시간이 블록을 크게 넘지 않게)
+        const lead = queues[track].map((x) => byId.get(x.courseId)!).find((c) => c.mode === 'spread' && gateOk(c, d) && (!c.openDate || c.openDate <= d));
+        got = take(track, d, Math.min(cap, lead?.perDay ?? cap), (c) => c.mode === 'spread' && gateOk(c, d));
       }
-      if (got === 0) take(track, d, 1, (c) => c.mode !== 'spread');
+      if (got === 0) take(track, d, 1, (c) => c.mode !== 'spread' && !c.bothUntil);
     }
     // 일요일 보충: 기준선보다 뒤처진 강좌만, 우선순위 순으로
     if (type === 'sun' && (!alive || alive.has('catchup')) && counter && !opt.baselineMode && d <= PERIOD.springEnd && s.sundayCatchup > 0) {
@@ -253,7 +275,7 @@ export function generatePlan(
         let best: { track: TrackId; it: Item; p: number } | null = null;
         for (const track of TRACKS) {
           if (track === 'mathwb') continue; // 워크북·실모는 순서가 있어서 보충에 끼우지 않음
-          const it = queues[track].find((x) => available(byId.get(x.courseId)!, x.n, d));
+          const it = queues[track].find((x) => available(byId.get(x.courseId)!, x.n, d) && gateOk(byId.get(x.courseId)!, d));
           if (!it) continue;
           const c = byId.get(it.courseId)!;
           const base = counter(c.id, d);

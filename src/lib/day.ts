@@ -14,12 +14,10 @@ export interface DayBlock extends Block {
 function fallbackText(state: AppState, b: Block): string | undefined {
   const byId = (id: string) => state.courses.find((c) => c.id === id) as Course | undefined;
   if (b.track === 'kor-ksr') {
-    const frames = ['ksr-frame-dokjak', 'ksr-frame-lit'].map(byId);
-    return frames.some((c) => c && !c.released) ? 'Frame 출시 대기 · 강기본 남은 강 이어서' : '러너 · 기출 복습';
+    return '러너 · 기출 복습';
   }
   if (b.track === 'kor-ydj') {
-    const c = byId('ydj-chongron');
-    return c && !c.released ? '총론 출시 대기 · 강기본/언어 복습' : '언어 복습';
+    return '언어 복습';
   }
   if (b.track === 'soc') {
     const c = byId('ajg-real-concept');
@@ -69,12 +67,16 @@ export function buildDay(state: AppState, date: ISODate): DayBlock[] {
   const trackBlocks = new Map<string, DayBlock[]>();
   for (const b of out) if (b.kind === 'track' && b.track) trackBlocks.set(b.track, [...(trackBlocks.get(b.track) ?? []), b]);
   for (const [track, bs] of trackBlocks) {
-    const mine = items.filter((it) => byId.get(it.courseId)?.track === track);
+    // 두 국어 시간을 같이 쓰는 강좌(Origin)는 그날 있는 국어 블록으로
+    const mine = items.filter((it) => { const c = byId.get(it.courseId); return c?.track === track || (!!c?.bothUntil && track.startsWith('kor')); });
     mine.forEach((it) => used.add(it));
     if (bs.length > 1 && bs.every((b) => b.split)) {
       const parts = splitLectures(mine, [...bs].sort((a, b) => a.start - b.start));
       for (const b of bs) b.lectures = parts.get(b.key) ?? [];
-    } else bs[0].lectures = mine;
+    } else {
+      bs[0].lectures = mine;
+      if (track === 'kor-ydj' && mine.length && mine.every((it) => byId.get(it.courseId)?.track === 'kor-ksr')) bs[0].label = '김승리';
+    }
   }
   const rest = items.filter((it) => !used.has(it));
   if (rest.length) {

@@ -39,6 +39,10 @@ export interface Course {
   unitEnds?: number[];
   /** 이 강좌(본강)를 다 들은 다음 날부터 시작(워크북·실모 순서) */
   after?: string;
+  /** 강마다 강의 길이(분, 1배속). 하루 분량을 시간으로 맞출 때 */
+  lecMinutes?: number[];
+  /** 이 날 전까지는 국어 시간을 전부, 이 날부터는 유대종 시간(월·수·토)만 쓰는 강좌 */
+  bothUntil?: ISODate;
   /** 이 강좌가 끝나면 더 넣지 않음(실모는 IDEA 미적 기간에만) */
   until?: string;
   /** 이 요일에만(0=일 … 6=토) */

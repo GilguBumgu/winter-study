@@ -9,29 +9,30 @@ export const COURSES: Course[] = [
   // ───────── 국어 ─────────
   {
     id: 'ksr-origin', subject: 'kor', teacher: '김승리', stage: '입문',
-    name: 'All Of KICE [Origin : 감각]', platform: 'mimac', totalLectures: 18, released: true,
-    endDate: '2027-11-30', track: 'kor-ksr', order: 3, mode: 'fixed', optional: true, skip: true,
-    note: '안 듣기로 함(12/21). 대신 강기본 마저 듣고 Frame부터 시작.',
+    name: 'All Of KICE [Origin : 감각]', platform: 'mimac', totalLectures: 20, avgMinutes: 51, released: true,
+    openDate: '2026-12-29', endDate: '2027-11-30', track: 'kor-ksr', order: 0, mode: 'fixed', bothUntil: '2027-01-05',
+    lecMinutes: [29, 49, 50, 96, 67, 73, 74, 67, 44, 51, 43, 42, 69, 39, 80, 43, 59, 22, 22, 9],
+    note: '1–8강 독서, 9–19강 문학, 20강 완강 인사. 1/4까지는 국어 시간마다, 1/5부터는 월·수·토. 밀리면 독서(1–8강)까지만.',
   },
   {
     id: 'ksr-frame-dokjak', subject: 'kor', teacher: '김승리', stage: '개념',
-    name: 'All Of KICE [Frame : 독서와 작문]', platform: 'mimac', totalLectures: null, released: false,
+    name: 'All Of KICE [Frame : 독서와 작문]', platform: 'mimac', totalLectures: 24, released: true, perDay: 2,
     openDate: '2027-01-05',
-    track: 'kor-ksr', order: 1, mode: 'spread', note: '12월 말 교재 입고 예정. 출시되면 강 수 입력.',
+    track: 'kor-ksr', order: 1, mode: 'spread', note: '1/5 개강. 교재는 12/31부터 출고.',
   },
   {
     id: 'ksr-frame-lit', subject: 'kor', teacher: '김승리', stage: '개념',
-    name: 'All Of KICE [Frame : 문학]', platform: 'mimac', totalLectures: null, released: false,
+    name: 'All Of KICE [Frame : 문학]', platform: 'mimac', totalLectures: 24, released: true, perDay: 2,
     openDate: '2027-01-12',
-    track: 'kor-ksr', order: 2, mode: 'spread',
+    track: 'kor-ksr', order: 2, mode: 'spread', note: '1/12 개강. 독서와 작문을 끝내고 시작.',
   },
   { id: 'ksr-t1m', subject: 'kor', teacher: '김승리', stage: '3~4월', name: 'T.1.M · 결격사유', platform: 'mimac', totalLectures: null, released: false, upcoming: '2027년 3월·4월' },
   { id: 'ksr-ebs', subject: 'kor', teacher: '김승리', stage: 'EBS', name: 'KBS · EB-Schema', platform: 'mimac', totalLectures: null, released: false, upcoming: '수특 3월~, 수완 7월' },
   { id: 'ksr-mock', subject: 'kor', teacher: '김승리', stage: '실모', name: '김승리 실모 · 이감×김승리 실모 시즌1·2', platform: 'mimac', totalLectures: null, released: false, upcoming: '4월·8월' },
   {
     id: 'ydj-chongron', subject: 'kor', teacher: '유대종', stage: '개념',
-    name: '2028 언어·화법·작문 총론', platform: 'mimac', totalLectures: null, released: false,
-    track: 'kor-ydj', order: 1, mode: 'spread', note: '교재 패키지 구매 완료(12/21). 출시되면 강 수 입력.',
+    name: '2028 언어 총론', platform: 'mimac', totalLectures: 25, released: true, perDay: 2, endDate: '2027-11-30',
+    track: 'kor-ydj', order: 1, mode: 'spread', after: 'ksr-origin', note: 'Origin 끝나고 시작. 본강은 1월에 올라올 예정. 화법·작문 총론은 아직 신청 목록에 없음.',
   },
   {
     id: 'runner', subject: 'kor', teacher: '강민철', stage: '월간지', name: '러너 (문학·독서)',
@@ -40,8 +41,8 @@ export const COURSES: Course[] = [
   },
   {
     id: 'kmc-gangibon', subject: 'kor', teacher: '강민철', stage: '개념', name: '강기본 (남은 부분)',
-    platform: 'mega', totalLectures: null, released: true, track: 'kor-ksr', order: 0, mode: 'fixed',
-    note: 'Origin 대신 마저 듣기. Frame 출시 전까지 화·목·금 김승리 시간에. 남은 강 수를 넣으면 계획에 들어가요.',
+    platform: 'mega', totalLectures: null, released: true, track: 'kor-ksr', order: 0, mode: 'fixed', skip: true,
+    note: '안 듣기로 함(12/28). 대신 김승리 Origin.',
   },
 
   // ───────── 수학 (김기현) ─────────
@@ -116,9 +117,9 @@ export const COURSES: Course[] = [
   },
   {
     id: 'ajg-real-concept', subject: 'soc', teacher: '어준규&이기상', stage: '개념',
-    name: '2028 이것이 진짜 개념이다', platform: 'mega', totalLectures: null, released: false,
+    name: '2028 이것이 진짜 개념이다', platform: 'mega', totalLectures: 36, avgMinutes: 60, released: true,
     openDate: '2026-12-30', track: 'soc', order: 1, mode: 'spread',
-    note: '12/30 개강. 강 수 나오면 입력 → 2/28 완강 목표로 자동 배분.',
+    note: '12/30 개강, 매주 6강씩 올라옴.',
   },
 ];
 
@@ -126,7 +127,6 @@ export const COURSES: Course[] = [
 export const INITIAL_DONE: Record<string, number> = {
   'jnb-master': 23,
   'kickoff-algebra': 2,
-  'ksr-origin': 1,
 };
 
 export const INITIAL_SITE_PERCENT: Record<string, number> = {
@@ -170,6 +170,7 @@ export const BOOKS: Book[] = [
   { id: 'kickoff', name: '킥오프 대수·미적Ⅰ·확통', price: '–', status: 'owned' },
   { id: 'runner', name: '러너', price: '–', status: 'owned' },
   { id: 'jnb', name: 'J&B 개념완성 (본교재+문제편)', price: '52,000', status: 'owned' },
+  { id: 'origin', name: '김승리 Origin : 감각', price: '18,000', status: 'none', note: '12/29 1강부터 필요' },
   { id: 'ydj', name: '유대종 총론 교재패키지 (언어·화법·작문 총론 + 휴대종, 4권)', price: '46,800', status: 'ordered', note: '12/21 구매' },
   { id: 'crossout', name: 'CROSS OUT 교재 (통과1·2)', price: '49,000', status: 'ordered', note: '12/21 구매 · 입고 12/30, 1/15' },
   { id: 'idea-alg', name: 'IDEA 대수', price: '26,000', status: 'cart', note: '메가 장바구니(미결제)' },
@@ -182,14 +183,16 @@ export const BOOKS: Book[] = [
 ];
 
 export const TODOS: Todo[] = [
-  { id: 'mega-repass', text: '메가 고3 패스로 킥오프 3과목·J&B 재신청', due: '2027-01-01', done: false, detail: '고2 패스라 12/31에 끝남. 1/1 이후 재신청, 안 되면 고객센터 1599-1010.' },
+  { id: 'mega-repass', text: '메가 고3 패스로 킥오프 3과목·J&B 재신청', due: '2027-01-01', done: true, detail: '고2 패스라 12/31에 끝남. 1/1 이후 재신청, 안 되면 고객센터 1599-1010.' },
   { id: 'vic-pass', text: '김승리 교재패스 구매 결정', due: '2026-12-31', done: false, detail: '25% 할인은 12/31까지 (405,500원).' },
+  { id: 'origin-book', text: 'Origin 감각 교재 확인 (없으면 주문)', due: '2026-12-29', done: false, detail: '대성마이맥 18,000원. 12/29부터 1강 시작.' },
+  { id: 'frame-book', text: 'Frame 독작·문학 교재 신청', due: '2027-01-04', done: false, detail: '12/31부터 출고. 교재패스를 샀으면 교재 신청을 따로 해야 받아요. 패키지 10% 할인은 1/4까지.' },
   { id: 'idea-stat-book', text: 'IDEA 확통 교재 장바구니에 담기', due: '2026-12-24', done: false, detail: '12/24 입고.' },
   { id: 'cart-pay', text: '메가 장바구니 결제 (IDEA 대수·미적Ⅰ, J&B 800제)', due: '2027-01-03', done: false, detail: 'IDEA 대수 1/4 개강 전.' },
-  { id: 'ajg-count', text: '진짜 개념이다 강 수 확인 후 앱에 입력', due: '2026-12-30', done: false, detail: '12/30 개강.' },
-  { id: 'frame-dokjak-count', text: 'Frame 독서와 작문 개강 — 강 수 확인 후 앱에 입력', due: '2027-01-05', done: false, detail: '1/5 개강(김승리 국어연구실 조교 답변). 강 수를 넣으면 계획에 들어가요.' },
-  { id: 'frame-lit-count', text: 'Frame 문학 개강 — 강 수 확인 후 앱에 입력', due: '2027-01-12', done: false, detail: '1/12 개강(김승리 국어연구실 조교 답변).' },
-  { id: 'release-check', text: '김승리 Frame · 유대종 총론 강의 출시 확인', done: false, detail: '출시되면 커리큘럼에서 강 수 입력 → 재배치.' },
+  { id: 'ajg-count', text: '진짜 개념이다 강 수 확인 후 앱에 입력', due: '2026-12-30', done: true, detail: '12/30 개강.' },
+  { id: 'frame-dokjak-count', text: 'Frame 독서와 작문 개강 — 강 수 확인 후 앱에 입력', due: '2027-01-05', done: true, detail: '1/5 개강(김승리 국어연구실 조교 답변). 강 수를 넣으면 계획에 들어가요.' },
+  { id: 'frame-lit-count', text: 'Frame 문학 개강 — 강 수 확인 후 앱에 입력', due: '2027-01-12', done: true, detail: '1/12 개강(김승리 국어연구실 조교 답변).' },
+  { id: 'release-check', text: '김승리 Frame · 유대종 총론 강의 출시 확인', done: true, detail: '출시되면 커리큘럼에서 강 수 입력 → 재배치.' },
   { id: 'sci-range', text: '3/24 학평 통합과학 출제 범위 확인', due: '2027-03-01', done: false },
 ];
 

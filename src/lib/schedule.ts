@@ -114,7 +114,9 @@ function schoolTemplate(d: ISODate, type: DayType): Tpl[] {
   if (w === 1 || w === 3) list.push(t('enghw', '영어 숙제', 'eng', 'task', 60, 2));
   list.push(t('math1', '수학', 'math', 'track', 60, 2, { track: 'math', split: true }));
   list.push(t('sci', '통합과학', 'sci', 'track', 50, 2, { track: 'sci' }));
-  if (type === 'school') {
+  if (type === 'school' && d >= '2026-12-29') {
+    list.push(t('kor', '김승리', 'kor', 'track', 40, 2, { track: 'kor-ksr' }));
+  } else if (type === 'school') {
     list.push(t('kor', '강기본 잔여', 'kor', 'task', 40, 2, { sub: '방학 전까지 마저 끝내기' }));
   } else {
     const ksr = w === 2 || w === 4 || w === 5;

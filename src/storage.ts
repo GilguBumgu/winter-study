@@ -60,6 +60,9 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['kor-1221', ['ksr-origin'], ['skip', 'note']],
   ['kor-1221b', ['kmc-gangibon'], ['track', 'order', 'mode', 'noLectures', 'note']],
   ['frame-open-1227', ['ksr-frame-dokjak', 'ksr-frame-lit'], ['openDate']],
+  ['origin-1228', ['ksr-origin'], ['totalLectures', 'avgMinutes', 'openDate', 'order', 'mode', 'optional', 'skip', 'bothUntil', 'lecMinutes', 'note']],
+  ['origin-1228b', ['kmc-gangibon'], ['skip', 'note']],
+  ['counts-1228', ['ksr-frame-dokjak', 'ksr-frame-lit', 'ydj-chongron', 'ajg-real-concept'], ['name', 'totalLectures', 'avgMinutes', 'released', 'perDay', 'after', 'endDate', 'note']],
   ['reenroll-1223', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['endDate']],
   ['idea-count-1222', ['idea-algebra', 'idea-calc1', 'idea-stat'], ['totalLectures']],
   ['wb-units-1221b', ['kickoff-wb-calc1', 'kickoff-wb-stat'], ['totalLectures', 'unit', 'labels', 'note']],
@@ -87,6 +90,7 @@ function migrate(s: AppState): AppState {
   s.news ??= [];
   // 이미 저장된 강좌에 바뀐 기준을 한 번씩 반영(사용자가 직접 바꾼 강 수·진도는 건드리지 않음)
   s.patches ??= [];
+  let originNew = false;
   for (const [id, cids, fields] of PATCHES) {
     if (s.patches.includes(id)) continue;
     for (const cid of cids) {
@@ -110,12 +114,27 @@ function migrate(s: AppState): AppState {
         if (p?.skip) { p.prob ??= {}; for (const n of Object.keys(p.skip)) p.prob[Number(n)] = true; delete p.skip; }
       }
     }
+    if (id === 'origin-1228') {
+      // 사이트에서 1강은 아직 안 들은 상태라, 처음에 넣어 둔 1강 완료 표시만 지움
+      const p = s.progress['ksr-origin'];
+      if (p?.done[1] === SEED_DATE) delete p.done[1];
+      for (const t of s.todos) if (['mega-repass', 'ajg-count', 'frame-dokjak-count', 'frame-lit-count', 'release-check'].includes(t.id)) t.done = true;
+      originNew = true;
+    }
     s.patches.push(id);
     added = true;
   }
   // 계획에 들어가는 새 강좌(워크북·실모 등)나 기준이 바뀌면 오늘부터 계획을 다시 짠다
   // 오늘 이미 체크한 강이 화면에서 사라지지 않게, 오늘은 그대로 두고 내일부터
-  if (added) { const t = studyDay(Date.now()); s.plan = rebuildPlan(s, addDays(t, 1), t); }
+  if (added) {
+    const t = studyDay(Date.now());
+    if (originNew) {
+      // 오늘 국어 시간부터 바로 들어가게 오늘 계획에 Origin만 더함
+      const ns = rebuildPlan(s, t).days[t]?.['ksr-origin'];
+      if (ns) (s.plan.days[t] ??= {})['ksr-origin'] = ns;
+    }
+    s.plan = rebuildPlan(s, addDays(t, 1), t);
+  }
   return s;
 }
 

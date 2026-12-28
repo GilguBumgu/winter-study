@@ -153,7 +153,7 @@ button { cursor: pointer; }
   .sidebar { display: none; }
   .main { padding: 20px 16px calc(96px + env(safe-area-inset-bottom)); }
   .tabbar {
-    display: grid; grid-template-columns: repeat(7, 1fr);
+    display: grid; grid-template-columns: repeat(8, minmax(0, 1fr));
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
     background: var(--bar-glass); backdrop-filter: saturate(180%) blur(20px);
@@ -628,3 +628,26 @@ textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; 
 .univ-subj li { display: flex; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--hair); }
 .univ-subj li > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .univ-subj li > :last-child { min-width: 76px; text-align: right; }
+
+/* ───── 대학 찾기 ───── */
+.find-form { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.find-form .wide { grid-column: 1 / -1; }
+@media (min-width: 900px) { .find-form { grid-template-columns: 1.6fr 1fr 1fr 1fr; } .find-form .wide { grid-column: auto; } }
+.tiers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--hair); border-radius: var(--r-md); overflow: hidden; background: var(--canvas); }
+.tiers button { border: 0; background: none; min-height: 56px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 14px; color: var(--ink-56); letter-spacing: -0.02em; }
+.tiers button + button { border-left: 1px solid var(--hair); }
+.tiers button[aria-pressed='true'] { background: var(--blue-tint); color: var(--ink); font-weight: 600; }
+.hit { min-height: 76px; }
+.hit .univ-main > span { overflow-wrap: anywhere; }
+.line-block { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--hair); }
+.line-chart { width: 100%; max-width: 420px; height: auto; display: block; overflow: visible; }
+.line-chart text { font: 12px var(--font-body); fill: var(--ink-56); }
+.line-chart .val { fill: var(--ink); font-weight: 600; }
+.ipsi-table { font-size: 14px; }
+.ipsi-table th, .ipsi-table td { padding: 8px 6px; white-space: nowrap; }
+.ipsi-table th:first-child, .ipsi-table td:first-child { padding-left: 0; }
+.ipsi-table th:last-child, .ipsi-table td:last-child { padding-right: 0; }
+.cmp-table td, .cmp-table th { white-space: nowrap; }
+.cmp-table .lead, .cmp-table th:first-child { padding-left: 20px; }
+.cmp-table td.wrap { white-space: normal; min-width: 96px; }
+.star-on svg path { fill: currentColor; }

@@ -1,4 +1,4 @@
-// 성취도 화면의 '성적': 내신·모의고사 입력과 평균
+// 성적 화면의 '성적 분석': 내신·모의고사 입력과 평균
 import { useState } from 'react';
 import { useStore } from '../store';
 import { Icon, Seg, Sheet } from './ui';

@@ -235,6 +235,8 @@ export interface AppState {
   grades?: SchoolGrade[];
   /** 모의고사 */
   mocks?: MockScore[];
+  /** 대학 찾기에서 담은 관심 학과 (id = 대학|학과) */
+  favDepts?: { id: string; u: string; h: string }[];
   settings: Settings;
 }
 

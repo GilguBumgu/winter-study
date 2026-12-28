@@ -1,4 +1,4 @@
-// 성취도 화면: 대학 기준으로 본 내신(수시)과 수능(정시)
+// 성적 화면: 대학 기준으로 본 내신(수시)과 수능(정시)
 import { useState } from 'react';
 import { useStore } from '../store';
 import { Seg, Sheet } from './ui';

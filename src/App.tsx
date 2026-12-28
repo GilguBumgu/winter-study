@@ -7,6 +7,7 @@ import { LongSessionGuard, YtDock } from './components/Timer';
 
 const Curriculum = lazy(() => import('./views/Curriculum'));
 const Achievement = lazy(() => import('./views/Achievement'));
+const Scores = lazy(() => import('./views/Scores'));
 const Planner = lazy(() => import('./views/Planner'));
 const StudyTime = lazy(() => import('./views/StudyTime'));
 const Books = lazy(() => import('./views/Books'));
@@ -17,6 +18,7 @@ const ROUTES: { id: string; label: string; short: string; icon: IconName }[] = [
   { id: 'plan', label: '계획표', short: '계획', icon: 'plan' },
   { id: 'curriculum', label: '커리큘럼', short: '강좌', icon: 'curriculum' },
   { id: 'achieve', label: '성취도', short: '성취도', icon: 'achieve' },
+  { id: 'grades', label: '성적', short: '성적', icon: 'grades' },
   { id: 'time', label: '공부시간', short: '시간', icon: 'time' },
   { id: 'books', label: '교재', short: '교재', icon: 'book' },
   { id: 'settings', label: '설정', short: '설정', icon: 'settings' },
@@ -86,6 +88,7 @@ function Shell() {
   switch (route) {
     case 'curriculum': view = <Curriculum go={go} />; break;
     case 'achieve': view = <Achievement />; break;
+    case 'grades': view = <Scores params={params} />; break;
     case 'plan': view = <Planner key={params.toString()} params={params} go={go} />; break;
     case 'time': view = <StudyTime />; break;
     case 'books': view = <Books />; break;

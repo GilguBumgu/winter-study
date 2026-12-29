@@ -155,6 +155,8 @@ export function templateFor(d: ISODate, wb = true): Tpl[] {
 export interface BlockOpts {
   /** 그날 수학 본강 블록 전체 길이(분): 계획된 강에 맞춰 늘이고 줄인다 */
   mathMinutes?: number;
+  /** 그날 국어 블록 길이(분): 강의가 길면 늘인다 */
+  korMinutes?: number;
   /** 아직 워크북을 시작하기 전이면 true: 워크북 칸을 뺀다 */
   noWorkbook?: boolean;
 }
@@ -173,10 +175,10 @@ export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string,
   return [...kept, ...evBlocks].sort((a, b) => a.start - b.start);
 }
 
-/** 소단원이 긴 날은 진도가 코칭(밤 10시)·자정을 넘지 않게 식사(최소 1시간), 그다음 통합과학(90분)을 줄인다 */
+/** 소단원이 긴 날은 진도가 코칭(밤 10시)·자정을 넘지 않게 식사(최소 1시간), 그다음 통합과학(90분)·통합사회(55분)를 줄인다 */
 function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, opts?: BlockOpts, around: { start: number; end: number }[] = []): Block[] {
   let blocks: Block[] = [];
-  for (const squeeze of [0, 1, 2]) {
+  for (const squeeze of [0, 1, 2, 3]) {
     blocks = layout(d, settings, moves, opts, around, squeeze);
     const coach = blocks.find((b) => b.key === 'coach');
     const late = blocks.some((b) => b.end > 1440 || (coach && b.start >= coach.end));
@@ -203,8 +205,10 @@ function layout(d: ISODate, settings: Settings, moves: Record<string, number> | 
       });
     }
   }
+  if (opts?.korMinutes && isFullDay(type)) tpl = tpl.map((b) => (b.key === 'kor' ? { ...b, minutes: Math.max(b.minutes, opts.korMinutes!) } : b));
   if (!tpl.length) return [];
   if (squeeze > 1) tpl = tpl.map((b) => (b.key === 'sci' ? { ...b, minutes: Math.min(90, b.minutes) } : b));
+  if (squeeze > 2) tpl = tpl.map((b) => (b.key === 'soc' ? { ...b, minutes: Math.min(55, b.minutes) } : b));
   const meal = squeeze ? Math.min(60, settings.mealMinutes) : settings.mealMinutes;
   const lunch = hmToMin(settings.lunchStart);
   const dinner = hmToMin(settings.dinnerStart);

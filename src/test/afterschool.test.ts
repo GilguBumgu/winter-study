@@ -31,7 +31,8 @@ describe('1주차 방과후', () => {
     const before = old();
     const s = normalizeState(structuredClone(before))!;
     expect(s.events.filter((e) => e.series === 'afterschool-w1')).toHaveLength(5);
-    for (const d of DAYS) expect(s.plan.days[d], d).toEqual(before.plan.days[d]);
+    const noKor = (v: Record<string, number[]>) => Object.fromEntries(Object.entries(v).filter(([id]) => !/^(ksr|ydj)/.test(id))); // 국어는 그날 여유 시간에 따라 달라짐
+    for (const d of DAYS) expect(noKor(s.plan.days[d]), d).toEqual(noKor(before.plan.days[d]));
     s.events = [];
     expect(normalizeState(s)!.events).toHaveLength(0); // 지우면 되살아나지 않음
   });

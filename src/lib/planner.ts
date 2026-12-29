@@ -191,11 +191,16 @@ export function generatePlan(
     if ((c.openDate && d < c.openDate) || (d >= c.bothUntil! && track !== 'kor-ydj')) return 0;
     const slot = templateFor(d).find((b) => b.track === track);
     if (!slot) return 0;
-    const cap = slot.minutes * 1.32;
+    // 워크북을 시작하기 전 종일 공부하는 날은 워크북 시간까지 써서 2시간쯤, 방과후 등 일정이 있는 날은 원래 국어 시간만큼
+    const roomy = isFullDay(dayType(d)) && !finishedBefore('kickoff-algebra', d) && !(!opt.baselineMode && busyRanges(opt.events, d).length);
+    const cap = roomy ? 125 : slot.minutes * 1.4;
+    const len = (n: number) => (c.lecMinutes?.[n - 1] ?? c.avgMinutes ?? 60) / (s.speed || 1);
     let used = 0, got = 0;
     while (q[i]?.courseId === c.id) {
-      const m = (c.lecMinutes?.[q[i].n - 1] ?? c.avgMinutes ?? 60) / (s.speed || 1);
-      if (got && used + m > cap) break;
+      const m = len(q[i].n);
+      // 마지막에 15분도 안 남으면(완강 인사 등) 하루를 더 쓰지 않고 같이 듣는다
+      const rest = q.reduce((a, x) => (x.courseId === c.id ? a + len(x.n) : a), 0);
+      if (got && used + m > cap && rest > 15) break;
       put(d, q[i]); q.splice(i, 1); used += m; got++;
     }
     return got;

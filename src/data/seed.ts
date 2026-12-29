@@ -193,6 +193,7 @@ export const TODOS: Todo[] = [
 
 export const DEFAULT_SETTINGS: Settings = {
   startTime: '10:00',
+  endTime: '00:00',
   lunchStart: '12:00',
   dinnerStart: '17:00',
   mealMinutes: 100,

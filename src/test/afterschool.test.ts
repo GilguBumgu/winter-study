@@ -71,8 +71,7 @@ describe('12/29 기준 변경', () => {
     const s = upgraded();
     s.plan.days['2027-01-05'] = { ...s.plan.days['2027-01-05'], 'kickoff-algebra': [11, 12, 13] };
     const bs = buildDay(s, '2027-01-05');
-    expect(bs.at(-1)!.key).toBe('coach');
-    expect(bs.at(-2)!.end).toBeLessThanOrEqual(22 * 60);
+    expect(bs.filter((b) => b.kind === 'track').every((b) => b.end <= 22 * 60)).toBe(true);
   });
 
   it('러너는 토·일에만, 워크북 칸은 대수 본강이 끝난 다음 날부터', () => {
@@ -93,7 +92,11 @@ describe('12/29 기준 변경', () => {
       const bs = buildDay(s, d);
       expect(bs[0].start, d).toBe(600);
       expect(bs.at(-1)!.end, d).toBeLessThanOrEqual(1440);
-      if ([2, 4].includes(weekday(d))) expect(bs.at(-1)!.key, d).toBe('coach');
+      expect(bs.at(-1)!.end, d).toBeGreaterThan(1425); // 밤 12시까지 채워져 있다
+      const evening = bs.filter((b) => b.start >= 1200);
+      for (let i = 1; i < evening.length; i++) expect(evening[i].start - evening[i - 1].end, `${d} ${evening[i].label}`).toBeLessThan(15);
+      const coach = bs.find((b) => b.key === 'coach');
+      if (coach && weekday(d)) expect(bs.filter((b) => b.kind === 'track').every((b) => b.end <= coach.start), d).toBe(true);
       expect(bs.filter((b) => b.kind === 'meal').length, d).toBe(weekday(d) ? 2 : 1);
     }
   });

@@ -129,6 +129,7 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
         <div className="card">
           <div className="settings-grid">
             <label className="field">공부 시작<input className="input" type="time" value={s.startTime} onChange={(e) => setStr('startTime', e.target.value)} /></label>
+            <label className="field">공부 끝 (00:00 = 밤 12시)<input className="input" type="time" value={s.endTime ?? '00:00'} onChange={(e) => setStr('endTime', e.target.value)} /></label>
             <label className="field">점심 시작<input className="input" type="time" value={s.lunchStart} onChange={(e) => setStr('lunchStart', e.target.value)} /></label>
             <label className="field">저녁 시작<input className="input" type="time" value={s.dinnerStart} onChange={(e) => setStr('dinnerStart', e.target.value)} /></label>
             <label className="field">식사 시간(분)<input className="input num" type="number" value={s.mealMinutes} onChange={(e) => setNum('mealMinutes', e.target.value, 30, 180)} /></label>

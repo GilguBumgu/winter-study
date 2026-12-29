@@ -150,6 +150,8 @@ export interface Todo {
 
 export interface Settings {
   startTime: string;
+  /** 하루 공부를 끝내는 시각('00:00' = 밤 12시). 남는 저녁 시간은 여기까지 복습·문제 풀이로 채운다 */
+  endTime: string;
   lunchStart: string;
   dinnerStart: string;
   mealMinutes: number;

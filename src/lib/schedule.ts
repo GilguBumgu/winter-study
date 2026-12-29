@@ -176,15 +176,56 @@ export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string,
 }
 
 /** 소단원이 긴 날은 진도가 코칭(밤 10시)·자정을 넘지 않게 식사(최소 1시간), 그다음 통합과학(90분)·통합사회(55분)를 줄인다 */
+const endOf = (s: Settings) => hmToMin(s.endTime || '00:00') || 1440;
+
+/** 저녁 뒤 남는 시간을 끝내는 시각까지 채우는 공부(앞에서부터) */
+const FILL: { label: string; sub: string; subject: SubjectId; max: number }[] = [
+  { label: '수학 오답', sub: '본책 틀린 문제 다시 풀기', subject: 'math', max: 90 },
+  { label: '통합과학 문제편', sub: '오늘 들은 단원', subject: 'sci', max: 60 },
+  { label: '국어 복습', sub: '오늘 강의 지문 다시 읽기', subject: 'kor', max: 60 },
+  { label: '통합사회 복습', sub: '개념 다시 보기 · 문제', subject: 'soc', max: 60 },
+];
+
+function fillEvening(d: ISODate, settings: Settings, blocks: Block[], moves?: Record<string, number>): Block[] {
+  const type = dayType(d);
+  if (d < '2026-12-30' || type === 'holiday' || type === 'exam' || !blocks.length) return blocks;
+  const out = [...blocks];
+  const end = endOf(settings);
+  const dinner = blocks.find((b) => b.key === 'dinner');
+  let at = dinner ? dinner.end : type === 'sun' ? hmToMin('20:00') : blocks[0].start;
+  const rest = FILL.filter((x) => type !== 'sun' || x.subject === 'sci' || x.subject === 'soc'); // 일요일엔 수학 오답·국어가 이미 있음
+  let i = 0;
+  const fill = (to: number) => {
+    while (to - at >= 15) {
+      const room = to - at;
+      // 30분이 안 되는 자투리는 단어로
+      const it = room < 30 || !rest.length ? { label: '단어 다시 보기', sub: '내일 시험 볼 단어', subject: 'eng' as SubjectId, max: 60 } : rest.shift()!;
+      const minutes = room - it.max < 15 ? room : it.max;
+      const key = `fill${i++}`;
+      const mv = moves?.[key];
+      const start = typeof mv === 'number' ? mv : at;
+      out.push({ key, label: it.label, sub: it.sub, subject: it.subject, kind: 'task', minutes, start, end: start + minutes, ...(typeof mv === 'number' ? { moved: true } : {}) });
+      at += minutes;
+    }
+  };
+  for (const b of [...blocks].sort((x, y) => x.start - y.start)) {
+    if (b.end <= at) continue;
+    fill(Math.min(b.start, end));
+    at = Math.max(at, b.end);
+  }
+  fill(end);
+  return out.sort((x, y) => x.start - y.start);
+}
+
 function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, opts?: BlockOpts, around: { start: number; end: number }[] = []): Block[] {
   let blocks: Block[] = [];
   for (const squeeze of [0, 1, 2, 3]) {
     blocks = layout(d, settings, moves, opts, around, squeeze);
     const coach = blocks.find((b) => b.key === 'coach');
-    const late = blocks.some((b) => b.end > 1440 || (coach && b.start >= coach.end));
+    const late = blocks.some((b) => b.end > endOf(settings) || (coach && b.start >= coach.end));
     if (!isFullDay(dayType(d)) || !late) break;
   }
-  return blocks;
+  return fillEvening(d, settings, blocks, moves);
 }
 
 function layout(d: ISODate, settings: Settings, moves: Record<string, number> | undefined, opts: BlockOpts | undefined, around: { start: number; end: number }[], squeeze: number): Block[] {

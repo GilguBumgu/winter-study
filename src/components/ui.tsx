@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import type { Course } from '../types';
 
 const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -65,15 +66,31 @@ export function Bar({ value, thick, label }: { value: number; thick?: boolean; l
   );
 }
 
+/* 창이 떠 있는 동안 뒤 화면 고정. iPadOS는 overflow: hidden만으로는 뒤 화면이 계속 움직이고 창까지 끌려 올라가서,
+   본문을 지금 위치에 못 박고 닫을 때 되돌린다. 창 위에 창이 떠도 한 번만 잠근다. */
+let locks = 0, unlock = () => {};
+function lockPage() {
+  if (locks++ === 0) {
+    const y = window.scrollY, hash = window.location.hash, b = document.body.style;
+    Object.assign(b, { position: 'fixed', top: `${-y}px`, left: '0', right: '0' });
+    document.body.classList.add('locked');
+    unlock = () => {
+      document.body.classList.remove('locked');
+      for (const k of ['position', 'top', 'left', 'right']) b.removeProperty(k);
+      window.scrollTo(0, window.location.hash === hash ? y : 0);
+    };
+  }
+  return () => { if (--locks === 0) unlock(); };
+}
+
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = prev; };
+    return () => window.removeEventListener('keydown', k);
   }, [onClose]);
-  return (
+  useLayoutEffect(lockPage, []);
+  return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="row" style={{ marginBottom: 16 }}>
@@ -83,7 +100,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

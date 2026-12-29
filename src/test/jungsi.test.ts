@@ -30,9 +30,9 @@ describe('정시 계산', () => {
     expect(myValue(inha, m, 'four')).toBe(85);
   });
   it('합격선 차이와 단계', () => {
-    const p = points(inha, 'half', unit('inha', '생명공학과'), m);
+    const p = points(inha, 'half', unit('inha', '생명공학과'), m).slice(-1);
     expect(p[0].gap).toBeCloseTo(85 - 83.33, 5); expect(p[0].need).toBeCloseTo(83.33, 5);
-    expect(points(inha, 'half', unit('inha', '생명공학과'), m, 1)[0].need).toBeCloseTo(84.33, 5);
+    expect(points(inha, 'half', unit('inha', '생명공학과'), m, 1).slice(-1)[0].need).toBeCloseTo(84.33, 5);
     expect([3, 0, -0.1, -3, -3.1].map(tierOf)).toEqual(['safe', 'fit', 'try', 'try', 'reach']);
   });
   it('예상 구간은 최근 해에 무게를 두고 자료가 적으면 넓다', () => {

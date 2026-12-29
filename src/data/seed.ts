@@ -96,7 +96,7 @@ export const COURSES: Course[] = [
     id: 'crossout', subject: 'sci', teacher: '정석준', stage: '심화개념',
     name: 'CROSS OUT', platform: 'mimac', totalLectures: 39, released: true,
     endDate: '2027-11-30', track: 'sci', order: 2, mode: 'fixed',
-    uploads: { from: '2026-12-29', perWeek: 2 }, note: '제작 중 · 현재 1–2강 공개(12/27 1회차) · 이후 매주 2강 가정. J&B 끝나고 시작, 학기 중까지 이어감.',
+    uploads: { from: '2026-12-30', perWeek: 3 }, note: '매주 화요일 업로드 · 13주 진도표(주 3강꼴) · 마지막 13주차 3/23. J&B 끝나고 시작.',
   },
   {
     id: 'seasonzero', subject: 'sci', teacher: '정석준', name: 'SEASON ZERO', platform: 'mimac',

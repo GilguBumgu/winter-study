@@ -75,6 +75,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['clear-1229', [], []],
   ['drop-ajg-start-1230', [], []],
   ['audit-1230', ['kickoff-stat', 'crossout', 'ajg-real-concept'], ['critical', 'uploads', 'note']],
+  ['crossout-weekly-1230', ['crossout'], ['uploads', 'note']],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -142,7 +143,7 @@ function migrate(s: AppState): AppState {
       s.settings.startTime = DEFAULT_SETTINGS.startTime;
       for (const e of s.events) if (e.series === 'afterschool-w1') { e.start = AFTERSCHOOL[0].start; e.end = AFTERSCHOOL[0].end; }
     }
-    if (id === 'origin-first-1229') rebase = true;
+    if (id === 'origin-first-1229' || id === 'crossout-weekly-1230') rebase = true;
     if (id === 'audit-1230') {
       for (const t of s.todos) { const x = TODOS.find((y) => y.id === t.id); if (x && t.detail && /(요|니다)\./.test(t.detail)) t.detail = x.detail; }
       rebase = true;

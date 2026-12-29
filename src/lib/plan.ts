@@ -1,7 +1,7 @@
 // 2028 산출방식으로 내 점수 계산 + 전국 정시 입결(어디가 3개년) 검색
 import { kindOf } from './ipsi';
 import { CUTS } from '../data/jungsi';
-import { PLAN28, type Plan28, type Rec28 } from '../data/plan28';
+import { MORE, PLAN28, type Plan28, type Rec28 } from '../data/plan28';
 import { MIXED, UNIVS, planUrl, type JungsiRule, type RecordRule } from '../data/univs';
 import type { MockScore, SchoolGrade } from '../types';
 import { recordResult } from './admission';
@@ -31,10 +31,10 @@ export function howText(how: string): string[] {
 export interface PLine { label: string; w: number; pct: number; point: number }
 export interface PCalc { lines: PLine[]; total: number; engNote: string | null }
 /** 100점 만점으로 바꾼 내 점수. 표준점수 대학도 백분위로 어림한다. 필요한 과목 점수가 없으면 null */
-export function calcPlan(p: Pick<Plan28, 'how' | 'eng' | 'engMax' | 'engMinus'>, m: MockScore | undefined): PCalc | null {
+export function calcPlan(p: Pick<Plan28, 'how' | 'eng' | 'engMax' | 'engMinus' | 'engBase'>, m: MockScore | undefined): PCalc | null {
   const s = m?.scores, kor = s?.kor?.pct, math = s?.math?.pct, soc = s?.soc?.pct, sci = s?.sci?.pct, eg = s?.eng?.grade;
   if (kor == null || math == null || soc == null || sci == null) return null;
-  const engV = p.eng && !p.engMinus && eg != null ? (p.eng[eg - 1] / (p.engMax ?? p.eng[0])) * 100 : null;
+  const engV = p.eng && !p.engMinus && eg != null ? ((p.eng[eg - 1] / (p.engMax ?? p.eng[0]) - (p.engBase ?? 0)) / (1 - (p.engBase ?? 0))) * 100 : null;
   const v: Record<K, number | null> = { 국: kor, 수: math, 영: engV, 탐: Math.max(soc, sci), 평: (soc + sci) / 2, 사: soc, 과: sci };
   let best: PCalc | null = null;
   for (const h of p.how.split('|')) {
@@ -96,7 +96,21 @@ export function ruleText(r: JungsiRule): string[] {
   }).concat(r.swap ? [`${N[r.swap[0]]}·${N[r.swap[1]]} 중 잘 본 쪽에 큰 비율`] : [], r.types.length > 1 ? ['유리한 쪽 자동 적용'] : []);
 }
 /** 2028 원문으로 확인한 대학인지 */
-export const has28 = (u: string) => { const p = planOf(u); return !!(p.plan || p.own); };
+export const has28 = (u: string) => { const p = planOf(u); return !!((p.plan && !p.plan.y27) || p.own); };
+/** 화면에 쓰는 이름: 2028 산출방식 / 2027 산출방식 / 없음 */
+export const ruleName = (u: string) => (has28(u) ? '2028 산출방식' : planOf(u).plan ? '2027 산출방식' : '');
+
+/** 정시가 수능 100%(또는 수능 + 출결만)인지. 원문을 못 본 대학은 null */
+export function csatOnly(u: string): boolean | null {
+  const { plan, own } = planOf(u);
+  if (plan) return !plan.extra || /^수능 [\d.]+% \+ 출결 [\d.]+%$/.test(plan.extra);
+  return own ? UNIVS.some((x) => x.id === own.id) : null; // MIXED에만 있으면 학생부 반영 전형뿐
+}
+/** 학과 단위: 실기가 섞이는 예체능과 면접·체력검정이 붙는 학과를 뺀다 */
+export function csatLine(l: JLine): boolean {
+  if (csatOnly(l.u) !== true || fieldOf(l.h) === 'art' || /군사|국가안보|국방|사관/.test(l.h)) return false;
+  return !MORE[l.u]?.test(l.h);
+}
 export function myTotal(u: string, m: MockScore | undefined): PCalc | null {
   const p = planOf(u);
   if (p.plan) return calcPlan(p.plan, m);
@@ -162,7 +176,7 @@ export function fieldOf(h: string): 'drug' | 'pharm' | 'bio' | 'med' | 'art' | '
   return (FIELD.find(([, r]) => r.test(h))?.[0] ?? 'hum') as ReturnType<typeof fieldOf>;
 }
 
-export interface JQuery { field: string; region: string; group: string; elig: 'mine' | '1' | 'all'; text: string; sort: 'high' | 'low' | 'rate' }
+export interface JQuery { field: string; region: string; group: string; elig: 'mine' | '1' | 'all'; text: string; sort: 'high' | 'low' | 'rate'; csat?: boolean }
 export interface JHit { l: JLine; cut: JCut | null; mine: number | null; gap: number | null; tier: Tier | null }
 /** 공개 방식이 확인된 대학은 그 방식대로, 나머지는 국·수·탐 평균 */
 export function mineFor(u: string, m: MockScore | undefined): number | null {
@@ -173,7 +187,7 @@ export function mineFor(u: string, m: MockScore | undefined): number | null {
 export function searchJ(d: JData, q: JQuery, m: MockScore | undefined): JHit[] {
   const words = q.text.replace(/대학교/g, '대').split(/\s+/).filter(Boolean);
   const memo = new Map<string, number | null>();
-  const hits = d.lines.filter((l) => (!q.region || l.region === q.region) && (!q.group || l.group === q.group)
+  const hits = d.lines.filter((l) => (!q.csat || csatLine(l)) && (!q.region || l.region === q.region) && (!q.group || l.group === q.group)
     && (q.elig === 'all' || (q.elig === '1' ? l.elig === 1 : l.elig < 2))
     && (q.field === 'all' || (q.field === 'rec' ? ['drug', 'bio'].includes(fieldOf(l.h)) : fieldOf(l.h) === q.field)) && words.every((w) => `${l.u} ${l.h} ${l.track}`.includes(w)))
     .map((l): JHit => {

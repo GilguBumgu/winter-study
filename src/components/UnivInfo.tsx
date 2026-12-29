@@ -6,7 +6,7 @@ import { BALANCE, KCUE_URL, LOCAL, SCHEDULE28, TOTAL28, TYPE28 } from '../data/a
 import { MIXED, UNIVS, type RecordRule } from '../data/univs';
 import { latestMock, minText } from '../lib/admission';
 import { TIERS, simpleMean, tierOf, type Tier } from '../lib/jungsi';
-import { INFO, JY, cutOf, howText, loadJungsi, mineFor, myTotal, planLink, ruleText, planOf, recScore, searchJ, type JData, type JHit, type JLine, type JQuery } from '../lib/plan';
+import { INFO, JY, csatOnly, cutOf, howText, loadJungsi, mineFor, myTotal, planLink, ruleText, planOf, recScore, searchJ, type JData, type JHit, type JLine, type JQuery } from '../lib/plan';
 import type { MockScore } from '../types';
 
 const f1 = (n: number | null | undefined) => (n == null ? '–' : n.toFixed(1));
@@ -31,6 +31,7 @@ const FIELDS = [
   { value: 'rec', label: '추천' }, { value: 'drug', label: '제약·신약' }, { value: 'bio', label: '생명·바이오' }, { value: 'pharm', label: '약학과' }, { value: 'sci', label: '자연·공학' }, { value: 'med', label: '의약·보건' }, { value: 'free', label: '자유전공' },
   { value: 'hum', label: '인문·사회' }, { value: 'art', label: '예체능' }, { value: 'all', label: '전체' },
 ];
+export const CSAT_OPT: { value: 'all' | 'csat'; label: string }[] = [{ value: 'all', label: '정시 전체' }, { value: 'csat', label: '수능 100%' }];
 export function JungsiFind() {
   const { data, err, load } = useJungsi();
   const m = useMock();
@@ -47,6 +48,8 @@ export function JungsiFind() {
   return (
     <section className="section" aria-label="정시 검색">
       <p className="small muted">{m ? <>{m.name} 국·수·탐 평균 백분위 <span className="strong num">{f1(simpleMean(m))}</span> 기준</> : '모의고사 백분위 입력 시 판정 표시'}</p>
+      <Seg value={q.csat ? 'csat' : 'all'} onChange={(v) => set({ csat: v === 'csat' })} label="정시 반영 방식" options={CSAT_OPT} />
+      {q.csat && <p className="small muted">2028 정시가 수능 100% 또는 수능 + 출결뿐인 대학 {data.univs.filter((u) => csatOnly(u.u)).length}곳(인제대만 2027 기준) · 실기 있는 예체능과 면접 있는 학과 제외 · 원문 미확보 {data.univs.filter((u) => csatOnly(u.u) == null).length}곳은 확인 전이라 빠짐</p>}
       <Seg value={q.field} onChange={(field) => set({ field })} label="계열" options={FIELDS} />
       {q.field === 'rec' && <p className="small muted">추천 = 제약·신약 먼저, 이어서 생명·바이오 · 약학과는 따로 · 다른 계열은 옆에서 선택</p>}
       <div className="find-form">
@@ -145,8 +148,9 @@ export function PlanCard({ u, m }: { u: string; m: MockScore | undefined }) {
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div>
-        <h3>2028 산출방식</h3>
-        <p className="small muted">{same ? `${same} 본교 시행계획 기준 · ` : ''}{plan ? `자연계열 정시 · ${UNIT[plan.unit]} · ${plan.extra ?? '수능 위주'}` : `${own!.rule.track} · ${own!.rule.group}군`}</p>
+        <h3>{plan?.y27 ? '2027 산출방식' : '2028 산출방식'}</h3>
+        {plan?.y27 && <p className="small">2028 원문 미공개 · 2027 정시 모집요강 기준 · 공개 뒤 교체</p>}
+        <p className="small muted">{same ? `${same} 본교 시행계획 기준 · ` : ''}{plan ? `자연계열 정시 · ${UNIT[plan.unit]} · ${plan.extra ?? '수능 100%'}` : `${own!.rule.track} · ${own!.rule.group}군`}</p>
         {(plan ? howText(plan.how) : ruleText(own!.rule)).map((t) => <p key={t} style={{ marginTop: 6 }}>{t}</p>)}
       </div>
       {c ? (
@@ -181,8 +185,8 @@ export function PlanCard({ u, m }: { u: string; m: MockScore | undefined }) {
       )}
       {(susi || mixRec) && <RecTables rule={(susi || mixRec)!} title={susi ? `수시 ${susi.track} · ${susi.mix}` : '정시 학생부 교과 반영'} note={susi ? susi.note : undefined} />}
       {(plan?.min || susi) && <p className="small"><span className="strong">수능 최저</span> {plan ? plan.min : minText(susi!.min)}</p>}
-      <p className="small"><a className="link-btn small" href={plan ? planLink(plan) : own!.url} target="_blank" rel="noreferrer">2028 시행계획 원문</a> <span className="muted">{(plan ? plan.page : own!.rule.page) ? `정시 ${plan ? plan.page : own!.rule.page}쪽` : ''}{rec ? `, 교과 ${rec.page}쪽` : ''}</span></p>
-      <p className="tiny muted">모집요강 확정 전 계획 · 바뀔 수 있음</p>
+      <p className="small"><a className="link-btn small" href={plan ? planLink(plan) : own!.url} target="_blank" rel="noreferrer">{plan?.y27 ? '2027 모집요강 원문' : '2028 시행계획 원문'}</a> <span className="muted">{(plan ? plan.page : own!.rule.page) ? `정시 ${plan ? plan.page : own!.rule.page}쪽` : ''}{rec ? `, 교과 ${rec.page}쪽` : ''}</span></p>
+      <p className="tiny muted">{plan?.y27 ? '2028에는 바뀔 수 있음' : '모집요강 확정 전 계획 · 바뀔 수 있음'}</p>
     </div>
   );
 }

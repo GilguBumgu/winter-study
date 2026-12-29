@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE, LOCAL, RANGES } from '../data/admission28';
 import { PLAN28 } from '../data/plan28';
 import { MIXED, UNIVS } from '../data/univs';
-import { calcPlan, fieldOf, has28, howText, parseHow, parseJungsi, planLink, planOf, recScore, ruleText, searchJ, shortU } from '../lib/plan';
+import { calcPlan, csatLine, csatOnly, fieldOf, has28, howText, parseHow, parseJungsi, planLink, planOf, recScore, ruleText, searchJ, shortU } from '../lib/plan';
 import type { MockScore, SchoolGrade } from '../types';
 import raw from '../../public/ipsi/jungsi.json?raw';
 import { templateFor } from '../lib/schedule';
@@ -50,8 +50,27 @@ describe('2028 산출방식', () => {
     for (const a of [...UNIVS, ...MIXED]) expect(ruleText(a.jungsi).join(' '), a.name).not.toMatch(/undefined|NaN/);
     expect(data.lines.find((l) => l.u === '인하대' && l.h === '첨단바이오의약학과')!.years[2]).toMatchObject({ 4: 86.67 });
     expect(planOf('경기대(서울)').same).toBe('경기대');
-    expect(has28('인제대')).toBe(false);
+    expect(has28('인제대')).toBe(false); expect(planOf('인제대').plan?.y27).toBe(true);
     expect(data.univs.filter((u) => u.plan).length).toBeGreaterThan(90);
+  });
+});
+
+describe('수능 100% 정시', () => {
+  it('수능만 또는 수능 + 출결만 있으면 포함, 교과·면접·서류가 섞이면 제외, 원문이 없으면 null', () => {
+    for (const u of ['인하대', '중앙대', '명지대', '대구대', '한경국립대', '경남대', '영남대', '경희대', '고려대']) expect(csatOnly(u), u).toBe(true);
+    for (const u of ['부산대', '경북대', '충남대', '서울대', '연세대', '한양대', '동국대', '홍익대', '총신대', '청운대', '연세대(미래)']) expect(csatOnly(u), u).toBe(false);
+    expect(csatOnly('조선대')).toBeNull();
+  });
+  it('검색에 넣으면 그 대학 학과만, 면접·실기 학과는 빠짐', () => {
+    const q = { field: 'all', region: '', group: '', elig: 'mine', text: '', sort: 'high' } as const;
+    const all = searchJ(data, q, undefined), only = searchJ(data, { ...q, csat: true }, undefined);
+    expect(only.length).toBeGreaterThan(500); expect(only.length).toBeLessThan(all.length);
+    expect(only.every((h) => csatOnly(h.l.u) === true && fieldOf(h.l.h) !== 'art')).toBe(true);
+    expect(data.lines.filter((l) => l.u === '울산대' && l.h === '의예과').some(csatLine)).toBe(false);
+  });
+  it('기본점수가 깔린 영어표는 실제 차이로 환산', () => {
+    const c = calcPlan(PLAN28.find((p) => p.u === '국립창원대')!, mock(80, 80, 80, 80, 2))!;
+    expect(c.lines.find((l) => l.label === '영어')!.pct).toBeCloseTo(86.25);
   });
 });
 

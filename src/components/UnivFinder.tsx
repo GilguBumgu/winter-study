@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { Icon, Seg, Sheet } from './ui';
-import { Calendar28, JungsiFind, PlanCard, UnivFacts, UnivJungsi, useJungsi } from './UnivInfo';
+import { CSAT_OPT, Calendar28, JungsiFind, PlanCard, UnivFacts, UnivJungsi, useJungsi } from './UnivInfo';
 import { latestMock } from '../lib/admission';
-import { has28 } from '../lib/plan';
+import { csatOnly, has28, ruleName } from '../lib/plan';
 import { RATE27, SRC_JONG, veritas } from '../data/ipsi27';
 import { TIERS, YEARS, inGroup, loadIpsi, matches, midOf, myCore, realRate, repCut, search, tierOf, to5, to9, trend,
   type Dept, type Group, type Ipsi, type Line, type Query, type Tier } from '../lib/ipsi';
@@ -136,6 +136,7 @@ const best = (d: Dept, t: Line['type']) => {
 function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (d: Dept) => void }) {
   const [text, setText] = useState('');
   const [region, setRegion] = useState('');
+  const [csat, setCsat] = useState(false);
   const [u, setU] = useState<string | null>(null);
   const [group, setGroup] = useState<Group>('all');
   const [tab, setTab] = useState<'plan' | 'jungsi' | 'susi' | 'info'>('plan');
@@ -150,7 +151,7 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
       <section className="section" aria-label={`${u} 입결`}>
         <button className="link-btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { setU(null); setText(''); }}><Icon name="chev-l" />대학 목록</button>
         <h2>{u}</h2>
-        <Seg value={tab} onChange={setTab} label="대학 자료" options={[{ value: 'plan', label: '2028 산출방식' }, { value: 'jungsi', label: '정시 결과' }, { value: 'susi', label: '수시 결과' }, { value: 'info', label: '학교 정보' }]} />
+        <Seg value={tab} onChange={setTab} label="대학 자료" options={[{ value: 'plan', label: '산출방식' }, { value: 'jungsi', label: '정시 결과' }, { value: 'susi', label: '수시 결과' }, { value: 'info', label: '학교 정보' }]} />
         {tab === 'plan' && <div className="card"><PlanCard u={u} m={mock} /></div>}
         {(tab === 'jungsi' || tab === 'info') && (j.err ? <div className="card row wrap"><p>자료 불러오기 실패 · 인터넷 확인</p><button className="btn small" onClick={j.load}>다시 불러오기</button></div>
           : !j.data ? <div className="card" aria-busy="true"><p className="muted">자료 불러오는 중</p></div>
@@ -180,20 +181,21 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
   }
   const t = text.replace(/\s/g, '').replace(/대학교$/, '대');
   const all = j.data ? [...j.data.univs.map((x) => ({ ...x, s: data.univs.find((y) => y.u === x.u)?.n ?? 0 })), ...data.univs.filter((y) => !j.data!.univs.some((x) => x.u === y.u)).map((y) => ({ u: y.u, region: y.region, n: 0, s: y.n }))].sort((a, b) => a.u.localeCompare(b.u)) : data.univs.map((x) => ({ u: x.u, region: x.region, n: 0, s: x.n }));
-  const list = all.filter((x) => (!region || x.region === region) && x.u.includes(t));
+  const list = all.filter((x) => (!region || x.region === region) && (!csat || csatOnly(x.u)) && x.u.includes(t));
   return (
     <section className="section" aria-label="대학별 입결">
+      <Seg value={csat ? 'csat' : 'all'} onChange={(v) => setCsat(v === 'csat')} label="정시 반영 방식" options={CSAT_OPT} />
       <div className="form-grid" style={{ display: 'grid', gap: 14, gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)' }}>
         <label className="field">대학 이름<input className="input" type="search" value={text} onChange={(e) => setText(e.target.value)} /></label>
         <label className="field">지역<select className="input" value={region} onChange={(e) => setRegion(e.target.value)}><option value="">전국</option>{data.regions.map((r) => <option key={r}>{r}</option>)}</select></label>
       </div>
-      <p className="small muted">{list.length}곳 중 2028 산출방식 확인 {list.filter((x) => has28(x.u)).length}곳 · 나머지는 원문 미확보</p>
+      <p className="small muted">{csat ? `${list.length}곳 · 2028 정시가 수능 100% 또는 수능 + 출결만 · 원문 미확보 대학은 빠짐` : `${list.length}곳 중 2028 산출방식 확인 ${list.filter((x) => has28(x.u)).length}곳 · 나머지는 원문 미확보`}</p>
       {list.length ? (
         <div className="card flush univ-list">
           {list.map((x) => (
             <button key={x.u} className="univ-row" style={{ minHeight: 56 }} onClick={() => { setU(x.u); setText(''); }}>
               <span className="univ-main"><span className="strong">{x.u}</span><span className="small muted num">{x.region} · 수시 {x.s}개 · 정시 {x.n}개</span></span>
-              <span className="small muted">{has28(x.u) ? '2028 산출방식' : ''}</span>
+              <span className="small muted">{ruleName(x.u)}</span>
             </button>
           ))}
         </div>

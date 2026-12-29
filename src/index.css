@@ -284,6 +284,7 @@ textarea.input { min-height: 160px; font-family: ui-monospace, 'SF Mono', Menlo,
 .table .r { text-align: right; }
 .table.tight th, .table.tight td { padding-left: 4px; padding-right: 4px; }
 .table.tight th:first-child:not(.r), .table.tight td:first-child:not(.r) { padding-left: 0; }
+.table.tight.eng-table th, .table.tight.eng-table td { font-size: 14px; padding-left: 1px; padding-right: 1px; }
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
 /* 알림 줄 */

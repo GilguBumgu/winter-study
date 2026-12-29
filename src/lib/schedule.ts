@@ -67,43 +67,44 @@ const t = (
   minutes: number, seg: Tpl['seg'], extra: Partial<Tpl> = {},
 ): Tpl => ({ key, label, subject, kind, minutes, seg, ...extra });
 
-function vacationTemplate(w: number): Tpl[] {
+/**
+ * 방학 하루. 수학은 한 덩어리(1강 + 본책 문제를 한 번에).
+ * wb = 워크북이 시작됐는지. 시작 전에는 워크북 칸을 빼고 통합과학을 오후로 당긴다.
+ */
+function vacationTemplate(w: number, wb = true): Tpl[] {
+  const book = (m: number) => (wb ? [t('mathwb', '수학 워크북', 'math', 'track', m, 1, { track: 'mathwb', sub: '본강 한 단계 뒤 · 실모' })] : []);
+  const sciSeg = wb ? 2 : 1;
+  const math = t('math1', '수학', 'math', 'track', 165, 0, { track: 'math', split: true, sub: '강의 → 문제' });
+  const vocab = t('vocab', '영어 단어', 'eng', 'task', 45, 0, { sub: '매일 시험' });
   if (w === 1 || w === 3 || w === 6) {
     // 월·수·토 (영어 숙제 있는 날)
     return [
-      t('vocab', '영어 단어', 'eng', 'task', 45, 0, { sub: '매일 시험' }),
-      t('enghw', '영어 숙제', 'eng', 'task', 90, 0, { sub: '내일 코칭 대비' }),
-      t('math1', '수학 개념', 'math', 'track', 75, 0, { track: 'math', split: true, sub: '세트 앞 강' }),
-      t('math2', '수학 문풀', 'math', 'track', 105, 1, { track: 'math', split: true, sub: '세트 뒤 강 + 문제' }),
-      t('mathwb', '수학 워크북', 'math', 'track', 60, 1, { track: 'mathwb', sub: '본강 한 단계 뒤 · 실모' }),
-      t('runner', '러너 독서', 'kor', 'task', 35, 1),
+      vocab, math,
+      t('enghw', '영어 숙제', 'eng', 'task', 90, 1, { sub: '내일 코칭 대비' }),
+      ...book(60),
+      ...(w === 6 ? [t('runner', '러너 독서', 'kor', 'task', 50, wb ? 1 : 2)] : []),
       t('kor', '유대종', 'kor', 'track', 55, 2, { track: 'kor-ydj' }),
-      t('sci', '통합과학', 'sci', 'track', 90, 2, { track: 'sci' }),
+      t('sci', '통합과학', 'sci', 'track', 90, sciSeg, { track: 'sci' }),
       t('soc', '통합사회', 'soc', 'track', 55, 2, { track: 'soc' }),
     ];
   }
   // 화·목·금
   const list: Tpl[] = [
-    t('vocab', '영어 단어', 'eng', 'task', 45, 0, { sub: '매일 시험' }),
-    t('math1', '수학 세트', 'math', 'track', 165, 0, { track: 'math', split: true, sub: '개념 강 → 문풀 강' }),
-    t('mathwb', '수학 워크북', 'math', 'track', 105, 1, { track: 'mathwb', sub: '본강 한 단계 뒤 · 실모' }),
-    t('runner', '러너 문학', 'kor', 'task', 25, 1),
+    vocab, math, ...book(105),
     t('kor', '김승리', 'kor', 'track', 70, 1, { track: 'kor-ksr' }),
     t('review', '복습', null, 'task', 25, 2),
-    t('sci', '통합과학', 'sci', 'track', 105, 2, { track: 'sci' }),
+    t('sci', '통합과학', 'sci', 'track', 105, sciSeg, { track: 'sci' }),
     t('soc', '통합사회', 'soc', 'track', 70, 2, { track: 'soc' }),
   ];
   if (w === 2 || w === 4) list.push(t('coach', '영어 코칭', 'eng', 'coach', 100, '22:00'));
   return list;
 }
 
-/** 방과후처럼 낮에 나갔다 오는 날: 강의는 그대로 두고 워크북·복습을 빼고, 수학은 둘로 나눠 빈 시간에 채운다 */
+/** 방과후처럼 낮에 나갔다 오는 날: 워크북만 빼고 나머지를 빈 시간에 채운다 */
+const FLOW_ORDER = ['vocab', 'math1', 'enghw', 'kor', 'runner', 'review', 'sci', 'soc', 'coach'];
 function flowTemplate(w: number): Tpl[] {
   const by = new Map(vacationTemplate(w).map((b) => [b.key, b]));
-  by.set('math1', t('math1', '수학 개념', 'math', 'track', 60, 0, { track: 'math', split: true, sub: '세트 앞 강' }));
-  by.set('math2', t('math2', '수학 문풀', 'math', 'track', 105, 1, { track: 'math', split: true, sub: '세트 뒤 강 + 문제' }));
-  by.set('runner', { ...by.get('runner')!, minutes: 25 });
-  return ['vocab', 'math1', 'math2', 'kor', 'runner', 'enghw', 'sci', 'soc', 'coach'].flatMap((k) => by.get(k) ?? []);
+  return FLOW_ORDER.flatMap((k) => by.get(k) ?? []);
 }
 
 function sundayTemplate(): Tpl[] {
@@ -114,6 +115,7 @@ function sundayTemplate(): Tpl[] {
     t('lunch', '점심', null, 'meal', 100, '13:30'),
     t('catchup', '밀린 강의', null, 'catchup', 120, '15:10'),
     t('mathwrong', '수학 오답', 'math', 'task', 60, '17:10'),
+    t('runner', '러너 문학', 'kor', 'task', 50, '19:30'),
   ];
 }
 
@@ -126,7 +128,7 @@ function schoolTemplate(d: ISODate, type: DayType): Tpl[] {
   if (type === 'school' && d >= '2026-12-29') {
     list.push(t('kor', '김승리', 'kor', 'track', 40, 2, { track: 'kor-ksr' }));
   } else if (type === 'school') {
-    list.push(t('kor', '강기본 잔여', 'kor', 'task', 40, 2, { sub: '방학 전까지 마저 끝내기' }));
+    list.push(t('kor', '국어', 'kor', 'task', 40, 2));
   } else {
     const ksr = w === 2 || w === 4 || w === 5;
     list.push(t('kor', ksr ? '김승리' : '유대종', 'kor', 'track', 40, 2, { track: ksr ? 'kor-ksr' : 'kor-ydj' }));
@@ -143,11 +145,11 @@ function holidayTemplate(): Tpl[] {
   ];
 }
 
-export function templateFor(d: ISODate): Tpl[] {
+export function templateFor(d: ISODate, wb = true): Tpl[] {
   const type = dayType(d);
   switch (type) {
     case 'vac':
-    case 'off': return vacationTemplate(weekday(d));
+    case 'off': return vacationTemplate(weekday(d), wb);
     case 'sun': return sundayTemplate();
     case 'school':
     case 'febschool':
@@ -161,6 +163,8 @@ export function templateFor(d: ISODate): Tpl[] {
 export interface BlockOpts {
   /** 그날 수학 본강 블록 전체 길이(분): 계획된 강에 맞춰 늘이고 줄인다 */
   mathMinutes?: number;
+  /** 아직 워크북을 시작하기 전이면 true: 워크북 칸을 뺀다 */
+  noWorkbook?: boolean;
 }
 
 export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, events?: CalEvent[], opts?: BlockOpts): Block[] {
@@ -179,9 +183,9 @@ export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string,
 
 function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, opts?: BlockOpts, around: { start: number; end: number }[] = []): Block[] {
   const type = dayType(d);
-  let tpl = around.length ? flowTemplate(weekday(d)) : templateFor(d);
+  let tpl = around.length ? flowTemplate(weekday(d)) : templateFor(d, !opts?.noWorkbook);
   if (opts?.mathMinutes && isFullDay(type)) {
-    // 수학 본강 블록(개념·문풀)을 그날 분량에 맞춰 비율대로 늘이거나 줄인다(5분 단위)
+    // 수학 본강 블록을 그날 분량에 맞춰 비율대로 늘이거나 줄인다(5분 단위)
     const math = tpl.filter((b) => b.track === 'math');
     const total = math.reduce((a, b) => a + b.minutes, 0);
     if (total > 0) {

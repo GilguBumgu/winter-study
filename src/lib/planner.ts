@@ -225,6 +225,12 @@ export function generatePlan(
     }
     return 0;
   };
+  // 킥오프: 한 번에 개념 1강 + 본책 문제(바로 뒤 문풀 강). 개념이 2강인 단원은 이틀에 나눈다
+  const isProb = (c: Course, n: number) => !!(state.progress[c.id]?.prob?.[n] ?? c.probLectures?.includes(n));
+  const mathSize = (c: Course, first: number) => {
+    if (!c.setMinutes) return 2;
+    return !isProb(c, first) && first < (c.totalLectures ?? 0) && isProb(c, first + 1) ? 2 : 1;
+  };
   const unitSize = (c: Course, first: number) => {
     const ends = (c.unitEnds ?? []).filter((e) => e >= first).sort((a, b) => a - b);
     if (!ends.length) return s.sciPerDay;
@@ -249,8 +255,7 @@ export function generatePlan(
           const got = take('mathwb', d, cap, (c) => !c.perDay && gateOk(c, d));
           if (!got) take('mathwb', d, 1, (c) => !!c.perDay && gateOk(c, d));
         } else if (track === 'math' && isFullDay(type)) {
-          let left = cap;
-          while (left > 0) { const g = takeChunk('math', d, () => Math.min(2, left)); if (!g) break; left -= g; }
+          for (let k = 0; k < cap / 2; k++) if (!takeChunk('math', d, mathSize)) break;
         } else if (track === 'sci' && isFullDay(type)) {
           takeChunk('sci', d, unitSize);
         } else take(track, d, cap, () => true);
@@ -286,8 +291,10 @@ export function generatePlan(
           if (!best || p < best.p) best = { track, it, p };
         }
         if (!best) break;
-        put(d, best.it);
-        queues[best.track].splice(queues[best.track].indexOf(best.it), 1);
+        // 킥오프는 일요일에도 개념 + 본책 한 묶음으로
+        const q = queues[best.track], i = q.indexOf(best.it), c = byId.get(best.it.courseId)!;
+        const size = c.setMinutes ? mathSize(c, best.it.n) : 1;
+        for (let g = 0; g < size && q[i]?.courseId === c.id; g++) put(d, q.splice(i, 1)[0]);
       }
     }
   }

@@ -14,7 +14,7 @@ export interface DayBlock extends Block {
 function fallbackText(state: AppState, b: Block): string | undefined {
   const byId = (id: string) => state.courses.find((c) => c.id === id) as Course | undefined;
   if (b.track === 'kor-ksr') {
-    return '러너 · 기출 복습';
+    return '기출 복습';
   }
   if (b.track === 'kor-ydj') {
     return '언어 복습';
@@ -32,7 +32,7 @@ function fallbackText(state: AppState, b: Block): string | undefined {
 
 /**
  * 수학 본강 하루 분량(분).
- * 킥오프: 소단원(2강 = 개념 + 문풀, 문풀은 골라 봄) 하나에 2시간, 뒤로 갈수록 어려워져 후반부는 2시간 30분.
+ * 킥오프: 한 번(개념 1강 + 본책 문제)에 2시간, 후반부는 2시간 30분. 문풀 강이 뒤에 없는 개념 강도 본책은 풀므로 한 번으로 친다.
  * 그 밖의 수학 강좌는 세트(2강)당 settings.mathSetMinutes(기본 165분).
  */
 export function mathMinutesFor(state: AppState, plan: Record<string, number[]>): number | undefined {
@@ -47,14 +47,22 @@ export function mathMinutesFor(state: AppState, plan: Record<string, number[]>):
       }
       return (state.settings.mathSetMinutes ?? 165) / 2;
     };
-    for (const n of ns) total += per(n);
+    const prob = (n: number) => !!(state.progress[cid]?.prob?.[n] ?? c.probLectures?.includes(n));
+    for (const n of ns) total += per(n) * (c.setMinutes && !prob(n) && !(ns.includes(n + 1) && prob(n + 1)) ? 2 : 1);
   }
   return total > 0 ? Math.round(total / 5) * 5 : undefined;
 }
 
+/** 그날까지 워크북(실모 포함)을 하나도 시작하지 않는 날 */
+function beforeWorkbook(state: AppState, date: ISODate): boolean {
+  const ids = new Set(state.courses.filter((c) => c.track === 'mathwb').map((c) => c.id));
+  for (const id of ids) if (Object.keys(state.progress[id]?.done ?? {}).length) return false;
+  return !Object.entries(state.plan.days).some(([d, v]) => d <= date && Object.keys(v).some((id) => ids.has(id)));
+}
+
 export function buildDay(state: AppState, date: ISODate): DayBlock[] {
   const plan = state.plan.days[date] ?? {};
-  const blocks = dayBlocks(date, state.settings, state.blockMoves[date], state.events, { mathMinutes: mathMinutesFor(state, plan) });
+  const blocks = dayBlocks(date, state.settings, state.blockMoves[date], state.events, { mathMinutes: mathMinutesFor(state, plan), noWorkbook: beforeWorkbook(state, date) });
   const byId = new Map(state.courses.map((c) => [c.id, c]));
   const items: LecItem[] = [];
   for (const [cid, ns] of Object.entries(plan)) for (const n of ns) items.push({ courseId: cid, n });
@@ -86,6 +94,9 @@ export function buildDay(state: AppState, date: ISODate): DayBlock[] {
       const first = out.find((b) => b.kind !== 'meal');
       if (first) first.lectures = [...first.lectures, ...rest];
     }
+  }
+  for (const b of out) if (b.key === 'math1' && b.lectures.some((it) => byId.get(it.courseId)?.setMinutes)) {
+    b.label = '수학 킥오프'; b.sub = '1강 듣고 바로 본책 문제까지';
   }
   for (const b of out) if (!b.lectures.length) b.fallback = fallbackText(state, b);
   return out;

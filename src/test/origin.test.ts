@@ -37,5 +37,4 @@ describe('Origin → Frame·총론 순서', () => {
     const kb = Object.keys(days(late, 'ksr-origin')).at(-1)!;
     expect(Object.keys(days(late, 'ydj-chongron'))[0] > kb).toBe(true);
   });
-  it('강기본은 계획에서 빠진다', () => expect(days(st, 'kmc-gangibon')).toEqual({}));
 });

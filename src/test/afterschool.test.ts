@@ -3,6 +3,7 @@ import { createInitialState, normalizeState } from '../storage';
 import { AFTERSCHOOL } from '../data/seed';
 import { rebuildPlan } from '../lib/planner';
 import { buildDay } from '../lib/day';
+import { eachDay, weekday } from '../lib/date';
 import type { AppState } from '../types';
 
 const DAYS = AFTERSCHOOL.map((e) => e.date);
@@ -19,7 +20,7 @@ const check = (s: AppState) => {
     for (let i = 1; i < bs.length; i++) expect(bs[i].start, `${d} ${bs[i - 1].label}/${bs[i].label}`).toBeGreaterThanOrEqual(bs[i - 1].end);
     const study = bs.filter((b) => !['meal', 'event', 'coach'].includes(b.kind));
     expect(Math.max(...study.map((b) => b.end)), d).toBeLessThanOrEqual(23 * 60);
-    for (const k of ['vocab', 'math1', 'math2', 'kor', 'sci', 'soc']) expect(bs.some((b) => b.key === k), `${d} ${k}`).toBe(true);
+    for (const k of ['vocab', 'math1', 'kor', 'sci', 'soc']) expect(bs.some((b) => b.key === k), `${d} ${k}`).toBe(true);
   }
 };
 
@@ -35,21 +36,45 @@ describe('1주차 방과후', () => {
     expect(normalizeState(s)!.events).toHaveLength(0); // 지우면 되살아나지 않음
   });
 
-  it('10:45–12:35 수업: 겹치는 블록 없이 밤 11시 전에 끝난다', () => check(normalizeState(old())!));
+  it('10:00–12:00: 겹치는 블록 없이 밤 11시 전에 끝난다', () => check(normalizeState(old())!));
+});
 
-  it('먼저 넣었던 시각은 고치고, 직접 바꾼 시각은 둔다', () => {
-    const s = normalizeState(old())!;
-    s.patches = s.patches!.filter((p) => p !== 'afterschool-time');
-    for (const e of s.events) { e.start = '10:30'; e.end = '13:20'; }
-    s.events[1].start = '09:00';
-    const r = normalizeState(s)!;
-    expect(r.events.map((e) => `${e.start}-${e.end}`)).toEqual(['10:15-13:05', '09:00-13:20', '10:15-13:05', '10:15-13:05', '10:15-13:05']);
+describe('12/29 기준 변경', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-29T19:30:00+09:00')); });
+  const upgraded = () => {
+    const s = createInitialState();
+    s.patches = s.patches!.filter((p) => p !== 'kickoff-unit-1229');
+    s.courses.push({ id: 'kmc-gangibon', subject: 'kor', teacher: '강민철', name: '강기본', platform: 'mega', totalLectures: null, released: true, skip: true });
+    s.progress['kmc-gangibon'] = { done: { 1: '2026-12-22' } };
+    s.plan.days['2026-12-22'] = { 'kmc-gangibon': [1] };
+    s.events = AFTERSCHOOL.map((e) => ({ ...e, start: '10:15', end: '13:05' }));
+    return normalizeState(s)!;
+  };
+
+  it('방과후 시각이 바뀌고 강기본은 사라진다', () => {
+    const s = upgraded();
+    expect(s.events.map((e) => `${e.start}-${e.end}`)).toEqual(Array(5).fill('10:00-12:00'));
+    expect(JSON.stringify([s.courses, s.progress, s.plan, s.baseline])).not.toContain('gangibon');
   });
 
-  it('1·2교시로 바꿔도 맞춰진다', () => {
-    const s = normalizeState(old())!;
-    for (const e of s.events) { e.start = '08:30'; e.end = '11:20'; }
-    s.plan = rebuildPlan(s, '2026-12-30');
-    check(s);
+  it('킥오프는 하루에 개념 1강 + 바로 뒤 문풀 강까지만', () => {
+    const s = upgraded();
+    for (const [d, v] of Object.entries(s.plan.days)) if (d > '2026-12-29') for (const c of s.courses.filter((x) => x.setMinutes)) {
+      const ns = v[c.id];
+      if (!ns) continue;
+      expect(ns.filter((n) => !c.probLectures!.includes(n)).length, `${d} ${c.id} ${ns}`).toBeLessThanOrEqual(1);
+      if (ns.length > 1) expect(ns).toEqual([ns[0], ns[0] + 1]);
+    }
+  });
+
+  it('러너는 토·일에만, 워크북 칸은 대수 본강이 끝난 다음 날부터', () => {
+    const s = upgraded();
+    const last = Object.keys(s.plan.days).filter((d) => s.plan.days[d]['kickoff-algebra']).sort().at(-1)!;
+    for (const d of eachDay('2026-12-30', '2027-02-02')) {
+      const bs = buildDay(s, d);
+      expect(bs.some((b) => b.key === 'runner'), d).toBe([0, 6].includes(weekday(d)));
+      if (d <= last) expect(bs.some((b) => b.key === 'mathwb'), d).toBe(false);
+      for (let i = 1; i < bs.length; i++) expect(bs[i].start, `${d} ${bs[i].label}`).toBeGreaterThanOrEqual(bs[i - 1].end);
+    }
   });
 });

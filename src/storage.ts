@@ -1,8 +1,8 @@
 // 저장 계층: localStorage 전용. 나중에 동기화를 붙일 때는 이 파일만 바꾸면 된다.
 import {
-  AFTERSCHOOL, BOOKS, COURSES, DEFAULT_SETTINGS, INITIAL_DONE, INITIAL_SITE_PERCENT, SEED_DATE, TODOS,
+  AFTERSCHOOL, BOOKS, COURSES, DEFAULT_SETTINGS, INITIAL_DONE, INITIAL_SITE_PERCENT, PERIOD, SEED_DATE, TODOS,
 } from './data/seed';
-import { buildBaseline, rebuildPlan } from './lib/planner';
+import { buildBaseline, doneSet, rebuildPlan } from './lib/planner';
 import { addDays, todayISO } from './lib/date';
 import { studyDay } from './lib/studyday';
 import type { AppState, Course, CourseProgress } from './types';
@@ -54,14 +54,12 @@ export function isValidState(x: unknown): x is AppState {
   return !!s && s.version === 1 && Array.isArray(s.courses) && !!s.progress && !!s.plan && !!s.settings;
 }
 
-/** [이름, 강좌들, 다시 가져올 칸] — 12/21: 워크북 소단원, Origin 대신 강기본, 문풀 골라 듣기 */
+/** [이름, 강좌들, 다시 가져올 칸] — 12/21: 워크북 소단원, 문풀 골라 듣기 */
 const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['wb-units-1221', ['kickoff-wb-algebra', 'kickoff-wb-calc1', 'kickoff-wb-stat'], ['totalLectures', 'unit', 'labels', 'note']],
   ['kor-1221', ['ksr-origin'], ['skip', 'note']],
-  ['kor-1221b', ['kmc-gangibon'], ['track', 'order', 'mode', 'noLectures', 'note']],
   ['frame-open-1227', ['ksr-frame-dokjak', 'ksr-frame-lit'], ['openDate']],
   ['origin-1228', ['ksr-origin'], ['totalLectures', 'avgMinutes', 'openDate', 'order', 'mode', 'optional', 'skip', 'bothUntil', 'lecMinutes', 'note']],
-  ['origin-1228b', ['kmc-gangibon'], ['skip', 'note']],
   ['counts-1228', ['ksr-frame-dokjak', 'ksr-frame-lit', 'ydj-chongron', 'ajg-real-concept'], ['name', 'totalLectures', 'avgMinutes', 'released', 'perDay', 'after', 'endDate', 'note']],
   ['reenroll-1223', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['endDate']],
   ['idea-count-1222', ['idea-algebra', 'idea-calc1', 'idea-stat'], ['totalLectures']],
@@ -71,7 +69,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['prob-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['selective']],
   ['selective-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['setMinutes', 'selective', 'note']],
   ['afterschool-0104', [], []],
-  ['afterschool-time', [], []],
+  ['kickoff-unit-1229', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'runner'], ['selective', 'note']],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -92,7 +90,7 @@ function migrate(s: AppState): AppState {
   s.news ??= [];
   // 이미 저장된 강좌에 바뀐 기준을 한 번씩 반영(사용자가 직접 바꾼 강 수·진도는 건드리지 않음)
   s.patches ??= [];
-  let originNew = false;
+  let originNew = false, rebase = false;
   for (const [id, cids, fields] of PATCHES) {
     if (s.patches.includes(id)) continue;
     for (const cid of cids) {
@@ -124,8 +122,15 @@ function migrate(s: AppState): AppState {
       originNew = true;
     }
     if (id === 'afterschool-0104') for (const e of AFTERSCHOOL) if (!s.events.some((x) => x.id === e.id)) s.events.push({ ...e });
-    // 확인된 수업 시각으로. 앱에서 직접 고친 일정은 그대로 둔다
-    if (id === 'afterschool-time') for (const e of s.events) if (e.series === 'afterschool-w1' && e.start === '10:30' && e.end === '13:20') { e.start = AFTERSCHOOL[0].start; e.end = AFTERSCHOOL[0].end; }
+    if (id === 'kickoff-unit-1229') {
+      for (const e of s.events) if (e.series === 'afterschool-w1') { e.start = AFTERSCHOOL[0].start; e.end = AFTERSCHOOL[0].end; delete e.note; }
+      // 강기본 삭제
+      s.courses = s.courses.filter((c) => c.id !== 'kmc-gangibon');
+      delete s.progress['kmc-gangibon'];
+      for (const days of [s.plan.days, s.baseline]) for (const v of Object.values(days)) delete v['kmc-gangibon'];
+      delete s.plan.overflow['kmc-gangibon'];
+      rebase = true;
+    }
     s.patches.push(id);
     added = true;
   }
@@ -133,6 +138,11 @@ function migrate(s: AppState): AppState {
   // 오늘 이미 체크한 강이 화면에서 사라지지 않게, 오늘은 그대로 두고 내일부터
   if (added) {
     const t = studyDay(Date.now());
+    if (rebase) {
+      // 하루 분량 기준이 바뀌었으니 주간 목표도 지금 진도에서 다시 잡는다
+      s.baselineInitial = Object.fromEntries(s.courses.map((c) => [c.id, doneSet(s, c.id).size]));
+      s.baseline = buildBaseline(s.courses, s, s.settings, t < PERIOD.vacationStart ? PERIOD.vacationStart : t);
+    }
     if (originNew) {
       // 오늘 국어 시간부터 바로 들어가게 오늘 계획에 Origin만 더함
       const ns = rebuildPlan(s, t).days[t]?.['ksr-origin'];

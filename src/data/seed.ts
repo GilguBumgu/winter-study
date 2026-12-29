@@ -37,29 +37,24 @@ export const COURSES: Course[] = [
   {
     id: 'runner', subject: 'kor', teacher: '강민철', stage: '월간지', name: '러너 (문학·독서)',
     platform: 'none', totalLectures: null, released: true, noLectures: true,
-    note: '매월승리 대신 사용. 월·수·토 독서, 화·목·금 문학.',
-  },
-  {
-    id: 'kmc-gangibon', subject: 'kor', teacher: '강민철', stage: '개념', name: '강기본 (남은 부분)',
-    platform: 'mega', totalLectures: null, released: true, track: 'kor-ksr', order: 0, mode: 'fixed', skip: true,
-    note: '안 듣기로 함(12/28). 대신 김승리 Origin.',
+    note: '매월승리 대신 사용. 주말에만: 토 독서, 일 문학.',
   },
 
   // ───────── 수학 (김기현) ─────────
   {
     id: 'kickoff-algebra', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 대수', probLectures: [2, 4, 6, 8, 10, 13, 15, 17, 19, 21], platform: 'mega', totalLectures: 22, avgMinutes: 61, released: true,
-    endDate: '2027-11-30', track: 'math', order: 1, mode: 'fixed', setMinutes: [120, 150], selective: '한 세트 = 개념 강(약 1시간) + 문풀 강(본책 문제 풀고 틀린 것만 해설, 약 1시간) → 2시간, 뒤쪽은 2시간 30분.', critical: 'all', note: 'OT 별도. 워크북 같이 풀기.',
+    endDate: '2027-11-30', track: 'math', order: 1, mode: 'fixed', setMinutes: [120, 150], selective: '한 번에 한 단원: 개념 1강(약 1시간) → 본책 문제 → 문풀 강은 틀린 것만(약 1시간). 뒤쪽은 2시간 30분.', critical: 'all', note: 'OT 별도. 워크북은 다 끝낸 다음 날부터.',
   },
   {
     id: 'kickoff-calc1', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 미적분Ⅰ', probLectures: [3, 5, 7, 9, 11, 13, 15, 17, 19], platform: 'mega', totalLectures: 19, avgMinutes: 57, released: true,
-    endDate: '2027-11-30', track: 'math', order: 2, mode: 'fixed', setMinutes: [120, 150], selective: '한 세트 = 개념 강(약 1시간) + 문풀 강(본책 문제 풀고 틀린 것만 해설, 약 1시간) → 2시간, 뒤쪽은 2시간 30분.', critical: 'all',
+    endDate: '2027-11-30', track: 'math', order: 2, mode: 'fixed', setMinutes: [120, 150], selective: '한 번에 한 단원: 개념 1강(약 1시간) → 본책 문제 → 문풀 강은 틀린 것만(약 1시간). 뒤쪽은 2시간 30분.', critical: 'all',
   },
   {
     id: 'kickoff-stat', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 확률과 통계', probLectures: [2, 4, 6, 8, 10, 12, 14, 16], platform: 'mega', totalLectures: 16, avgMinutes: 54, released: true,
-    endDate: '2027-11-30', track: 'math', order: 3, mode: 'fixed', setMinutes: [120, 150], selective: '한 세트 = 개념 강(약 1시간) + 문풀 강(본책 문제 풀고 틀린 것만 해설, 약 1시간) → 2시간, 뒤쪽은 2시간 30분.', critical: 2, note: '1–2강 = 순열과 조합(3/24 범위).',
+    endDate: '2027-11-30', track: 'math', order: 3, mode: 'fixed', setMinutes: [120, 150], selective: '한 번에 한 단원: 개념 1강(약 1시간) → 본책 문제 → 문풀 강은 틀린 것만(약 1시간). 뒤쪽은 2시간 30분.', critical: 2, note: '1–2강 = 순열과 조합(3/24 범위).',
   },
   {
     id: 'idea-algebra', subject: 'math', teacher: '김기현', stage: 'IDEA',
@@ -221,14 +216,14 @@ export const PERIOD = {
   planEnd: '2027-03-23' as ISODate,
 };
 
-/** 1주차 방과후(하루 2교시, 월~금). 수업 10:45–12:35에 오가는 시간 30분씩을 더한 값. 앱에서 시각을 고칠 수 있다 */
+/** 1주차 방과후(월~금). 앱에서 시각을 고칠 수 있다 */
 export const AFTERSCHOOL: CalEvent[] = ['04', '05', '06', '07', '08'].map((n) => ({
-  id: `afterschool-01${n}`, series: 'afterschool-w1', date: `2027-01-${n}`, start: '10:15', end: '13:05',
-  title: '방과후 배구', calendar: '학교', busy: true, flow: true, source: 'manual', note: '오가는 시간 포함',
+  id: `afterschool-01${n}`, series: 'afterschool-w1', date: `2027-01-${n}`, start: '10:00', end: '12:00',
+  title: '방과후 배구', calendar: '학교', busy: true, flow: true, source: 'manual',
 }));
 
 export const WEEKS: { id: string; label: string; from: ISODate; to: ISODate; note?: string }[] = [
-  { id: 'W0', label: '방학 전 주', from: '2026-12-21', to: '2026-12-27', note: '방학 전 · 강기본 잔여' },
+  { id: 'W0', label: '방학 전 주', from: '2026-12-21', to: '2026-12-27', note: '방학 전' },
   { id: 'W1', label: '방학 1주차', from: '2026-12-28', to: '2027-01-03', note: '12/30 방학 · 통사 개강' },
   { id: 'W2', label: '방학 2주차', from: '2027-01-04', to: '2027-01-10' },
   { id: 'W3', label: '방학 3주차', from: '2027-01-11', to: '2027-01-17' },

@@ -97,6 +97,15 @@ function vacationTemplate(w: number): Tpl[] {
   return list;
 }
 
+/** 방과후처럼 낮에 나갔다 오는 날: 강의는 그대로 두고 워크북·복습을 빼고, 수학은 둘로 나눠 빈 시간에 채운다 */
+function flowTemplate(w: number): Tpl[] {
+  const by = new Map(vacationTemplate(w).map((b) => [b.key, b]));
+  by.set('math1', t('math1', '수학 개념', 'math', 'track', 75, 0, { track: 'math', split: true, sub: '세트 앞 강' }));
+  by.set('math2', t('math2', '수학 문풀', 'math', 'track', 90, 1, { track: 'math', split: true, sub: '세트 뒤 강 + 문제' }));
+  by.set('runner', { ...by.get('runner')!, minutes: 25 });
+  return ['vocab', 'math1', 'math2', 'kor', 'runner', 'enghw', 'sci', 'soc', 'coach'].flatMap((k) => by.get(k) ?? []);
+}
+
 function sundayTemplate(): Tpl[] {
   return [
     t('mock', '통합과학 실모', 'sci', 'task', 80, '09:00', { sub: 'J&B 800제 기본 모의고사' }),
@@ -155,11 +164,12 @@ export interface BlockOpts {
 }
 
 export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, events?: CalEvent[], opts?: BlockOpts): Block[] {
-  const blocks = baseBlocks(d, settings, moves, opts);
   const busy = busyRanges(events, d);
+  const flow = isFullDay(dayType(d)) ? busy.filter((r) => r.ev.flow) : [];
+  const blocks = baseBlocks(d, settings, moves, opts, flow);
   if (!busy.length) return blocks;
   // 일정과 겹치는 공부 블록은 빼고, 일정 자체를 블록으로 보여 준다
-  const kept = blocks.filter((b) => !busy.some((r) => b.start < r.end && b.end > r.start));
+  const kept = blocks.filter((b) => !busy.some((r) => !flow.includes(r) && b.start < r.end && b.end > r.start));
   const evBlocks: Block[] = busy.map((r, i) => ({
     key: `ev-${r.ev.id}-${i}`, label: r.ev.title, sub: r.ev.calendar ? `내 일정 · ${r.ev.calendar}` : '내 일정',
     subject: null, kind: 'event', minutes: r.end - r.start, start: r.start, end: r.end,
@@ -167,9 +177,9 @@ export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string,
   return [...kept, ...evBlocks].sort((a, b) => a.start - b.start);
 }
 
-function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, opts?: BlockOpts): Block[] {
+function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, opts?: BlockOpts, around: { start: number; end: number }[] = []): Block[] {
   const type = dayType(d);
-  let tpl = templateFor(d);
+  let tpl = around.length ? flowTemplate(weekday(d)) : templateFor(d);
   if (opts?.mathMinutes && isFullDay(type)) {
     // 수학 본강 블록(개념·문풀)을 그날 분량에 맞춰 비율대로 늘이거나 줄인다(5분 단위)
     const math = tpl.filter((b) => b.track === 'math');
@@ -193,12 +203,20 @@ function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, numbe
   const out: Block[] = [];
   const hasDayMeals = isFullDay(type) || type === 'holiday';
   if (hasDayMeals) {
-    out.push({ key: 'lunch', label: '점심', subject: null, kind: 'meal', minutes: meal, start: lunch, end: lunch + meal });
-    out.push({ key: 'dinner', label: '저녁', subject: null, kind: 'meal', minutes: meal, start: dinner, end: dinner + meal });
+    // 나갔다 오는 날 점심은 한 시간. 식사가 일정과 겹치면 일정이 끝난 뒤로
+    const eat = (key: string, label: string, at: number, len: number) => {
+      const hit = around.find((r) => at < r.end && at + len > r.start);
+      // 일정이 식사 직전(1시간 안)에 끝나면 돌아와서 바로 먹는다
+      const near = around.find((r) => r.end <= at && at - r.end <= 60);
+      const st = hit ? hit.end : near ? near.end : at;
+      out.push({ key, label, subject: null, kind: 'meal', minutes: len, start: st, end: st + len });
+    };
+    eat('lunch', '점심', lunch, around.length ? Math.min(60, meal) : meal);
+    eat('dinner', '저녁', dinner, meal);
   }
   // 고정 블록(식사·고정 시각·직접 옮긴 블록)을 먼저 두고, 나머지는 각 구간에서 순서대로 흘려 넣되
   // 고정 블록과 겹치면 그 뒤로 민다 → 어떤 설정값에서도 블록끼리 겹치지 않음
-  const anchors: { start: number; end: number }[] = out.map((b) => ({ start: b.start, end: b.end }));
+  const anchors: { start: number; end: number }[] = [...out.map((b) => ({ start: b.start, end: b.end })), ...around.map((r) => ({ start: r.start, end: r.end }))];
   const flow: Tpl[] = [];
   for (const b of tpl) {
     const { seg: _seg, ...rest } = b;
@@ -223,7 +241,7 @@ function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, numbe
     }
   }
   for (const b of flow) {
-    let st = cursor[b.seg as number];
+    let st = around.length ? cursor[0] : cursor[b.seg as number]; // 나갔다 오는 날은 앞에서부터 들어가는 빈 시간에
     for (let guard = 0; guard < 20; guard++) {
       const hit = anchors.find((a) => st < a.end && st + b.minutes > a.start);
       if (!hit) break;
@@ -233,7 +251,7 @@ function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, numbe
     void _seg;
     out.push({ ...rest, start: st, end: st + b.minutes });
     anchors.push({ start: st, end: st + b.minutes });
-    cursor[b.seg as number] = st + b.minutes;
+    if (!around.length) cursor[b.seg as number] = st + b.minutes;
   }
   return out.sort((a, b) => a.start - b.start);
 }

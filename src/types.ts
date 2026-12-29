@@ -189,6 +189,10 @@ export interface CalEvent {
   calendar?: string;
   /** false면 표시만(공부 시간에 영향 없음) */
   busy?: boolean;
+  /** 겹친 공부를 빼지 않고 그날 앞뒤 빈 시간으로 밀어 맞춘다(방과후처럼 매일 있는 일정) */
+  flow?: boolean;
+  /** 여러 날 반복되는 일정 묶음 이름 */
+  series?: string;
   source?: 'apple' | 'manual' | 'claude';
   note?: string;
 }

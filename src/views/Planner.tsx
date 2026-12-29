@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type PointerEvent as RPointerEvent } from 'react';
 import { useStore } from '../store';
 import { Icon, Seg, Sheet, fmtLectures, fmtUnits, shortName } from '../components/ui';
 import { MonthCal, fmtMonth, monthOf, shiftMonth, type DayMark } from '../components/MonthCal';
@@ -9,7 +9,7 @@ import { addDays, eachDay, fmtMD, fmtMDW, minToHM, type ISODate } from '../lib/d
 import { DAY_TYPE_LABEL, dayType } from '../lib/schedule';
 import { baselineCounter, doneSet, expectedFinish, isCritical, isPlannable, overdueItems, rebuildPlan } from '../lib/planner';
 import { buildDay, groupByCourse } from '../lib/day';
-import type { AppState, Course } from '../types';
+import type { AppState, CalEvent, Course } from '../types';
 
 export default function Planner({ params, go }: { params: URLSearchParams; go: (r: string) => void }) {
   const { today } = useStore();
@@ -68,6 +68,7 @@ function MonthView({ openDay }: { openDay: (d: ISODate) => void }) {
     else if (d === PERIOD.vacationStart) m.note = '방학 시작';
     if (m.items!.length || m.note) marks[d] = m;
   }
+  const [edit, setEdit] = useState<CalEvent | null>(null);
   const mine = state.events.filter((e) => e.date.slice(0, 7) === month || (e.endDate ?? e.date).slice(0, 7) === month);
   return (
     <>
@@ -95,47 +96,84 @@ function MonthView({ openDay }: { openDay: (d: ISODate) => void }) {
           : (
             <div className="card flush list">
               {mine.sort((a, b) => (a.date + (a.start ?? '') < b.date + (b.start ?? '') ? -1 : 1)).map((e) => (
-                <div key={e.id} className="row small" style={{ padding: '12px 20px', gap: 12 }}>
-                  <span className="num muted" style={{ width: 110, flex: 'none' }}>{fmtMDW(e.date)}{e.endDate && e.endDate !== e.date ? `–${fmtMD(e.endDate)}` : ''}</span>
-                  <span className="num muted" style={{ width: 92, flex: 'none' }}>{evTime(e)}</span>
+                <button key={e.id} type="button" className="row small ev-row" aria-label={`${fmtMDW(e.date)} ${e.title} 고치기`} onClick={() => setEdit(e)}>
+                  <span className="num muted" style={{ minWidth: 58, flex: 'none' }}>{fmtMDW(e.date)}{e.endDate && e.endDate !== e.date ? `–${fmtMD(e.endDate)}` : ''}</span>
+                  <span className="num muted" style={{ minWidth: 86, flex: 'none' }}>{evTime(e)}</span>
                   <span className="strong" style={{ flex: 1, minWidth: 0 }}>{e.title}</span>
                   <span className="muted">{e.calendar ?? ''}{e.busy === false ? ' · 표시만' : ''}</span>
-                </div>
+                </button>
               ))}
             </div>
           )}
         <EventAdder />
+        {edit && <EventSheet ev={edit} onClose={() => setEdit(null)} />}
       </section>
     </>
   );
 }
 
 function EventAdder() {
-  const { update, today, toast } = useStore();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ title: '', date: today, start: '', end: '', calendar: '개인', busy: true });
-  if (!open) return <button className="btn quiet" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}><Icon name="plus" />일정 직접 추가</button>;
   return (
-    <Sheet title="내 일정 추가" onClose={() => setOpen(false)}>
-      <form className="stack" style={{ gap: 12 }} onSubmit={(e) => {
-        e.preventDefault();
-        if (!f.title.trim()) return;
-        update((d) => {
-          d.events.push({ id: `e${Date.now()}`, title: f.title.trim(), date: f.date, start: f.start || undefined, end: f.end || undefined, calendar: f.calendar || undefined, busy: f.busy, source: 'manual' });
-          if (f.busy && f.date >= today) d.plan = rebuildPlan(d, today, today);
-        });
-        toast(f.busy ? '일정을 넣고 그 시간 공부를 다른 날로 옮겼어요.' : '일정을 넣었어요.');
-        setOpen(false);
-      }}>
-        <label className="field">제목<input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} autoFocus /></label>
+    <>
+      <button className="btn quiet" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}><Icon name="plus" />일정 직접 추가</button>
+      {open && <EventSheet onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** 내 일정 추가·고치기. 같은 묶음(방과후 등)은 시각을 한 번에 바꿀 수 있다 */
+function EventSheet({ ev, onClose }: { ev?: CalEvent; onClose: () => void }) {
+  const { state, update, today, toast } = useStore();
+  const [f, setF] = useState({
+    title: ev?.title ?? '', date: ev?.date ?? today, start: ev?.start ?? '', end: ev?.end ?? '', calendar: ev ? ev.calendar ?? '' : '개인', busy: ev?.busy !== false, flow: !!ev?.flow,
+  });
+  const mates = ev?.series ? state.events.filter((e) => e.series === ev.series).length : 1;
+  const [all, setAll] = useState(mates > 1);
+  const hit = (e: CalEvent) => e.id === ev?.id || (all && !!ev?.series && e.series === ev.series);
+  const badTime = !!f.end && (!f.start || f.end <= f.start) && !(ev?.endDate && ev.endDate !== ev.date);
+  // 오늘 일정이 얽혔을 때만 오늘부터, 아니면 내일부터 다시 짠다(오늘 체크한 강이 사라지지 않게)
+  const hadToday = state.events.some((e) => hit(e) && eventsOn([e], today).length > 0);
+  const replan = (d: AppState, had: boolean) => {
+    d.plan = rebuildPlan(d, had || (!ev && f.date === today) || d.events.some((e) => hit(e) && eventsOn([e], today).length > 0) ? today : addDays(today, 1), today);
+  };
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!f.title.trim() || !f.date || badTime) return;
+    update((d) => {
+      const next = { title: f.title.trim(), start: f.start || undefined, end: f.end || undefined, calendar: f.calendar || undefined, busy: f.busy, flow: f.busy && f.flow && !!f.start };
+      if (ev) for (const x of d.events) { if (hit(x)) Object.assign(x, next, x.id === ev.id ? { date: f.date } : {}); }
+      else d.events.push({ id: `e${Date.now()}`, date: f.date, ...next, source: 'manual' });
+      replan(d, hadToday);
+    });
+    toast(ev ? '일정을 고치고 계획을 다시 맞췄어요.' : f.busy ? '일정을 넣고 계획을 다시 맞췄어요.' : '일정을 넣었어요.');
+    onClose();
+  };
+  const remove = () => {
+    if (!window.confirm(all && mates > 1 ? `'${ev!.title}' 일정 ${mates}개를 모두 지울까요?` : `'${ev!.title}' 일정을 지울까요?`)) return;
+    update((d) => { d.events = d.events.filter((x) => !hit(x)); replan(d, hadToday); });
+    toast('일정을 지우고 계획을 다시 맞췄어요.');
+    onClose();
+  };
+  const box = { width: 20, height: 20, flex: 'none' };
+  return (
+    <Sheet title={ev ? '내 일정 고치기' : '내 일정 추가'} onClose={onClose}>
+      <form className="stack" style={{ gap: 12 }} onSubmit={save}>
+        <label className="field">제목<input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} autoFocus={!ev} /></label>
         <div className="form-grid">
           <label className="field">날짜<input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
           <label className="field">시작 (비우면 종일)<input className="input" type="time" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} /></label>
           <label className="field">끝<input className="input" type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></label>
           <label className="field">캘린더<input className="input" value={f.calendar} onChange={(e) => setF({ ...f, calendar: e.target.value })} /></label>
         </div>
-        <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={f.busy} onChange={(e) => setF({ ...f, busy: e.target.checked })} style={{ width: 20, height: 20 }} />이 시간엔 공부 못 함(계획에서 빼고 다른 날로)</label>
-        <div className="row"><button className="btn" type="submit">추가</button></div>
+        {badTime && <p className="small" role="alert">끝나는 시각이 시작보다 늦어야 해요.</p>}
+        {mates > 1 && <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} style={box} />같은 일정 {mates}개를 한꺼번에 (날짜는 이 일정만 바뀜)</label>}
+        <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={f.busy} onChange={(e) => setF({ ...f, busy: e.target.checked })} style={box} />이 시간엔 공부 못 함</label>
+        {f.busy && f.start && <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={f.flow} onChange={(e) => setF({ ...f, flow: e.target.checked })} style={box} />겹친 공부를 그날 앞뒤 시간으로 옮기기 (끄면 다른 날로)</label>}
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn" type="submit" disabled={badTime}>{ev ? '저장' : '추가'}</button>
+          {ev && <button className="btn quiet" type="button" onClick={remove}>지우기</button>}
+        </div>
       </form>
     </Sheet>
   );

@@ -1,6 +1,6 @@
 // 기준 데이터: 2026-12-21 11:50경 메가스터디·대성마이맥 로그인 화면 확인값 + 사용자 보고 진도.
 // 앱 첫 실행 때 localStorage로 복사되고, 이후엔 앱에서 고친 값이 우선한다.
-import type { Book, Course, Settings, Todo } from '../types';
+import type { Book, CalEvent, Course, Settings, Todo } from '../types';
 import type { ISODate } from '../lib/date';
 
 export const SEED_DATE: ISODate = '2026-12-21';
@@ -220,6 +220,12 @@ export const PERIOD = {
   examDay: '2027-03-24' as ISODate,
   planEnd: '2027-03-23' as ISODate,
 };
+
+/** 1주차 방과후(하루 2교시, 월~금). 3·4교시 11:00–12:50에 오가는 시간 30분씩을 더한 값. 앱에서 시각을 고칠 수 있다 */
+export const AFTERSCHOOL: CalEvent[] = ['04', '05', '06', '07', '08'].map((n) => ({
+  id: `afterschool-01${n}`, series: 'afterschool-w1', date: `2027-01-${n}`, start: '10:30', end: '13:20',
+  title: '방과후 배구', calendar: '학교', busy: true, flow: true, source: 'manual', note: '오가는 시간 포함',
+}));
 
 export const WEEKS: { id: string; label: string; from: ISODate; to: ISODate; note?: string }[] = [
   { id: 'W0', label: '방학 전 주', from: '2026-12-21', to: '2026-12-27', note: '방학 전 · 강기본 잔여' },

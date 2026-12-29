@@ -1,6 +1,6 @@
 // 저장 계층: localStorage 전용. 나중에 동기화를 붙일 때는 이 파일만 바꾸면 된다.
 import {
-  BOOKS, COURSES, DEFAULT_SETTINGS, INITIAL_DONE, INITIAL_SITE_PERCENT, SEED_DATE, TODOS,
+  AFTERSCHOOL, BOOKS, COURSES, DEFAULT_SETTINGS, INITIAL_DONE, INITIAL_SITE_PERCENT, SEED_DATE, TODOS,
 } from './data/seed';
 import { buildBaseline, rebuildPlan } from './lib/planner';
 import { addDays, todayISO } from './lib/date';
@@ -70,6 +70,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['prob-jnb-1223', ['jnb-master'], ['probLectures']],
   ['prob-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['selective']],
   ['selective-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['setMinutes', 'selective', 'note']],
+  ['afterschool-0104', [], []],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -121,6 +122,7 @@ function migrate(s: AppState): AppState {
       for (const t of s.todos) if (['mega-repass', 'ajg-count', 'frame-dokjak-count', 'frame-lit-count', 'release-check'].includes(t.id)) t.done = true;
       originNew = true;
     }
+    if (id === 'afterschool-0104') for (const e of AFTERSCHOOL) if (!s.events.some((x) => x.id === e.id)) s.events.push({ ...e });
     s.patches.push(id);
     added = true;
   }

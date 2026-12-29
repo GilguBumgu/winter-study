@@ -2,6 +2,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { Icon, Seg, Sheet } from './ui';
+import { Calendar28, JungsiFind, PlanCard, UnivFacts, UnivJungsi, useJungsi } from './UnivInfo';
+import { latestMock } from '../lib/admission';
+import { has28 } from '../lib/plan';
 import { RATE27, SRC_JONG, veritas } from '../data/ipsi27';
 import { TIERS, YEARS, inGroup, loadIpsi, matches, midOf, myCore, realRate, repCut, search, tierOf, to5, to9, trend,
   type Dept, type Group, type Ipsi, type Line, type Query, type Tier } from '../lib/ipsi';
@@ -10,13 +13,13 @@ const f2 = (n: number | null | undefined) => (n == null ? '–' : n.toFixed(2));
 const f1 = (n: number | null | undefined) => (n == null ? '–' : n.toFixed(1));
 const g5 = (g9: number | null | undefined) => (g9 == null ? '–' : to5(g9).toFixed(2));
 const GROUPS: { value: Group; label: string }[] = [
-  { value: 'rec', label: '추천' }, { value: '자연', label: '자연' }, { value: '인문', label: '인문' }, { value: '의학', label: '의약학' },
+  { value: 'rec', label: '추천' }, { value: '제약', label: '제약·신약' }, { value: '약학', label: '약학과' }, { value: '자연', label: '자연' }, { value: '인문', label: '인문' }, { value: '의학', label: '의약학' },
   { value: '예체능', label: '예체능' }, { value: '통합', label: '자유전공' }, { value: 'all', label: '전체' },
 ];
 const GroupSeg = ({ value, onChange }: { value: Group; onChange: (g: Group) => void }) => <Seg value={value} onChange={onChange} label="계열" options={GROUPS} />;
 const PAGE = 40;
 
-type View = 'cond' | 'univ' | 'fav' | 'now';
+type View = 'cond' | 'jungsi' | 'univ' | 'fav' | 'now';
 
 export function UnivFinder() {
   const { state } = useStore();
@@ -35,8 +38,8 @@ export function UnivFinder() {
 
   return (
     <>
-      <Seg value={view} onChange={setView} label="대학 찾기 종류" options={[{ value: 'cond', label: '조건 검색' }, { value: 'univ', label: '대학별' }, { value: 'fav', label: '관심 학과' }, { value: 'now', label: '올해 자료' }]} />
-      {view !== 'now' && (
+      <Seg value={view} onChange={setView} label="대학 찾기 종류" options={[{ value: 'cond', label: '수시 검색' }, { value: 'jungsi', label: '정시 검색' }, { value: 'univ', label: '대학별' }, { value: 'fav', label: '관심 학과' }, { value: 'now', label: '일정·자료' }]} />
+      {view !== 'now' && view !== 'jungsi' && (
         <div className="row wrap" style={{ alignItems: 'flex-end', gap: 16 }}>
           <label className="field">비교할 내신 (5등급)
             <input className="input" style={{ width: 120 }} type="number" inputMode="decimal" min={1} max={5} step={0.05} value={shown} placeholder="1.00–5.00" onChange={(e) => setTyped(e.target.value)} />
@@ -47,13 +50,13 @@ export function UnivFinder() {
           {typed != null && core != null && <button className="link-btn small" onClick={() => setTyped(null)}>내 성적으로</button>}
         </div>
       )}
-      {view === 'now' ? <ThisYear /> : err ? (
+      {view === 'now' ? <><Calendar28 /><ThisYear /></> : view === 'jungsi' ? <JungsiFind /> : err ? (
         <div className="card row wrap"><p>입결 자료 불러오기 실패 · 인터넷 확인</p><button className="btn small" onClick={load}>다시 불러오기</button></div>
       ) : !data ? <div className="card" aria-busy="true"><p className="muted">입결 자료 불러오는 중</p></div>
         : view === 'cond' ? <Cond data={data} my5={my5} onOpen={setOpen} />
           : view === 'univ' ? <ByUniv data={data} my5={my5} onOpen={setOpen} />
             : <Favs data={data} my5={my5} onOpen={setOpen} />}
-      {view !== 'now' && data && <Notes />}
+      {(view === 'cond' || view === 'fav') && data && <Notes />}
       {open && <DeptSheet d={open} my5={my5} onClose={() => setOpen(null)} />}
     </>
   );
@@ -89,7 +92,7 @@ function Cond({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (
         <Seg value={q.type} onChange={(type) => set({ type })} label="전형" options={[{ value: '교과', label: '교과' }, { value: '종합', label: '종합' }]} />
         <GroupSeg value={q.group} onChange={(group) => set({ group })} />
       </div>
-      {q.group === 'rec' && <p className="small muted">추천 = 생명·바이오 계열</p>}
+      {q.group === 'rec' && <p className="small muted">추천 = 제약·신약 먼저, 이어서 생명·바이오 · 약학과는 따로 · 다른 계열은 옆에서 선택</p>}
       <div className="find-form">
         <label className="field wide">대학·학과 이름<input className="input" type="search" value={q.text} placeholder="예: 인하대 생명" onChange={(e) => set({ text: e.target.value })} /></label>
         <label className="field">지역<select className="input" value={q.region} onChange={(e) => set({ region: e.target.value })}><option value="">전국</option>{data.regions.map((r) => <option key={r}>{r}</option>)}</select></label>
@@ -135,6 +138,10 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
   const [region, setRegion] = useState('');
   const [u, setU] = useState<string | null>(null);
   const [group, setGroup] = useState<Group>('all');
+  const [tab, setTab] = useState<'plan' | 'jungsi' | 'susi' | 'info'>('plan');
+  const j = useJungsi();
+  const { state } = useStore();
+  const mock = latestMock(state.mocks ?? []);
   if (u) {
     const all = data.depts.filter((d) => d.u === u && d.lines.some((l) => l.years[2]));
     const list = all.filter((d) => inGroup(d, group) && matches(d, `${u} ${text}`));
@@ -143,6 +150,12 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
       <section className="section" aria-label={`${u} 입결`}>
         <button className="link-btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { setU(null); setText(''); }}><Icon name="chev-l" />대학 목록</button>
         <h2>{u}</h2>
+        <Seg value={tab} onChange={setTab} label="대학 자료" options={[{ value: 'plan', label: '2028 산출방식' }, { value: 'jungsi', label: '정시 결과' }, { value: 'susi', label: '수시 결과' }, { value: 'info', label: '학교 정보' }]} />
+        {tab === 'plan' && <div className="card"><PlanCard u={u} m={mock} /></div>}
+        {(tab === 'jungsi' || tab === 'info') && (j.err ? <div className="card row wrap"><p>자료 불러오기 실패 · 인터넷 확인</p><button className="btn small" onClick={j.load}>다시 불러오기</button></div>
+          : !j.data ? <div className="card" aria-busy="true"><p className="muted">자료 불러오는 중</p></div>
+            : tab === 'jungsi' ? <UnivJungsi u={u} data={j.data} m={mock} /> : <UnivFacts u={u} data={j.data} />)}
+        {tab === 'susi' && <>
         {now && <p className="small muted">올해(2027학년도) 경쟁률: {now.gyo && `교과 ${now.gyo[0]}대 1, `}종합 {now.jong[0]}대 1</p>}
         <GroupSeg value={group} onChange={setGroup} />
         <label className="field">학과 이름<input className="input" type="search" value={text} onChange={(e) => setText(e.target.value)} /></label>
@@ -160,23 +173,27 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
           </div>
         ) : <p className="muted">학과 없음</p>}
         <p className="small muted">지원 가능 전형 중 가장 낮은 합격선</p>
+        <Notes />
+        </>}
       </section>
     );
   }
   const t = text.replace(/\s/g, '').replace(/대학교$/, '대');
-  const list = data.univs.filter((x) => (!region || x.region === region) && x.u.includes(t));
+  const all = j.data ? [...j.data.univs.map((x) => ({ ...x, s: data.univs.find((y) => y.u === x.u)?.n ?? 0 })), ...data.univs.filter((y) => !j.data!.univs.some((x) => x.u === y.u)).map((y) => ({ u: y.u, region: y.region, n: 0, s: y.n }))].sort((a, b) => a.u.localeCompare(b.u)) : data.univs.map((x) => ({ u: x.u, region: x.region, n: 0, s: x.n }));
+  const list = all.filter((x) => (!region || x.region === region) && x.u.includes(t));
   return (
     <section className="section" aria-label="대학별 입결">
       <div className="form-grid" style={{ display: 'grid', gap: 14, gridTemplateColumns: 'minmax(0, 1.6fr) minmax(0, 1fr)' }}>
         <label className="field">대학 이름<input className="input" type="search" value={text} onChange={(e) => setText(e.target.value)} /></label>
         <label className="field">지역<select className="input" value={region} onChange={(e) => setRegion(e.target.value)}><option value="">전국</option>{data.regions.map((r) => <option key={r}>{r}</option>)}</select></label>
       </div>
+      <p className="small muted">{list.length}곳 중 2028 산출방식 확인 {list.filter((x) => has28(x.u)).length}곳 · 나머지는 원문 미확보</p>
       {list.length ? (
         <div className="card flush univ-list">
           {list.map((x) => (
             <button key={x.u} className="univ-row" style={{ minHeight: 56 }} onClick={() => { setU(x.u); setText(''); }}>
-              <span className="univ-main"><span className="strong">{x.u}</span></span>
-              <span className="small muted num">{x.region} · {x.n}개 학과</span>
+              <span className="univ-main"><span className="strong">{x.u}</span><span className="small muted num">{x.region} · 수시 {x.s}개 · 정시 {x.n}개</span></span>
+              <span className="small muted">{has28(x.u) ? '2028 산출방식' : ''}</span>
             </button>
           ))}
         </div>

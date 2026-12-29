@@ -462,7 +462,7 @@ export const MIXED: MixedUniv[] = [
     record: { scope: SCI, max: 100, parts: [{ label: '국·수·영·과 일반·진로선택', kinds: { general: 'ach', career: 'ach' }, weight: 100, table: [100, 90, 70, 40, 0] }] },
     recNote: '성취도만 반영, 1학년 공통과목 제외. 3학년 2학기까지 반영.',
     jungsi: {
-      track: '수능우수자(자연)', group: '다', types: [{ kor: 20, math: 35, eng: 10, tam: 35, how: [20, 15] }], eng: [100, 95, 88, 79, 68, 55, 40, 23, 4],
+      track: '수능우수자(자연)', group: '다', types: [{ kor: 20, math: 35, eng: 15, tam: 30, how: [10, 20] }], eng: [100, 95, 88, 79, 68, 55, 40, 23, 4],
       hist: '3등급까지 만점, 4등급 −0.1', notes: [], page: 20,
     },
   },

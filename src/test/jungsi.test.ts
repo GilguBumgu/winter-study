@@ -53,6 +53,6 @@ describe('정시 계산', () => {
     expect(withPct(m, { kor: 130 }, 1).scores.kor!.pct).toBe(100);
     const r = road(m, 88, 3);
     expect(r[0].value).toBe(85); expect(r[r.length - 1].value).toBeCloseTo(88, 5);
-    expect(r.map((x) => x.label)).toEqual(['지금', '3월 학평', '6월 모평', '9월 모평', '수능']);
+    expect(r.map((x) => x.label)).toEqual(['지금', '3월 학평', '6월 모평', '8월 모평', '수능']);
   });
 });

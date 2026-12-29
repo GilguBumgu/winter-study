@@ -100,12 +100,12 @@ function vacationTemplate(w: number, wb = true, out = false): Tpl[] {
 
 function sundayTemplate(): Tpl[] {
   return [
-    t('mock', '통합과학 실모', 'sci', 'task', 80, '10:00', { sub: 'J&B 800제 기본 모의고사' }),
+    t('note-math', '오답노트 · 수학', 'math', 'task', 100, '10:00', { sub: '프로젝트에 모은 이번 주 오답' }),
     t('coach', '영어 코칭', 'eng', 'coach', 100, '11:50'),
     t('lunch', '점심', null, 'meal', 100, '13:30'),
-    t('mockrev', '실모 오답', 'sci', 'task', 90, '15:10'),
+    t('note-sci', '오답노트 · 과학·사회', 'sci', 'task', 90, '15:10', { sub: '틀린 이유 한 줄 + 다시 풀기' }),
     t('catchup', '밀린 강의', null, 'catchup', 120, '16:40'),
-    t('mathwrong', '수학 오답', 'math', 'task', 60, '20:00'),
+    t('note-lang', '오답노트 · 국어·영어', 'kor', 'task', 60, '20:00', { sub: '지문 근거 다시 찾기' }),
     t('runner', '러너 문학', 'kor', 'task', 50, '21:00'),
   ];
 }
@@ -186,6 +186,11 @@ const FILL: { label: string; sub: string; subject: SubjectId; max: number }[] = 
   { label: '통합사회 복습', sub: '개념 다시 보기 · 문제', subject: 'soc', max: 60 },
 ];
 
+/** 일요일 밤: 정리한 오답을 다시 풀고 마무리 */
+const SUN_FILL: typeof FILL = [
+  { label: '오답 다시 풀기', sub: '이번 주 정리한 문제만', subject: 'math', max: 90 },
+];
+
 function fillEvening(d: ISODate, settings: Settings, blocks: Block[], moves?: Record<string, number>): Block[] {
   const type = dayType(d);
   if (d < '2026-12-30' || type === 'holiday' || type === 'exam' || !blocks.length) return blocks;
@@ -193,7 +198,7 @@ function fillEvening(d: ISODate, settings: Settings, blocks: Block[], moves?: Re
   const end = endOf(settings);
   const dinner = blocks.find((b) => b.key === 'dinner');
   let at = dinner ? dinner.end : type === 'sun' ? hmToMin('20:00') : blocks[0].start;
-  const rest = FILL.filter((x) => type !== 'sun' || x.subject === 'sci' || x.subject === 'soc'); // 일요일엔 수학 오답·국어가 이미 있음
+  const rest = type === 'sun' ? [...SUN_FILL] : [...FILL];
   let i = 0;
   const fill = (to: number) => {
     while (to - at >= 15) {

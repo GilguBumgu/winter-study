@@ -128,20 +128,11 @@ export const INITIAL_SITE_PERCENT: Record<string, number> = {
 export const EXAMS: { date: ISODate; name: string; key?: boolean }[] = [
   { date: '2027-03-24', name: '3월 학평', key: true },
   { date: '2027-05-11', name: '5월 학평' },
-  { date: '2027-06-03', name: '6월 모평(예정)' },
+  { date: '2027-06-03', name: '6월 모평' },
   { date: '2027-07-08', name: '7월 학평' },
-  { date: '2027-08-25', name: '9월 모평(예정)' },
+  { date: '2027-08-25', name: '8월 모평' },
   { date: '2027-10-19', name: '10월 학평' },
   { date: '2027-11-18', name: '2028 수능', key: true },
-];
-
-export const EXAM_RANGE_0324 = [
-  { subject: '국어', range: '전 범위' },
-  { subject: '수학', range: '대수·미적분Ⅰ 전 범위 + 확률과 통계 Ⅰ. 경우의 수 – 1. 순열과 조합(중복조합까지) [12확통01-02]' },
-  { subject: '영어', range: '영어Ⅰ·Ⅱ' },
-  { subject: '한국사', range: '출제' },
-  { subject: '통합사회', range: '1·2 전 범위' },
-  { subject: '통합과학', range: '범위 확인 필요' },
 ];
 
 export const SCHOOL_EVENTS: { from: ISODate; to: ISODate; label: string }[] = [
@@ -162,7 +153,7 @@ export const BOOKS: Book[] = [
   { id: 'idea-alg', name: 'IDEA 대수', price: '26,000', status: 'cart', note: '메가 장바구니(미결제)' },
   { id: 'idea-calc', name: 'IDEA 미적분Ⅰ', price: '27,000', status: 'cart', note: '메가 장바구니(미결제)' },
   { id: 'idea-stat', name: 'IDEA 확률과 통계', price: '26,000', status: 'none', note: '12/24 입고' },
-  { id: 'jnb800', name: 'J&B 실전 800제', price: '43,000', status: 'cart', note: '메가 장바구니(미결제) · 일요일 실모용' },
+  { id: 'jnb800', name: 'J&B 실전 800제', price: '43,000', status: 'cart', note: '메가 장바구니(미결제)' },
   { id: 'vic', name: '김승리 THE VIC EDITION 교재패스', price: '405,500', status: 'deciding', note: '정가 522,000 · ~12/31 25% 할인 · 1년 김승리 유지면 구매' },
   { id: 'ajg-book', name: '어준규&이기상 진짜 개념이다 교재 2권', price: '미정', status: 'none', note: '가격 나오면 구매' },
   { id: 'idea-wb', name: 'IDEA 워크북', price: '각 11,000', status: 'optional' },
@@ -179,7 +170,6 @@ export const TODOS: Todo[] = [
   { id: 'frame-dokjak-count', text: 'Frame 독서와 작문 개강 — 강 수 확인 후 앱에 입력', due: '2027-01-05', done: true, detail: '1/5 개강(김승리 국어연구실 조교 답변).' },
   { id: 'frame-lit-count', text: 'Frame 문학 개강 — 강 수 확인 후 앱에 입력', due: '2027-01-12', done: true, detail: '1/12 개강(김승리 국어연구실 조교 답변).' },
   { id: 'release-check', text: '김승리 Frame · 유대종 총론 강의 출시 확인', done: true, detail: '출시되면 커리큘럼에서 강 수 입력 → 재배치.' },
-  { id: 'sci-range', text: '3/24 학평 통합과학 출제 범위 확인', due: '2027-03-01', done: false },
 ];
 
 export const DEFAULT_SETTINGS: Settings = {

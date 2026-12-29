@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+import { BALANCE, LOCAL, RANGES } from '../data/admission28';
+import { PLAN28 } from '../data/plan28';
+import { MIXED, UNIVS } from '../data/univs';
+import { calcPlan, fieldOf, has28, howText, parseHow, parseJungsi, planLink, planOf, recScore, ruleText, searchJ, shortU } from '../lib/plan';
+import type { MockScore, SchoolGrade } from '../types';
+import raw from '../../public/ipsi/jungsi.json?raw';
+import { templateFor } from '../lib/schedule';
+
+const mock = (kor: number, math: number, soc: number, sci: number, eng = 2): MockScore => ({ id: 'm', name: '학평', date: '2026-10-01', scores: { kor: { pct: kor }, math: { pct: math }, soc: { pct: soc }, sci: { pct: sci }, eng: { grade: eng } } } as MockScore);
+const data = parseJungsi(JSON.parse(raw));
+
+describe('2028 산출방식', () => {
+  it('자료 형식: 이름·비율·영어표·교과표', () => {
+    const names = new Set(data.univs.map((u) => u.u));
+    for (const u of [...PLAN28.map((p) => p.u), ...Object.keys(BALANCE), ...Object.keys(LOCAL)]) expect(names.has(u), u).toBe(true);
+    for (const u of [...UNIVS, ...MIXED]) expect(names.has(shortU(u.name)) || u.id === 'dankook', u.name).toBe(true);
+    expect(new Set(PLAN28.map((p) => p.u)).size).toBe(PLAN28.length);
+    for (const p of PLAN28) {
+      for (const h of p.how.split('|')) for (const s of parseHow(h)) expect(s.w.length <= s.ks.length, p.u).toBe(true);
+      expect(howText(p.how).length).toBeGreaterThan(0);
+      if (p.eng) { expect(p.eng.length, p.u).toBe(9); for (let i = 1; i < 9; i++) expect(p.engMinus ? p.eng[i] >= p.eng[i - 1] : p.eng[i] <= p.eng[i - 1], p.u).toBe(true); }
+      if (p.rec) for (let i = 1; i < 5; i++) expect(p.rec.t[i] <= p.rec.t[i - 1], p.u).toBe(true);
+      expect(planLink(p)).toMatch(/^https:/);
+      expect(planOf(p.u).plan?.u).toBe(p.u);
+    }
+  });
+  it('비율 계산: 고정, 잘 본 순서, 감점, 없는 영어표', () => {
+    const m = mock(80, 90, 70, 60);
+    expect(calcPlan({ how: '국20 수40 영20 탐20', eng: [100, 90, 80, 70, 60, 50, 40, 30, 20] }, m)!.total).toBeCloseTo(16 + 36 + 18 + 14);
+    expect(calcPlan({ how: '국수영탐:50/50', eng: [100, 85, 0, 0, 0, 0, 0, 0, 0] }, m)!.total).toBeCloseTo(87.5);
+    // 첫째로 쓴 영역은 둘째에서 빠진다
+    expect(calcPlan({ how: '국수영:70 국수영탐:30' }, m)!.total).toBeCloseTo(90 * 0.7 + 80 * 0.3);
+    const minus = calcPlan({ how: '국30 수40 사10 과20', eng: [0, 2, 5, 8, 11, 14, 18, 22, 26], engMinus: true }, m)!;
+    expect(minus.total).toBeCloseTo(24 + 36 + 7 + 12); expect(minus.engNote).toContain('2점 감점');
+    const none = calcPlan({ how: '국20 수30 영20 탐30' }, m)!;
+    expect(none.total).toBeCloseTo((80 * 20 + 90 * 30 + 70 * 30) / 80); expect(none.engNote).toContain('뺀 값');
+    expect(calcPlan({ how: '국25 수35 영20 탐20 | 국30 수30 영20 탐20' }, m)!.total).toBeCloseTo((80 * 25 + 90 * 35 + 70 * 20) / 80);
+    expect(calcPlan({ how: '국50 수50' }, undefined)).toBeNull();
+  });
+  it('모든 대학이 만점이면 100점, 1등급 전 과목이면 교과 100점(1등급이 100인 대학)', () => {
+    const top = mock(100, 100, 100, 100, 1);
+    for (const p of PLAN28) if (!p.engMax) expect(calcPlan(p, top)!.total, p.u).toBeCloseTo(100);
+    const gs = (['kor', 'math', 'eng', 'soc', 'sci'] as const).map((group, i): SchoolGrade => ({ id: String(i), term: '1-1', subject: group, group, kind: 'common', credits: 4, grade: 1, achieve: 'A' }));
+    for (const p of PLAN28) if (p.rec && (!p.rec.ach || p.rec.ach[0] === 100)) expect(recScore(p.rec, gs), p.u).toBeCloseTo(100);
+  });
+  it('이미 앱에 있던 대학과 본교 공유 캠퍼스', () => {
+    expect(planOf('인하대').own?.id).toBe('inha');
+    expect(ruleText(planOf('인하대').own!.rule)).toEqual(['국어 25% + 수학 35% + 영어 10% + 탐구 2과목 평균 30%']);
+    for (const a of [...UNIVS, ...MIXED]) expect(ruleText(a.jungsi).join(' '), a.name).not.toMatch(/undefined|NaN/);
+    expect(data.lines.find((l) => l.u === '인하대' && l.h === '첨단바이오의약학과')!.years[2]).toMatchObject({ 4: 86.67 });
+    expect(planOf('경기대(서울)').same).toBe('경기대');
+    expect(has28('인제대')).toBe(false);
+    expect(data.univs.filter((u) => u.plan).length).toBeGreaterThan(90);
+  });
+});
+
+describe('정시 검색', () => {
+  it('생명·바이오에 자유전공이 섞이지 않고, 다른 지역 지역인재가 없다', () => {
+    expect(fieldOf('자유전공학부')).toBe('free'); expect(fieldOf('생명공학과')).toBe('bio'); expect(fieldOf('간호학과')).toBe('med'); expect(fieldOf('국어국문학과')).toBe('hum'); expect(fieldOf('화학과')).toBe('sci');
+    expect(fieldOf('제약공학과')).toBe('drug'); expect(fieldOf('약학과')).toBe('pharm'); expect(new Set(data.lines.map((l) => fieldOf(l.h))).size).toBe(8);
+    const q = { field: 'rec', region: '', group: '', elig: 'mine', text: '인하대', sort: 'high' } as const;
+    const r = searchJ(data, q, mock(80, 80, 80, 80));
+    expect(r.length).toBeGreaterThan(2); expect(r.every((h) => h.l.u === '인하대')).toBe(true);
+    expect(data.lines.filter((l) => l.elig === 1).every((l) => l.region === '부산·울산·경남')).toBe(true);
+    expect(data.univs.some((u) => /여대|여자/.test(u.u))).toBe(false);
+  });
+});
+
+describe('일요일·출제 범위', () => {
+  it('일요일은 실모 없이 오답노트', () => {
+    const l = templateFor('2027-01-10').map((x) => x.label);
+    expect(l.some((x) => /실모|수학 오답/.test(x))).toBe(false);
+    expect(l.filter((x) => x.startsWith('오답노트'))).toHaveLength(3);
+  });
+  it('시험 7개, 날짜순, 8월부터 전 범위', () => {
+    expect(RANGES.map((r) => r.date)).toEqual([...RANGES.map((r) => r.date)].sort());
+    expect(RANGES.filter((r) => r.full).map((r) => r.name)).toEqual(['8월 모평', '10월 학평', '2028 수능']);
+  });
+});

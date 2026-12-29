@@ -247,7 +247,7 @@ function WeekView({ week, setWeek, openDay }: { week: string; setWeek: (w: strin
                   <span className="tiny muted">{DAY_TYPE_LABEL[type]}</span>
                 </div>
                 <div className="stack" style={{ gap: 4 }}>
-                  {Object.keys(v).length === 0 && <span className="small muted">{type === 'sun' ? '보충 없음 · 실모·오답' : '신규 진도 없음'}</span>}
+                  {Object.keys(v).length === 0 && <span className="small muted">{type === 'sun' ? '보충 없음 · 오답노트 정리' : '신규 진도 없음'}</span>}
                   {Object.entries(v).map(([cid, ns]) => {
                     const ds = doneSet(state, cid);
                     const all = ns.every((n) => ds.has(n));

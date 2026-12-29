@@ -5,7 +5,8 @@ import { Bar, pct, shortName, signed } from '../components/ui';
 import { courseStat, examReadiness, streak, subjectProgress, weeklyRate } from '../lib/stats';
 import { baselineCounter, isPlannable } from '../lib/planner';
 import { diffDays, fmtMD } from '../lib/date';
-import { EXAM_RANGE_0324, PERIOD } from '../data/seed';
+import { PERIOD } from '../data/seed';
+import { ExamRanges } from '../components/ExamRanges';
 import { SUBJECTS } from '../types';
 import { msOn } from '../lib/studyday';
 import { addDays, eachDay, fmtMDW, mondayOf, type ISODate } from '../lib/date';
@@ -113,18 +114,7 @@ export default function Achievement() {
         </div>
       </section>
 
-      <section className="section">
-        <h2>3/24 학평 출제 범위</h2>
-        <div className="card flush list">
-          {EXAM_RANGE_0324.map((r) => (
-            <div key={r.subject} className="row small" style={{ padding: '12px 20px', alignItems: 'flex-start' }}>
-              <span className="strong" style={{ width: 72, flex: 'none' }}>{r.subject}</span>
-              <span className={r.range.includes('확인 필요') ? 'strong' : ''}>{r.range}</span>
-            </div>
-          ))}
-        </div>
-        <p className="tiny muted">출처: EBSi 공식 안내 (2026-12-21 기준)</p>
-      </section>
+      <ExamRanges />
     </div>
   );
 }

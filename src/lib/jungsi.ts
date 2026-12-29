@@ -114,7 +114,7 @@ export function road(m: MockScore, target: number, drop: number): Step[] {
   const t = (d: string) => new Date(`${d}T00:00:00Z`).getTime();
   const school = isSchoolExam(m), now = simpleMean(m), base = school ? now - drop : now;
   const a = t(m.date), b = t(CSAT28);
-  const steps: [string, string, boolean][] = [['3월 학평', '2027-03-24', true], ['6월 모평', '2027-06-03', false], ['9월 모평', '2027-09-02', false], ['수능', CSAT28, false]];
+  const steps: [string, string, boolean][] = [['3월 학평', '2027-03-24', true], ['6월 모평', '2027-06-03', false], ['8월 모평', '2027-08-25', false], ['수능', CSAT28, false]];
   return [{ label: '지금', date: m.date, value: now, school },
     ...steps.filter(([, d]) => t(d) > a).map(([label, date, sch]) => ({ label, date, school: sch, value: Math.min(100, base + ((target - base) * (t(date) - a)) / (b - a) + (sch ? drop : 0)) }))];
 }

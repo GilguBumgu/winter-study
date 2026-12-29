@@ -9,12 +9,16 @@ type RawLine = [0 | 1, number, YearCell, YearCell, YearCell];
 export interface RawIpsi { u: [string, string][]; h: string[]; j: [string, 0 | 1 | 2][]; hy: string[]; d: [number, number, number, RawLine[]][] }
 
 export interface Line { type: '교과' | '종합'; name: string; /** 0 일반, 1 지역인재(부산·울산·경남만 남김), 2 기회균형·특수 목적 */ elig: 0 | 1 | 2; years: [YearCell, YearCell, YearCell] }
-export interface Dept { id: string; u: string; region: string; h: string; hy: string; bio: boolean; lines: Line[] }
+export interface Dept { id: string; u: string; region: string; h: string; hy: string; kind: Kind; lines: Line[] }
 export interface Ipsi { depts: Dept[]; byId: Map<string, Dept>; regions: string[]; univs: { u: string; region: string; n: number }[] }
 
 export const YEARS = [2024, 2025, 2026] as const;
 export const deptId = (u: string, h: string) => `${u}|${h}`;
 const BIO = /^(?!철학).*(생명|바이오|생물|생화학|(?<!자)유전공|유전체)/;
+/** 희망 계열: drug 제약·신약(4년제), pharm 약학과·한약학과(합격선이 높아 추천과 따로), bio 생명·바이오 */
+export type Kind = 'drug' | 'pharm' | 'bio' | null;
+const DRUG = /신약|제약|바이오로직스|의약(?!관리)|약과학|백신/;
+export const kindOf = (h: string): Kind => (/협약/.test(h) ? null : /^제약학과/.test(h) ? 'pharm' : DRUG.test(h) ? 'drug' : /약학/.test(h) ? 'pharm' : BIO.test(h) ? 'bio' : null);
 
 /** 사는 곳(경남 김해): 지역인재는 부산·울산·경남 대학 것만 쓸 수 있다. '지역균형'은 학교장추천이라 전국 어디서나 가능 → 남김 */
 export const HOME = '부산·울산·경남';
@@ -25,7 +29,7 @@ export function parseIpsi(raw: RawIpsi): Ipsi {
   const depts = raw.d.map(([u, h, hy, ls]): Dept => {
     const [name, region] = raw.u[u];
     return {
-      id: deptId(name, raw.h[h]), u: name, region, h: raw.h[h], hy: raw.hy[hy], bio: raw.hy[hy] === '자연' && BIO.test(raw.h[h]),
+      id: deptId(name, raw.h[h]), u: name, region, h: raw.h[h], hy: raw.hy[hy], kind: raw.hy[hy] === '인문' || raw.hy[hy] === '예체능' || (raw.hy[hy] !== '자연' && kindOf(raw.h[h]) === 'bio') ? null : kindOf(raw.h[h]),
       lines: ls.filter(([, j]) => usable(region, raw.j[j][0], raw.j[j][1])).map(([t, j, ...years]) => ({ type: t ? '종합' : '교과', name: raw.j[j][0], elig: raw.j[j][1], years })),
     };
   }).filter((d) => d.lines.length);
@@ -84,12 +88,12 @@ export const realRate = (y: YearCell): number | null => (y && y[0] && y[1] != nu
 export const myCore = (grades: SchoolGrade[]) => avgGrade(grades.filter(isCore));
 
 /* ---------- 조건 검색 ---------- */
-export type Group = 'rec' | '자연' | '인문' | '의학' | '예체능' | '통합' | 'all';
+export type Group = 'rec' | '제약' | '약학' | '자연' | '인문' | '의학' | '예체능' | '통합' | 'all';
 export interface Query { type: '교과' | '종합'; group: Group; region: string; elig: 'mine' | 0 | 1 | 'all'; text: string; sort: 'high' | 'low' | 'rate' }
 export interface Hit { key: string; dept: Dept; line: Line; cut: Cut; gap: number | null; tier: Tier | null; real: number | null }
 
 const norm = (s: string) => s.replace(/[\s·]/g, '').toLowerCase();
-export const inGroup = (d: Dept, g: Group) => g === 'all' || (g === 'rec' ? d.bio : d.hy === g);
+export const inGroup = (d: Dept, g: Group) => g === 'all' || (g === 'rec' ? d.kind === 'drug' || d.kind === 'bio' : g === '제약' ? d.kind === 'drug' : g === '약학' ? d.kind === 'pharm' : d.hy === g);
 /** 대학·학과 이름에 낱말이 모두 들어 있으면 맞음 */
 export function matches(d: Dept, text: string): boolean {
   const t = norm(d.u) + norm(d.h);
@@ -110,7 +114,8 @@ export function search(x: Ipsi, q: Query, my5: number | null): Hit[] {
     });
   }
   const by = q.sort === 'rate' ? (h: Hit) => h.real ?? 999 : (h: Hit) => (q.sort === 'low' ? -h.cut.g9 : h.cut.g9);
-  return out.sort((a, b) => by(a) - by(b) || a.dept.u.localeCompare(b.dept.u, 'ko'));
+  const first = (h: Hit) => Number(q.group === 'rec' && h.dept.kind !== 'drug'); // 추천은 제약·신약 먼저
+  return out.sort((a, b) => first(a) - first(b) || by(a) - by(b) || a.dept.u.localeCompare(b.dept.u, 'ko'));
 }
 /** 처음 자료가 있는 해와 마지막 해의 70%컷 차이(+면 합격선이 내려가 쉬워짐) */
 export function trend(l: Line): number | null {

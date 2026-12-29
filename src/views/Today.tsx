@@ -15,11 +15,6 @@ import { deviceId } from '../lib/device';
 import { AcademyHomework, AcademyWords, WordMasterBlock } from '../components/Academy';
 import { WrapupSection } from '../components/Wrapup';
 
-function mockNumber(state: AppState, today: ISODate): string {
-  const n = Object.entries(state.blockDone).filter(([d, v]) => d < today && v.mock).length + 1;
-  return n <= 6 ? `J&B 800제 기본 모의고사 ${n}회` : 'J&B 800제 수능 실전 문항';
-}
-
 /** 공부 사이트 바로가기. 앱 안에 끼워 넣으면 아이패드에서 로그인이 유지되지 않을 수 있어 새 창으로 연다 */
 const QUICK_LINKS = [
   { name: 'J&B 사이언스 퀘스트', desc: '통합과학 개념 퀴즈 · OX와 빈칸', url: 'https://jnb-science-quest.vercel.app/' },
@@ -192,8 +187,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
                   <div className="blk-body">
                     <p className="strong" style={{ opacity: done ? 0.5 : 1, transition: 'opacity 220ms' }}>
                       {b.label}
-                      {b.key === 'mock' ? <span className="muted small" style={{ fontWeight: 400 }}> · {mockNumber(state, today)}</span>
-                        : b.sub && <span className="muted small" style={{ fontWeight: 400 }}> · {b.sub}</span>}
+                      {b.sub && <span className="muted small" style={{ fontWeight: 400 }}> · {b.sub}</span>}
                     </p>
                     {(() => {
                       const ms = blockActualMs(state, today, b, now);

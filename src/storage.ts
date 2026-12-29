@@ -76,6 +76,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['drop-ajg-start-1230', [], []],
   ['audit-1230', ['kickoff-stat', 'crossout', 'ajg-real-concept'], ['critical', 'uploads', 'note']],
   ['crossout-weekly-1230', ['crossout'], ['uploads', 'note']],
+  ['sunday-note-1230', [], []],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -163,6 +164,11 @@ function migrate(s: AppState): AppState {
       // 지운 날에 못 들은 강이 순서대로 들어가게, 오늘 체크한 강이 없으면 오늘부터 다시 짠다
       const t = studyDay(Date.now());
       fromToday = t >= PERIOD.start && !Object.values(s.progress).some((p) => Object.values(p.done).includes(t));
+    }
+    if (id === 'sunday-note-1230') {
+      // 통합과학 범위는 전 범위로 확인됨
+      s.todos = s.todos.filter((t) => t.id !== 'sci-range' || t.done);
+      for (const b of s.books) if (b.id === 'jnb800' && b.note?.includes('일요일 실모용')) b.note = b.note.replace(' · 일요일 실모용', '');
     }
     s.patches.push(id);
     added = true;

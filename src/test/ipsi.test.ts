@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOME, parseIpsi, realRate, repCut, search, tierOf, to5, to9, trend, type Query, type RawIpsi } from '../lib/ipsi';
+import { HOME, kindOf, parseIpsi, realRate, repCut, search, tierOf, to5, to9, trend, type Query, type RawIpsi } from '../lib/ipsi';
 
 const files = import.meta.glob('../../public/ipsi/susi.json', { eager: true, import: 'default' });
 const x = parseIpsi(Object.values(files)[0] as RawIpsi);
@@ -59,12 +59,20 @@ describe('환산과 판정', () => {
     expect(realRate([5, 6, 5, null, null])).toBe(3);
     expect(trend({ ...l, years: [[1, 1, 1, 2, 2], 0, [1, 1, 1, 2, 1.5]] })).toBe(-0.5);
   });
-  it('추천은 생명·바이오만, 특별전형은 기본에서 뺀다', () => {
+  it('추천은 제약 먼저 그다음 생명·바이오, 특별전형은 기본에서 뺀다', () => {
     const h = search(x, q, 2);
     expect(h.length).toBeGreaterThan(100);
-    expect(h.every((r) => r.dept.bio && r.line.elig === 0 && r.line.type === '교과' && r.tier)).toBe(true);
+    expect(h.every((r) => (r.dept.kind === 'drug' || r.dept.kind === 'bio') && r.line.elig === 0 && r.line.type === '교과' && r.tier)).toBe(true);
     expect(h.some((r) => r.dept.h.startsWith('자유전공'))).toBe(false);
-    expect(h[0].cut.g9).toBeLessThanOrEqual(h[h.length - 1].cut.g9);
+    const cut = h.findIndex((r) => r.dept.kind === 'bio');
+    expect(cut).toBeGreaterThan(10); expect(h.slice(cut).every((r) => r.dept.kind === 'bio')).toBe(true);
+    expect(h[0].cut.g9).toBeLessThanOrEqual(h[cut - 1].cut.g9); expect(h[cut].cut.g9).toBeLessThanOrEqual(h[h.length - 1].cut.g9);
+    expect(['혁신신약학과', '바이오의약학과', '제약공학과', '약과학과', '식품제약학부'].map(kindOf)).toEqual(Array(5).fill('drug'));
+    expect(['약학과', '약학과(6년제)', '제약학과', '한약학과', '약학부'].map(kindOf)).toEqual(Array(5).fill('pharm'));
+    expect(['반도체협약학과', '의약관리학과', '자유전공학부'].map(kindOf)).toEqual([null, null, null]);
+    // 다른 계열도 그대로 찾을 수 있음
+    expect(new Set(search(x, { ...q, group: 'all' }, 2).map((r) => r.dept.hy)).size).toBe(5);
+    expect(search(x, { ...q, group: '약학' }, 2).length).toBeGreaterThan(10);
     expect(search(x, { ...q, text: '인하대학교 생명공학' }, null).map((r) => r.dept.id)).toEqual(['인하대|생명공학과']);
     expect(search(x, { ...q, group: '인문', region: '제주' }, 3).every((r) => r.dept.u === '제주대' || r.dept.region === '제주')).toBe(true);
   });

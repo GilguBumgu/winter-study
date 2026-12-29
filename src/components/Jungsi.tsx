@@ -1,4 +1,5 @@
 // 정시: 목표까지 거리 → 대학별 가능성 → 대학 상세 계산 → 앞으로 필요한 점수
+import { kindOf } from '../lib/ipsi';
 import { useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { Seg, Sheet } from './ui';
@@ -26,6 +27,8 @@ function evalUnit(u: Univ | MixedUniv, mixed: MixedUniv | null, unit: CutUnit, m
   return { u, mixed, unit, ps, last, fc: forecast(ps)!, tier: tierOf(last.gap) };
 }
 
+/** 목표를 정하지 않았을 때: 제약 쪽 희망에 맞춘 인하대 학과 */
+const GOAL_UNIT = CUTS.inha.units.find((x) => x.unit === '첨단바이오의약학과')!;
 type Mode = '0' | '3' | '5' | 'me';
 export function JungsiSection() {
   const { state } = useStore();
@@ -45,7 +48,8 @@ export function JungsiSection() {
       const ps = units.flatMap((x) => evalUnit(u, mixed, x, m, grades) ?? []);
       // 최근 해 자료가 있는 모집단위 가운데 가장 낮은 곳을 대표로(중앙대는 서울캠퍼스만)
       const y = Math.max(...ps.map((p) => p.last.year));
-      const best = ps.filter((p) => p.last.year === y).sort((a, b) => b.last.gap - a.last.gap)[0];
+      const now = ps.filter((p) => p.last.year === y), drug = now.filter((p) => kindOf(p.unit.unit) === 'drug'); // 제약 계열이 있으면 그 학과를 대표로
+      const best = (drug.length ? drug : now).sort((a, b) => b.last.gap - a.last.gap)[0];
       if (!best) none.push(u);
       return best ?? [];
     }).sort((a, b) => b.last.gap - a.last.gap);
@@ -59,8 +63,8 @@ export function JungsiSection() {
   const g = state.jungsiGoal;
   const gMixed = g?.mixed ? MIXED.find((x) => x.id === g.id) ?? null : null;
   const gu = gMixed ?? UNIVS.find((x) => x.id === g?.id) ?? MIXED.find((x) => x.id === g?.id) ?? UNIVS[0];
-  const gUnit = CUTS[gu.id]?.units.find((x) => x.unit === g?.unit) ?? CUTS[gu.id]?.units[0] ?? CUTS.inha.units[0];
-  const goal = evalUnit(gu, gMixed, gUnit, m, grades) ?? evalUnit(UNIVS[0], null, CUTS.inha.units[0], m, grades)!;
+  const gUnit = CUTS[gu.id]?.units.find((x) => x.unit === g?.unit) ?? (gu.id === 'inha' ? GOAL_UNIT : CUTS[gu.id]?.units[0]) ?? GOAL_UNIT;
+  const goal = evalUnit(gu, gMixed, gUnit, m, grades) ?? evalUnit(UNIVS[0], null, GOAL_UNIT, m, grades)!;
   const lo = Math.floor(Math.min(mean, ...rows.map((r) => r.fc.lo)) - 1), hi = 100;
   const openRow = (r: Pick) => setOpen({ u: r.u, mixed: r.mixed, unit: r.unit.unit });
   return (
@@ -113,7 +117,7 @@ export function JungsiSection() {
           </div>
         </div>
       )}
-      <p className="small muted">대학별 해당 계열 최저 합격선 모집단위 · 판정은 최근 합격선과의 차이 기준(앱 자체 기준).{tab === 'csat'
+      <p className="small muted">대학별 제약 계열 우선, 없으면 해당 계열 최저 합격선 모집단위 · 판정은 최근 합격선과의 차이 기준(앱 자체 기준).{tab === 'csat'
         ? ` 그 밖의 2028 수능 100%: ${MORE_100}.`
         : ' 내신 정량 대학은 내신 손해 포함, 서류 평가 대학은 수능만 비교. 여대 제외, 출결 만점 가정.'}</p>
       {open && <JungsiSheet key={open.u.id} {...open} grades={grades} m={m} onClose={() => setOpen(null)} />}
@@ -237,7 +241,7 @@ function JungsiSheet({ u, mixed, unit: first, grades, m, onClose }: { u: Univ | 
   const [name, setName] = useState(first ?? set?.units[0].unit);
   const unit = set?.units.find((x) => x.unit === name);
   const r = unit ? evalUnit(u, mixed, unit, m, grades) : null;
-  const isGoal = state.jungsiGoal ? state.jungsiGoal.id === u.id && state.jungsiGoal.unit === name && !!state.jungsiGoal.mixed === !!mixed : u.id === 'inha' && name === CUTS.inha.units[0].unit;
+  const isGoal = state.jungsiGoal ? state.jungsiGoal.id === u.id && state.jungsiGoal.unit === name && !!state.jungsiGoal.mixed === !!mixed : u.id === 'inha' && name === GOAL_UNIT.unit;
   const mean = simpleMean(m), extra = extraOf(mixed, grades), gc = GRADE_CUTS[u.id];
   const s = m.scores, gradeMean = s.kor?.grade && s.math?.grade && s.eng?.grade && s.soc?.grade && s.sci?.grade ? (s.kor.grade + s.math.grade + s.eng.grade + (s.soc.grade + s.sci.grade) / 2) / 4 : null;
   return (

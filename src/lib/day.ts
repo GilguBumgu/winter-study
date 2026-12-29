@@ -48,7 +48,7 @@ export function mathMinutesFor(state: AppState, plan: Record<string, number[]>):
       return (state.settings.mathSetMinutes ?? 165) / 2;
     };
     const prob = (n: number) => !!(state.progress[cid]?.prob?.[n] ?? c.probLectures?.includes(n));
-    for (const n of ns) total += per(n) * (c.setMinutes && !prob(n) && !(ns.includes(n + 1) && prob(n + 1)) ? 2 : 1);
+    for (const n of ns) total += per(n) * (c.setMinutes && !prob(n) && !ns.some((x) => x > n && prob(x)) ? 2 : 1);
   }
   return total > 0 ? Math.round(total / 5) * 5 : undefined;
 }
@@ -96,7 +96,7 @@ export function buildDay(state: AppState, date: ISODate): DayBlock[] {
     }
   }
   for (const b of out) if (b.key === 'math1' && b.lectures.some((it) => byId.get(it.courseId)?.setMinutes)) {
-    b.label = '수학 킥오프'; b.sub = '1강 듣고 바로 본책 문제까지';
+    b.label = '수학 킥오프'; b.sub = '소단원 하나 끝까지 · 강의 → 본책 문제';
   }
   for (const b of out) if (!b.lectures.length) b.fallback = fallbackText(state, b);
   return out;

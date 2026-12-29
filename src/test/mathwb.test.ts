@@ -17,7 +17,9 @@ describe('수학 순서: 본강 → 다음 본강 + 앞 워크북', () => {
   const { f, plan } = spans(2);
   it('워크북은 그 본강을 다 들은 다음 날부터(앞 워크북이 남았으면 그 뒤)', () => {
     expect(f['kickoff-wb-algebra'].first).toBe(addDays(f['kickoff-algebra'].last, 1));
-    expect(f['kickoff-wb-calc1'].first).toBe(addDays(f['kickoff-calc1'].last, 1));
+    const own = addDays(f['kickoff-calc1'].last, 1), prev = f['kickoff-wb-algebra'].last;
+    expect(f['kickoff-wb-calc1'].first >= own && f['kickoff-wb-calc1'].first >= prev).toBe(true);
+    expect([own, prev, addDays(prev, 1)]).toContain(f['kickoff-wb-calc1'].first);
     expect(f['kickoff-wb-stat'].first >= addDays(f['kickoff-stat'].last, 1)).toBe(true);
     expect(f['kickoff-wb-stat'].first >= f['kickoff-wb-calc1'].last).toBe(true);
   });

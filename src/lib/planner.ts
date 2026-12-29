@@ -225,11 +225,15 @@ export function generatePlan(
     }
     return 0;
   };
-  // 킥오프: 한 번에 개념 1강 + 본책 문제(바로 뒤 문풀 강). 개념이 2강인 단원은 이틀에 나눈다
+  // 킥오프: 한 번에 소단원 하나를 끝까지(개념 강 전부 + 바로 뒤 문풀 강). 개념이 2강이어도 나누지 않는다
   const isProb = (c: Course, n: number) => !!(state.progress[c.id]?.prob?.[n] ?? c.probLectures?.includes(n));
   const mathSize = (c: Course, first: number) => {
     if (!c.setMinutes) return 2;
-    return !isProb(c, first) && first < (c.totalLectures ?? 0) && isProb(c, first + 1) ? 2 : 1;
+    const total = c.totalLectures ?? first;
+    let end = first;
+    while (end < total && !isProb(c, end)) end++;
+    while (end < total && isProb(c, end + 1)) end++;
+    return end - first + 1;
   };
   const unitSize = (c: Course, first: number) => {
     const ends = (c.unitEnds ?? []).filter((e) => e >= first).sort((a, b) => a - b);
@@ -287,14 +291,16 @@ export function generatePlan(
           if (base == null) continue;
           const projected = doneSet(state, c.id).size + (assignedCount.get(c.id) ?? 0);
           if (projected >= base) continue;
+          // 일요일 보충은 2시간: 킥오프는 소단원 하나가 들어갈 때만, 그것 하나만
+          if (c.setMinutes && (k > 0 || mathSize(c, it.n) > 2)) continue;
           const p = priorityOf(c, it.n, s);
           if (!best || p < best.p) best = { track, it, p };
         }
         if (!best) break;
-        // 킥오프는 일요일에도 개념 + 본책 한 묶음으로
         const q = queues[best.track], i = q.indexOf(best.it), c = byId.get(best.it.courseId)!;
         const size = c.setMinutes ? mathSize(c, best.it.n) : 1;
         for (let g = 0; g < size && q[i]?.courseId === c.id; g++) put(d, q.splice(i, 1)[0]);
+        if (c.setMinutes) break;
       }
     }
   }

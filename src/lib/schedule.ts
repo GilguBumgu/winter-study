@@ -68,54 +68,46 @@ const t = (
 ): Tpl => ({ key, label, subject, kind, minutes, seg, ...extra });
 
 /**
- * 방학 하루. 수학은 한 덩어리(1강 + 본책 문제를 한 번에).
- * wb = 워크북이 시작됐는지. 시작 전에는 워크북 칸을 빼고 통합과학을 오후로 당긴다.
+ * 방학 하루(순서대로 이어 붙인다). 수학은 한 덩어리(1강 + 본책 문제를 한 번에).
+ * wb = 워크북 칸을 넣을지. 워크북 시작 전이나 방과후 있는 날은 뺀다.
  */
-function vacationTemplate(w: number, wb = true): Tpl[] {
-  const book = (m: number) => (wb ? [t('mathwb', '수학 워크북', 'math', 'track', m, 1, { track: 'mathwb', sub: '본강 한 단계 뒤 · 실모' })] : []);
-  const sciSeg = wb ? 2 : 1;
+function vacationTemplate(w: number, wb = true, out = false): Tpl[] {
+  const coach = w === 2 || w === 4; // 밤 10시 코칭 전에 끝내야 하는 날
+  const book = (m: number) => (wb ? [t('mathwb', '수학 워크북', 'math', 'track', m, 0, { track: 'mathwb', sub: '본강 한 단계 뒤 · 실모' })] : []);
   const math = t('math1', '수학', 'math', 'track', 165, 0, { track: 'math', split: true, sub: '강의 → 문제' });
   const vocab = t('vocab', '영어 단어', 'eng', 'task', 45, 0, { sub: '매일 시험' });
   if (w === 1 || w === 3 || w === 6) {
     // 월·수·토 (영어 숙제 있는 날)
     return [
       vocab, math,
-      t('enghw', '영어 숙제', 'eng', 'task', 90, 1, { sub: '내일 코칭 대비' }),
+      t('enghw', '영어 숙제', 'eng', 'task', 90, 0, { sub: '내일 코칭 대비' }),
       ...book(60),
-      ...(w === 6 ? [t('runner', '러너 독서', 'kor', 'task', 50, wb ? 1 : 2)] : []),
-      t('kor', '유대종', 'kor', 'track', 55, 2, { track: 'kor-ydj' }),
-      t('sci', '통합과학', 'sci', 'track', 90, sciSeg, { track: 'sci' }),
-      t('soc', '통합사회', 'soc', 'track', 55, 2, { track: 'soc' }),
+      t('kor', '유대종', 'kor', 'track', 55, 0, { track: 'kor-ydj' }),
+      t('sci', '통합과학', 'sci', 'track', 90, 0, { track: 'sci' }),
+      t('soc', '통합사회', 'soc', 'track', 55, 0, { track: 'soc' }),
+      ...(w === 6 ? [t('runner', '러너 독서', 'kor', 'task', 50, 0)] : []),
     ];
   }
   // 화·목·금
-  const list: Tpl[] = [
-    vocab, math, ...book(105),
-    t('kor', '김승리', 'kor', 'track', 70, 1, { track: 'kor-ksr' }),
-    t('review', '복습', null, 'task', 25, 2),
-    t('sci', '통합과학', 'sci', 'track', 105, sciSeg, { track: 'sci' }),
-    t('soc', '통합사회', 'soc', 'track', 70, 2, { track: 'soc' }),
+  return [
+    vocab, math, ...book(coach ? 60 : 105),
+    t('kor', '김승리', 'kor', 'track', 70, 0, { track: 'kor-ksr' }),
+    t('sci', '통합과학', 'sci', 'track', 105, 0, { track: 'sci' }),
+    t('soc', '통합사회', 'soc', 'track', 70, 0, { track: 'soc' }),
+    ...(coach && (wb || out) ? [] : [t('review', '복습', null, 'task', 25, 0)]),
+    ...(coach ? [t('coach', '영어 코칭', 'eng', 'coach', 100, '22:00')] : []),
   ];
-  if (w === 2 || w === 4) list.push(t('coach', '영어 코칭', 'eng', 'coach', 100, '22:00'));
-  return list;
-}
-
-/** 방과후처럼 낮에 나갔다 오는 날: 워크북만 빼고 나머지를 빈 시간에 채운다 */
-const FLOW_ORDER = ['vocab', 'math1', 'enghw', 'kor', 'runner', 'review', 'sci', 'soc', 'coach'];
-function flowTemplate(w: number): Tpl[] {
-  const by = new Map(vacationTemplate(w).map((b) => [b.key, b]));
-  return FLOW_ORDER.flatMap((k) => by.get(k) ?? []);
 }
 
 function sundayTemplate(): Tpl[] {
   return [
-    t('mock', '통합과학 실모', 'sci', 'task', 80, '09:00', { sub: 'J&B 800제 기본 모의고사' }),
-    t('mockrev', '실모 오답', 'sci', 'task', 90, '10:20'),
+    t('mock', '통합과학 실모', 'sci', 'task', 80, '10:00', { sub: 'J&B 800제 기본 모의고사' }),
     t('coach', '영어 코칭', 'eng', 'coach', 100, '11:50'),
     t('lunch', '점심', null, 'meal', 100, '13:30'),
-    t('catchup', '밀린 강의', null, 'catchup', 120, '15:10'),
-    t('mathwrong', '수학 오답', 'math', 'task', 60, '17:10'),
-    t('runner', '러너 문학', 'kor', 'task', 50, '19:30'),
+    t('mockrev', '실모 오답', 'sci', 'task', 90, '15:10'),
+    t('catchup', '밀린 강의', null, 'catchup', 120, '16:40'),
+    t('mathwrong', '수학 오답', 'math', 'task', 60, '20:00'),
+    t('runner', '러너 문학', 'kor', 'task', 50, '21:00'),
   ];
 }
 
@@ -181,9 +173,21 @@ export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string,
   return [...kept, ...evBlocks].sort((a, b) => a.start - b.start);
 }
 
+/** 소단원이 긴 날은 진도가 코칭(밤 10시)·자정을 넘지 않게 식사(최소 1시간), 그다음 통합과학(90분)을 줄인다 */
 function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, opts?: BlockOpts, around: { start: number; end: number }[] = []): Block[] {
+  let blocks: Block[] = [];
+  for (const squeeze of [0, 1, 2]) {
+    blocks = layout(d, settings, moves, opts, around, squeeze);
+    const coach = blocks.find((b) => b.key === 'coach');
+    const late = blocks.some((b) => b.end > 1440 || (coach && b.start >= coach.end));
+    if (!isFullDay(dayType(d)) || !late) break;
+  }
+  return blocks;
+}
+
+function layout(d: ISODate, settings: Settings, moves: Record<string, number> | undefined, opts: BlockOpts | undefined, around: { start: number; end: number }[], squeeze: number): Block[] {
   const type = dayType(d);
-  let tpl = around.length ? flowTemplate(weekday(d)) : templateFor(d, !opts?.noWorkbook);
+  let tpl = around.length ? vacationTemplate(weekday(d), false, true) : templateFor(d, !opts?.noWorkbook);
   if (opts?.mathMinutes && isFullDay(type)) {
     // 수학 본강 블록을 그날 분량에 맞춰 비율대로 늘이거나 줄인다(5분 단위)
     const math = tpl.filter((b) => b.track === 'math');
@@ -200,23 +204,22 @@ function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, numbe
     }
   }
   if (!tpl.length) return [];
-  const meal = settings.mealMinutes;
+  if (squeeze > 1) tpl = tpl.map((b) => (b.key === 'sci' ? { ...b, minutes: Math.min(90, b.minutes) } : b));
+  const meal = squeeze ? Math.min(60, settings.mealMinutes) : settings.mealMinutes;
   const lunch = hmToMin(settings.lunchStart);
   const dinner = hmToMin(settings.dinnerStart);
   const cursor: number[] = [hmToMin(settings.startTime), lunch + meal, dinner + meal];
   const out: Block[] = [];
-  const hasDayMeals = isFullDay(type) || type === 'holiday';
-  if (hasDayMeals) {
-    // 나갔다 오는 날 점심은 한 시간. 식사가 일정과 겹치면 일정이 끝난 뒤로
-    const eat = (key: string, label: string, at: number, len: number) => {
-      const hit = around.find((r) => at < r.end && at + len > r.start);
-      // 일정이 식사 직전(1시간 안)에 끝나면 돌아와서 바로 먹는다
-      const near = around.find((r) => r.end <= at && at - r.end <= 60);
-      const st = hit ? hit.end : near ? near.end : at;
-      out.push({ key, label, subject: null, kind: 'meal', minutes: len, start: st, end: st + len });
-    };
-    eat('lunch', '점심', lunch, around.length ? Math.min(60, meal) : meal);
-    eat('dinner', '저녁', dinner, meal);
+  // 종일 공부하는 날의 식사는 정해진 시각 무렵, 하던 덩어리가 끝난 뒤에(직접 옮긴 식사는 그 시각 그대로)
+  const waiting: { key: string; label: string; at: number; len: number }[] = [];
+  if (isFullDay(type) || type === 'holiday') {
+    for (const m of [
+      { key: 'lunch', label: '점심', at: lunch, len: around.length ? Math.min(60, meal) : meal }, // 나갔다 오는 날은 한 시간
+      { key: 'dinner', label: '저녁', at: dinner, len: meal },
+    ]) {
+      if (isFullDay(type) && typeof moves?.[m.key] !== 'number') waiting.push(m);
+      else out.push({ key: m.key, label: m.label, subject: null, kind: 'meal', minutes: m.len, start: m.at, end: m.at + m.len });
+    }
   }
   // 고정 블록(식사·고정 시각·직접 옮긴 블록)을 먼저 두고, 나머지는 각 구간에서 순서대로 흘려 넣되
   // 고정 블록과 겹치면 그 뒤로 민다 → 어떤 설정값에서도 블록끼리 겹치지 않음
@@ -244,19 +247,35 @@ function baseBlocks(d: ISODate, settings: Settings, moves?: Record<string, numbe
       if (a) { a.start = blk.start; a.end = blk.end; }
     }
   }
-  for (const b of flow) {
-    let st = around.length ? cursor[0] : cursor[b.seg as number]; // 나갔다 오는 날은 앞에서부터 들어가는 빈 시간에
+  /** from부터 minutes만큼 고정 블록과 안 겹치는 첫 시각 */
+  const freeAt = (from: number, minutes: number) => {
+    let st = from;
     for (let guard = 0; guard < 20; guard++) {
-      const hit = anchors.find((a) => st < a.end && st + b.minutes > a.start);
+      const hit = anchors.find((a) => st < a.end && st + minutes > a.start);
       if (!hit) break;
       st = hit.end;
     }
+    return st;
+  };
+  const eat = (from: number) => {
+    const m = waiting.shift()!;
+    const st = freeAt(Math.max(from, m.at - 60), m.len);
+    out.push({ key: m.key, label: m.label, subject: null, kind: 'meal', minutes: m.len, start: st, end: st + m.len });
+    anchors.push({ start: st, end: st + m.len });
+    return st + m.len;
+  };
+  for (const b of flow) {
+    const seg = b.seg as number;
+    let st = freeAt(cursor[seg], b.minutes);
+    // 식사 시각이 됐거나, 이 덩어리를 하고 나면 식사가 너무(점심 1시간 45분, 저녁 1시간 반 넘게) 늦어지면 먼저 먹는다
+    while (waiting.length && (st >= waiting[0].at || st + b.minutes > waiting[0].at + (waiting[0].key === 'lunch' ? 105 : 90))) st = freeAt(eat(st), b.minutes);
     const { seg: _seg, ...rest } = b;
     void _seg;
     out.push({ ...rest, start: st, end: st + b.minutes });
     anchors.push({ start: st, end: st + b.minutes });
-    if (!around.length) cursor[b.seg as number] = st + b.minutes;
+    cursor[seg] = st + b.minutes;
   }
+  while (waiting.length) eat(Math.max(cursor[0], waiting[0].at));
   return out.sort((a, b) => a.start - b.start);
 }
 

@@ -70,6 +70,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['selective-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['setMinutes', 'selective', 'note']],
   ['afterschool-0104', [], []],
   ['kickoff-unit-1229', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'runner'], ['selective', 'note']],
+  ['day-10-24', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat'], ['selective']],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -130,6 +131,12 @@ function migrate(s: AppState): AppState {
       for (const days of [s.plan.days, s.baseline]) for (const v of Object.values(days)) delete v['kmc-gangibon'];
       delete s.plan.overflow['kmc-gangibon'];
       rebase = true;
+    }
+    if (id === 'day-10-24') {
+      rebase = true;
+      // 하루 공부 10:00–24:00, 방과후는 실제 수업 시각으로
+      s.settings.startTime = DEFAULT_SETTINGS.startTime;
+      for (const e of s.events) if (e.series === 'afterschool-w1') { e.start = AFTERSCHOOL[0].start; e.end = AFTERSCHOOL[0].end; }
     }
     s.patches.push(id);
     added = true;

@@ -44,17 +44,17 @@ export const COURSES: Course[] = [
   {
     id: 'kickoff-algebra', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 대수', probLectures: [2, 4, 6, 8, 10, 13, 15, 17, 19, 21], platform: 'mega', totalLectures: 22, avgMinutes: 61, released: true,
-    endDate: '2027-11-30', track: 'math', order: 1, mode: 'fixed', setMinutes: [120, 150], selective: '한 번에 한 단원: 개념 1강(약 1시간) → 본책 문제 → 문풀 강은 틀린 것만(약 1시간). 뒤쪽은 2시간 30분.', critical: 'all', note: 'OT 별도. 워크북은 다 끝낸 다음 날부터.',
+    endDate: '2027-11-30', track: 'math', order: 1, mode: 'fixed', setMinutes: [120, 150], selective: '한 번에 한 소단원 끝까지: 개념 강(2강이면 2강 모두) → 본책 문제 → 문풀 강은 틀린 것만. 보통 2시간, 뒤쪽은 2시간 30분, 개념이 2강이면 1시간쯤 더.', critical: 'all', note: 'OT 별도. 워크북은 다 끝낸 다음 날부터.',
   },
   {
     id: 'kickoff-calc1', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 미적분Ⅰ', probLectures: [3, 5, 7, 9, 11, 13, 15, 17, 19], platform: 'mega', totalLectures: 19, avgMinutes: 57, released: true,
-    endDate: '2027-11-30', track: 'math', order: 2, mode: 'fixed', setMinutes: [120, 150], selective: '한 번에 한 단원: 개념 1강(약 1시간) → 본책 문제 → 문풀 강은 틀린 것만(약 1시간). 뒤쪽은 2시간 30분.', critical: 'all',
+    endDate: '2027-11-30', track: 'math', order: 2, mode: 'fixed', setMinutes: [120, 150], selective: '한 번에 한 소단원 끝까지: 개념 강(2강이면 2강 모두) → 본책 문제 → 문풀 강은 틀린 것만. 보통 2시간, 뒤쪽은 2시간 30분, 개념이 2강이면 1시간쯤 더.', critical: 'all',
   },
   {
     id: 'kickoff-stat', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 확률과 통계', probLectures: [2, 4, 6, 8, 10, 12, 14, 16], platform: 'mega', totalLectures: 16, avgMinutes: 54, released: true,
-    endDate: '2027-11-30', track: 'math', order: 3, mode: 'fixed', setMinutes: [120, 150], selective: '한 번에 한 단원: 개념 1강(약 1시간) → 본책 문제 → 문풀 강은 틀린 것만(약 1시간). 뒤쪽은 2시간 30분.', critical: 2, note: '1–2강 = 순열과 조합(3/24 범위).',
+    endDate: '2027-11-30', track: 'math', order: 3, mode: 'fixed', setMinutes: [120, 150], selective: '한 번에 한 소단원 끝까지: 개념 강(2강이면 2강 모두) → 본책 문제 → 문풀 강은 틀린 것만. 보통 2시간, 뒤쪽은 2시간 30분, 개념이 2강이면 1시간쯤 더.', critical: 2, note: '1–2강 = 순열과 조합(3/24 범위).',
   },
   {
     id: 'idea-algebra', subject: 'math', teacher: '김기현', stage: 'IDEA',
@@ -192,7 +192,7 @@ export const TODOS: Todo[] = [
 ];
 
 export const DEFAULT_SETTINGS: Settings = {
-  startTime: '08:30',
+  startTime: '10:00',
   lunchStart: '12:00',
   dinnerStart: '17:00',
   mealMinutes: 100,
@@ -218,7 +218,7 @@ export const PERIOD = {
 
 /** 1주차 방과후(월~금). 앱에서 시각을 고칠 수 있다 */
 export const AFTERSCHOOL: CalEvent[] = ['04', '05', '06', '07', '08'].map((n) => ({
-  id: `afterschool-01${n}`, series: 'afterschool-w1', date: `2027-01-${n}`, start: '10:00', end: '12:00',
+  id: `afterschool-01${n}`, series: 'afterschool-w1', date: `2027-01-${n}`, start: '10:45', end: '12:35',
   title: '방과후 배구', calendar: '학교', busy: true, flow: true, source: 'manual',
 }));
 

@@ -19,7 +19,7 @@ const check = (s: AppState) => {
     const bs = buildDay(s, d);
     for (let i = 1; i < bs.length; i++) expect(bs[i].start, `${d} ${bs[i - 1].label}/${bs[i].label}`).toBeGreaterThanOrEqual(bs[i - 1].end);
     const study = bs.filter((b) => !['meal', 'event', 'coach'].includes(b.kind));
-    expect(Math.max(...study.map((b) => b.end)), d).toBeLessThanOrEqual(23 * 60);
+    expect(Math.max(...study.map((b) => b.end)), d).toBeLessThanOrEqual(24 * 60);
     for (const k of ['vocab', 'math1', 'kor', 'sci', 'soc']) expect(bs.some((b) => b.key === k), `${d} ${k}`).toBe(true);
   }
 };
@@ -36,35 +36,42 @@ describe('1주차 방과후', () => {
     expect(normalizeState(s)!.events).toHaveLength(0); // 지우면 되살아나지 않음
   });
 
-  it('10:00–12:00: 겹치는 블록 없이 밤 11시 전에 끝난다', () => check(normalizeState(old())!));
+  it('10:45–12:35: 겹치는 블록 없이 밤 12시 전에 끝난다', () => check(normalizeState(old())!));
 });
 
 describe('12/29 기준 변경', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-29T19:30:00+09:00')); });
   const upgraded = () => {
     const s = createInitialState();
-    s.patches = s.patches!.filter((p) => p !== 'kickoff-unit-1229');
+    s.patches = s.patches!.filter((p) => !['kickoff-unit-1229', 'day-10-24'].includes(p));
     s.courses.push({ id: 'kmc-gangibon', subject: 'kor', teacher: '강민철', name: '강기본', platform: 'mega', totalLectures: null, released: true, skip: true });
     s.progress['kmc-gangibon'] = { done: { 1: '2026-12-22' } };
     s.plan.days['2026-12-22'] = { 'kmc-gangibon': [1] };
-    s.events = AFTERSCHOOL.map((e) => ({ ...e, start: '10:15', end: '13:05' }));
+    s.events = AFTERSCHOOL.map((e) => ({ ...e, start: '10:00', end: '12:00' }));
+    s.settings.startTime = '08:30';
     return normalizeState(s)!;
   };
 
   it('방과후 시각이 바뀌고 강기본은 사라진다', () => {
     const s = upgraded();
-    expect(s.events.map((e) => `${e.start}-${e.end}`)).toEqual(Array(5).fill('10:00-12:00'));
+    expect(s.events.map((e) => `${e.start}-${e.end}`)).toEqual(Array(5).fill('10:45-12:35'));
     expect(JSON.stringify([s.courses, s.progress, s.plan, s.baseline])).not.toContain('gangibon');
   });
 
-  it('킥오프는 하루에 개념 1강 + 바로 뒤 문풀 강까지만', () => {
+  it('킥오프는 한 번에 소단원 하나를 끝까지: 개념이 2강이어도 나누지 않는다', () => {
     const s = upgraded();
-    for (const [d, v] of Object.entries(s.plan.days)) if (d > '2026-12-29') for (const c of s.courses.filter((x) => x.setMinutes)) {
-      const ns = v[c.id];
-      if (!ns) continue;
-      expect(ns.filter((n) => !c.probLectures!.includes(n)).length, `${d} ${c.id} ${ns}`).toBeLessThanOrEqual(1);
-      if (ns.length > 1) expect(ns).toEqual([ns[0], ns[0] + 1]);
-    }
+    const units = (id: string) => Object.entries(s.plan.days).filter(([d, v]) => d > '2026-12-29' && v[id]).sort().map(([, v]) => v[id].join(','));
+    expect(units('kickoff-algebra').slice(-6)).toEqual(['11,12,13', '14,15', '16,17', '18,19', '20,21', '22']);
+    expect(units('kickoff-calc1')).toEqual(['1,2,3', '4,5', '6,7', '8,9', '10,11', '12,13', '14,15', '16,17', '18,19']);
+    expect(units('kickoff-stat')).toHaveLength(8);
+  });
+
+  it('3강짜리 소단원이 방과후·코칭 있는 날에 걸려도 밤 10시 전에 끝난다', () => {
+    const s = upgraded();
+    s.plan.days['2027-01-05'] = { ...s.plan.days['2027-01-05'], 'kickoff-algebra': [11, 12, 13] };
+    const bs = buildDay(s, '2027-01-05');
+    expect(bs.at(-1)!.key).toBe('coach');
+    expect(bs.at(-2)!.end).toBeLessThanOrEqual(22 * 60);
   });
 
   it('러너는 토·일에만, 워크북 칸은 대수 본강이 끝난 다음 날부터', () => {
@@ -75,6 +82,18 @@ describe('12/29 기준 변경', () => {
       expect(bs.some((b) => b.key === 'runner'), d).toBe([0, 6].includes(weekday(d)));
       if (d <= last) expect(bs.some((b) => b.key === 'mathwb'), d).toBe(false);
       for (let i = 1; i < bs.length; i++) expect(bs[i].start, `${d} ${bs[i].label}`).toBeGreaterThanOrEqual(bs[i - 1].end);
+    }
+  });
+
+  it('하루 공부는 10시에 시작해 밤 12시 전에 끝나고, 평일 코칭 전에 진도가 끝난다', () => {
+    const s = upgraded();
+    expect(s.settings.startTime).toBe('10:00');
+    for (const d of eachDay('2026-12-30', '2027-02-02')) {
+      const bs = buildDay(s, d);
+      expect(bs[0].start, d).toBe(600);
+      expect(bs.at(-1)!.end, d).toBeLessThanOrEqual(1440);
+      if ([2, 4].includes(weekday(d))) expect(bs.at(-1)!.key, d).toBe('coach');
+      expect(bs.filter((b) => b.kind === 'meal').length, d).toBe(weekday(d) ? 2 : 1);
     }
   });
 });

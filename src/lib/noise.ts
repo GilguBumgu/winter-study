@@ -51,7 +51,7 @@ export function playNoise(kind: NoiseKind) {
     src.start();
     cur = kind;
   } catch (e) {
-    console.warn('소리를 재생하지 못했어요', e);
+    console.warn('소리 재생 실패', e);
     cur = null;
   }
   emit();
@@ -137,8 +137,8 @@ function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T
 }
 export const MAX_SOUND_MB = 300;
 export async function addSoundFile(f: File): Promise<FileSound> {
-  if (!/^(audio|video)\//.test(f.type) && !/\.(mp3|m4a|mp4|aac|wav|ogg|webm)$/i.test(f.name)) throw new Error('소리 파일(mp3·m4a·mp4 등)만 넣을 수 있어요.');
-  if (f.size > MAX_SOUND_MB * 1024 * 1024) throw new Error(`${MAX_SOUND_MB}MB보다 큰 파일은 못 넣어요.`);
+  if (!/^(audio|video)\//.test(f.type) && !/\.(mp3|m4a|mp4|aac|wav|ogg|webm)$/i.test(f.name)) throw new Error('소리 파일(mp3·m4a·mp4 등)만 가능');
+  if (f.size > MAX_SOUND_MB * 1024 * 1024) throw new Error(`${MAX_SOUND_MB}MB 이하만 가능`);
   const item: FileSound = { id: `f${Date.now()}`, name: f.name.replace(/\.[^.]+$/, ''), size: f.size, type: f.type, blob: f };
   await tx('readwrite', (s) => s.put(item));
   emit();
@@ -173,5 +173,5 @@ export async function playFile(id: string) {
   audio.setAttribute('playsinline', '');
   file = id;
   emit();
-  try { await audio.play(); } catch (e) { console.warn('파일을 재생하지 못했어요', e); stopNoise(); }
+  try { await audio.play(); } catch (e) { console.warn('파일 재생 실패', e); stopNoise(); }
 }

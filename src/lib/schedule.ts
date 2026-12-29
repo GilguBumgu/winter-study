@@ -112,18 +112,19 @@ function sundayTemplate(): Tpl[] {
 
 function schoolTemplate(d: ISODate, type: DayType): Tpl[] {
   const w = weekday(d);
-  const list: Tpl[] = [t('vocab', '영어 단어', 'eng', 'task', 40, 2, { sub: '매일 시험' })];
+  const cut = w === 2 || w === 4; // 밤 10시 코칭 전에 모두 끝나게 조금씩 줄임
+  const list: Tpl[] = [t('vocab', '영어 단어', 'eng', 'task', cut ? 30 : 40, 2, { sub: '매일 시험' })];
   if (w === 1 || w === 3) list.push(t('enghw', '영어 숙제', 'eng', 'task', 60, 2));
-  list.push(t('math1', '수학', 'math', 'track', 60, 2, { track: 'math', split: true }));
-  list.push(t('sci', '통합과학', 'sci', 'track', 50, 2, { track: 'sci' }));
+  list.push(t('math1', '수학', 'math', 'track', cut ? 55 : 60, 2, { track: 'math', split: true }));
+  list.push(t('sci', '통합과학', 'sci', 'track', cut ? 45 : 50, 2, { track: 'sci' }));
   if (type === 'school' && d >= '2026-12-29') {
     list.push(t('kor', '김승리', 'kor', 'track', 40, 2, { track: 'kor-ksr' }));
   } else if (type === 'school') {
     list.push(t('kor', '국어', 'kor', 'task', 40, 2));
   } else {
     const ksr = w === 2 || w === 4 || w === 5;
-    list.push(t('kor', ksr ? '김승리' : '유대종', 'kor', 'track', 40, 2, { track: ksr ? 'kor-ksr' : 'kor-ydj' }));
-    list.push(t('soc', '통합사회', 'soc', 'track', 40, 2, { track: 'soc' }));
+    list.push(t('kor', ksr ? '김승리' : '유대종', 'kor', 'track', cut ? 35 : 40, 2, { track: ksr ? 'kor-ksr' : 'kor-ydj' }));
+    list.push(t('soc', '통합사회', 'soc', 'track', cut ? 35 : 40, 2, { track: 'soc' }));
   }
   if (w === 2 || w === 4) list.push(t('coach', '영어 코칭', 'eng', 'coach', 100, '22:00'));
   return list;

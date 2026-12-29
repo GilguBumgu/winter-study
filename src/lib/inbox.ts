@@ -24,7 +24,7 @@ const hm = (s: string) => s.padStart(5, '0');
 export function parseInbox(id: string, type: string, text: unknown, extra: Partial<InboxItem> = {}): InboxItem {
   let payload: unknown = text;
   if (typeof text === 'string') {
-    try { payload = JSON.parse(text); } catch { throw new Error('내용이 JSON 형식이 아니에요.'); }
+    try { payload = JSON.parse(text); } catch { throw new Error('JSON 형식 아님'); }
   }
   return { id, type, payload, ...extra };
 }
@@ -32,7 +32,7 @@ export function parseInbox(id: string, type: string, text: unknown, extra: Parti
 /** 반영하고 한 줄 요약을 돌려준다. 형식이 틀리면 Error */
 export function applyInboxItem(d: AppState, it: InboxItem, today: ISODate): string {
   const p = it.payload as Record<string, unknown>;
-  if (!p || typeof p !== 'object') throw new Error('내용이 비어 있어요.');
+  if (!p || typeof p !== 'object') throw new Error('내용 없음');
   let summary = '';
   switch (it.type) {
     case 'calendar': {
@@ -74,14 +74,14 @@ export function applyInboxItem(d: AppState, it: InboxItem, today: ISODate): stri
     case 'news': {
       const kinds: NewsItem['kind'][] = ['delivery', 'book', 'teacher', 'progress', 'calendar', 'note'];
       const kind = kinds.includes(p.kind as NewsItem['kind']) ? (p.kind as NewsItem['kind']) : 'note';
-      if (!p.title) throw new Error('소식 제목(title)이 없어요.');
+      if (!p.title) throw new Error('소식 제목(title) 없음');
       const n: NewsItem = { id: it.id, at: it.at ?? new Date().toISOString(), kind, title: String(p.title).slice(0, 120), ...(p.detail ? { detail: String(p.detail).slice(0, 400) } : {}) };
       const i = d.news.findIndex((x) => x.id === n.id);
       if (i >= 0) d.news[i] = { ...n, read: d.news[i].read }; else d.news.push(n);
       return `소식: ${n.title}`;
     }
     case 'todo': {
-      if (!p.text) throw new Error('할 일 내용(text)이 없어요.');
+      if (!p.text) throw new Error('할 일 내용(text) 없음');
       const id = `x-${it.id}`;
       const t = { id, text: String(p.text).slice(0, 120), done: false, ...(isDate(p.due) ? { due: p.due } : {}), ...(p.detail ? { detail: String(p.detail).slice(0, 300) } : {}) };
       const i = d.todos.findIndex((x) => x.id === id);
@@ -90,14 +90,14 @@ export function applyInboxItem(d: AppState, it: InboxItem, today: ISODate): stri
       break;
     }
     case 'progress': {
-      if (!isProgressUpdate(p)) throw new Error('진도 업데이트 형식(courses/releases)이 아니에요.');
+      if (!isProgressUpdate(p)) throw new Error('진도 형식(courses/releases) 아님');
       const { changes, unknown } = diffUpdate(d, p);
       applyUpdate(d, p);
       summary = `진도 업데이트 ${changes.length}건 반영${unknown.length ? ` (모르는 강좌 ${unknown.join(', ')})` : ''}`;
       break;
     }
     default:
-      throw new Error(`모르는 종류예요: ${it.type}`);
+      throw new Error(`알 수 없는 종류: ${it.type}`);
   }
   // 반영 기록을 '새 소식'에 남긴다
   const kind: NewsItem['kind'] = it.type === 'calendar' ? 'calendar' : it.type === 'progress' ? 'progress' : 'note';

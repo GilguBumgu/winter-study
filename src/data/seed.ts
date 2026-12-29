@@ -54,7 +54,7 @@ export const COURSES: Course[] = [
   {
     id: 'kickoff-stat', subject: 'math', teacher: '김기현', stage: '킥오프',
     name: '수능 KICK-OFF 확률과 통계', probLectures: [2, 4, 6, 8, 10, 12, 14, 16], platform: 'mega', totalLectures: 16, avgMinutes: 54, released: true,
-    endDate: '2027-11-30', track: 'math', order: 3, mode: 'fixed', setMinutes: [120, 150], selective: '한 번에 한 소단원 끝까지: 개념 강(2강이면 2강 모두) → 본책 문제 → 문풀 강은 틀린 것만. 보통 2시간, 뒤쪽은 2시간 30분, 개념이 2강이면 1시간쯤 더.', critical: 2, note: '1–2강 = 순열과 조합(3/24 범위).',
+    endDate: '2027-11-30', track: 'math', order: 3, mode: 'fixed', setMinutes: [120, 150], selective: '한 번에 한 소단원 끝까지: 개념 강(2강이면 2강 모두) → 본책 문제 → 문풀 강은 틀린 것만. 보통 2시간, 뒤쪽은 2시간 30분, 개념이 2강이면 1시간쯤 더.', critical: 6, note: '3/24 범위: 1–6강(중복조합까지).',
   },
   {
     id: 'idea-algebra', subject: 'math', teacher: '김기현', stage: 'IDEA',
@@ -96,7 +96,7 @@ export const COURSES: Course[] = [
     id: 'crossout', subject: 'sci', teacher: '정석준', stage: '심화개념',
     name: 'CROSS OUT', platform: 'mimac', totalLectures: 39, released: true,
     endDate: '2027-11-30', track: 'sci', order: 2, mode: 'fixed',
-    note: '제작중. J&B 끝나고 시작, 학기 중까지 이어가도 됨. 별도 문제편 없음.',
+    uploads: { from: '2026-12-29', perWeek: 2 }, note: '제작 중 · 현재 1–2강 공개(12/27 1회차) · 이후 매주 2강 가정. J&B 끝나고 시작, 학기 중까지 이어감.',
   },
   {
     id: 'seasonzero', subject: 'sci', teacher: '정석준', name: 'SEASON ZERO', platform: 'mimac',
@@ -108,7 +108,7 @@ export const COURSES: Course[] = [
   {
     id: 'ajg-real-concept', subject: 'soc', teacher: '어준규&이기상', stage: '개념',
     name: '2028 이것이 진짜 개념이다', platform: 'mega', totalLectures: 36, avgMinutes: 60, released: true,
-    openDate: '2026-12-30', track: 'soc', order: 1, mode: 'spread',
+    openDate: '2026-12-30', uploads: { from: '2026-12-30', perWeek: 6 }, track: 'soc', order: 1, mode: 'spread',
     note: '12/30 개강, 매주 6강씩 올라옴.',
   },
 ];
@@ -137,7 +137,7 @@ export const EXAMS: { date: ISODate; name: string; key?: boolean }[] = [
 
 export const EXAM_RANGE_0324 = [
   { subject: '국어', range: '전 범위' },
-  { subject: '수학', range: '대수·미적분Ⅰ 전 범위 + 확률과 통계 Ⅰ. 경우의 수 – 1. 순열과 조합 [12확통01-02]' },
+  { subject: '수학', range: '대수·미적분Ⅰ 전 범위 + 확률과 통계 Ⅰ. 경우의 수 – 1. 순열과 조합(중복조합까지) [12확통01-02]' },
   { subject: '영어', range: '영어Ⅰ·Ⅱ' },
   { subject: '한국사', range: '출제' },
   { subject: '통합사회', range: '1·2 전 범위' },
@@ -172,11 +172,11 @@ export const TODOS: Todo[] = [
   { id: 'mega-repass', text: '메가 고3 패스로 킥오프 3과목·J&B 재신청', due: '2027-01-01', done: true, detail: '고2 패스라 12/31에 끝남. 1/1 이후 재신청, 안 되면 고객센터 1599-1010.' },
   { id: 'vic-pass', text: '김승리 교재패스 구매 결정', due: '2026-12-31', done: false, detail: '25% 할인은 12/31까지 (405,500원).' },
   { id: 'origin-book', text: 'Origin 감각 교재 확인 (없으면 주문)', due: '2026-12-29', done: false, detail: '대성마이맥 18,000원. 12/29부터 1강 시작.' },
-  { id: 'frame-book', text: 'Frame 독작·문학 교재 신청', due: '2027-01-04', done: false, detail: '12/31부터 출고. 교재패스를 샀으면 교재 신청을 따로 해야 받아요. 패키지 10% 할인은 1/4까지.' },
+  { id: 'frame-book', text: 'Frame 독작·문학 교재 신청', due: '2027-01-04', done: false, detail: '12/31부터 출고. 교재패스 구매 시에도 교재 신청 별도. 패키지 10% 할인은 1/4까지.' },
   { id: 'idea-stat-book', text: 'IDEA 확통 교재 장바구니에 담기', due: '2026-12-24', done: false, detail: '12/24 입고.' },
   { id: 'cart-pay', text: '메가 장바구니 결제 (IDEA 대수·미적Ⅰ, J&B 800제)', due: '2027-01-03', done: false, detail: 'IDEA 대수 1/4 개강 전.' },
   { id: 'ajg-count', text: '진짜 개념이다 강 수 확인 후 앱에 입력', due: '2026-12-30', done: true, detail: '12/30 개강.' },
-  { id: 'frame-dokjak-count', text: 'Frame 독서와 작문 개강 — 강 수 확인 후 앱에 입력', due: '2027-01-05', done: true, detail: '1/5 개강(김승리 국어연구실 조교 답변). 강 수를 넣으면 계획에 들어가요.' },
+  { id: 'frame-dokjak-count', text: 'Frame 독서와 작문 개강 — 강 수 확인 후 앱에 입력', due: '2027-01-05', done: true, detail: '1/5 개강(김승리 국어연구실 조교 답변).' },
   { id: 'frame-lit-count', text: 'Frame 문학 개강 — 강 수 확인 후 앱에 입력', due: '2027-01-12', done: true, detail: '1/12 개강(김승리 국어연구실 조교 답변).' },
   { id: 'release-check', text: '김승리 Frame · 유대종 총론 강의 출시 확인', done: true, detail: '출시되면 커리큘럼에서 강 수 입력 → 재배치.' },
   { id: 'sci-range', text: '3/24 학평 통합과학 출제 범위 확인', due: '2027-03-01', done: false },

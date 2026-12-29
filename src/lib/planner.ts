@@ -1,5 +1,5 @@
 // 강의 배치(계획 생성)와 자동 재배치
-import { addDays, eachDay, weekday, type ISODate } from './date';
+import { addDays, diffDays, eachDay, weekday, type ISODate } from './date';
 import { dayBlocks, dayType, isFullDay, templateFor, type DayType } from './schedule';
 import { busyRanges } from './events';
 import { INITIAL_DONE, PERIOD } from '../data/seed';
@@ -41,6 +41,7 @@ export function doneSet(state: Pick<AppState, 'progress'>, id: string): Set<numb
 function available(c: Course, n: number, d: ISODate): boolean {
   if (c.openDate && d < c.openDate) return false;
   if (c.availableLectures != null && n > c.availableLectures) return false;
+  if (c.uploads && n > c.uploads.perWeek * (Math.floor(diffDays(c.uploads.from, d) / 7) + 1)) return false;
   return true;
 }
 

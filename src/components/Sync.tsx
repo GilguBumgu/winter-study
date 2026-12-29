@@ -21,7 +21,7 @@ export function syncLine(s: SyncSnap): string {
   if (!s.enabled) return '';
   switch (s.status) {
     case 'syncing': return '동기화 중…';
-    case 'offline': return '오프라인 · 연결되면 자동으로 올려요';
+    case 'offline': return '오프라인 · 연결 시 자동 동기화';
     case 'error': return '동기화 오류';
     default: return s.lastSyncAt ? `동기화됨 · ${ago(s.lastSyncAt)}` : '동기화 켜짐';
   }
@@ -53,7 +53,7 @@ function QR({ text }: { text: string }) {
 }
 
 async function copyText(t: string, toast: (m: string) => void, ok: string) {
-  try { await navigator.clipboard.writeText(t); toast(ok); } catch { toast('복사가 막혔어요. 길게 눌러 직접 복사해 주세요.'); }
+  try { await navigator.clipboard.writeText(t); toast(ok); } catch { toast('복사 차단됨 · 길게 눌러 복사'); }
 }
 
 /** Firebase 프로젝트 연결(처음 한 번) */
@@ -72,14 +72,14 @@ function FirebaseSetup({ onDone }: { onDone?: () => void }) {
       <details>
         <summary className="small strong">3번에 붙여 넣을 보안 규칙</summary>
         <pre className="code-block">{RULES}</pre>
-        <button className="btn small quiet" onClick={() => copyText(RULES, toast, '보안 규칙을 복사했어요.')}>규칙 복사</button>
+        <button className="btn small quiet" onClick={() => copyText(RULES, toast, '보안 규칙 복사됨')}>규칙 복사</button>
       </details>
       <label className="field">firebaseConfig 붙여 넣기
         <textarea className="input" style={{ minHeight: 120 }} value={text} onChange={(e) => setText(e.target.value)}
           placeholder={'const firebaseConfig = {\n  apiKey: "…",\n  authDomain: "….firebaseapp.com",\n  projectId: "…",\n  …\n};'} spellCheck={false} />
       </label>
-      {text && <p className="small">{parsed ? `프로젝트 ${parsed.projectId} 확인됨` : 'apiKey와 projectId를 찾지 못했어요. 중괄호 { } 부분을 통째로 붙여 넣어 주세요.'}</p>}
-      <div className="row"><button className="btn" disabled={!parsed} onClick={() => { setFbConfig(parsed); refreshConfigured(); toast('Firebase를 연결했어요.'); onDone?.(); }}>저장</button></div>
+      {text && <p className="small">{parsed ? `프로젝트 ${parsed.projectId} 확인됨` : 'apiKey·projectId 없음 · 중괄호 { } 전체 붙여 넣기'}</p>}
+      <div className="row"><button className="btn" disabled={!parsed} onClick={() => { setFbConfig(parsed); refreshConfigured(); toast('Firebase 연결됨'); onDone?.(); }}>저장</button></div>
     </div>
   );
 }
@@ -97,17 +97,17 @@ function LockForm({ mode, onOk, onCancel }: { mode: 'set' | 'enter'; onOk: () =>
   const submit = async () => {
     setErr(null);
     if (mode === 'set') {
-      if (a.length < 4) { setErr('4자 이상으로 정해 주세요.'); return; }
-      if (a !== b) { setErr('두 칸이 서로 달라요.'); return; }
-    } else if (lockedFor() > 0) { setErr(`여러 번 틀려서 ${Math.ceil(lockedFor() / 1000)}초 뒤에 다시 할 수 있어요.`); return; }
+      if (a.length < 4) { setErr('4자 이상 필요'); return; }
+      if (a !== b) { setErr('두 칸 불일치'); return; }
+    } else if (lockedFor() > 0) { setErr(`잠김 · ${Math.ceil(lockedFor() / 1000)}초 뒤 재시도`); return; }
     setBusy(true);
     try {
       if (mode === 'set') { const l = await makeLock(a); update((d) => { d.deviceLock = l; }); onOk(); return; }
       const ok = !!state.deviceLock && await checkLock(a, state.deviceLock);
       noteTry(ok);
       if (ok) onOk();
-      else { setA(''); setErr(lockedFor() > 0 ? '5번 틀려서 1분 동안 잠겼어요.' : '비밀번호가 달라요.'); }
-    } catch { setErr('확인하지 못했어요. 다시 눌러 주세요.'); }
+      else { setA(''); setErr(lockedFor() > 0 ? '5회 오류 · 1분 잠김' : '비밀번호 불일치'); }
+    } catch { setErr('확인 실패 · 재시도 필요'); }
     finally { setBusy(false); }
   };
   return (
@@ -116,7 +116,7 @@ function LockForm({ mode, onOk, onCancel }: { mode: 'set' | 'enter'; onOk: () =>
         <label className="field">비밀번호<input className="input" type="password" autoComplete={mode === 'set' ? 'new-password' : 'current-password'} autoFocus value={a} onChange={(e) => setA(e.target.value)} /></label>
         {mode === 'set' && <label className="field">한 번 더<input className="input" type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} /></label>}
         {err && <p className="small strong" role="alert">{err}</p>}
-        {mode === 'set' && <p className="small muted">4자 이상. 연결된 모든 기기에 똑같이 적용돼요. 다른 곳에서 쓰는 비밀번호는 쓰지 마세요.</p>}
+        {mode === 'set' && <p className="small muted">4자 이상 · 모든 기기 공통 · 다른 곳과 다른 비밀번호 사용</p>}
         <div className="row"><button className="btn" type="submit" disabled={busy || !a}>{busy ? '확인하는 중…' : mode === 'set' ? '정하기' : '열기'}</button></div>
       </form>
     </Sheet>
@@ -135,16 +135,16 @@ function Devices({ onRotated }: { onRotated: () => void }) {
   const list = Object.entries(state.devices ?? {}).sort(([a, x], [b, y]) => (a === s.device ? -1 : b === s.device ? 1 : y.lastSeen - x.lastSeen));
   const label = (id: string) => state.devices?.[id]?.name || deviceName(id);
   const kick = (id: string) => {
-    if (!window.confirm(`'${label(id)}' 연결을 끊을까요? 그 기기에 이미 받아 둔 기록은 남지만, 더는 새 기록을 주고받지 않아요.`)) return;
+    if (!window.confirm(`'${label(id)}' 연결 해제? 그 기기의 기존 기록은 유지`)) return;
     update((d) => { const x = d.devices?.[id]; if (x) { x.kicked = Date.now(); delete x.left; } });
-    toast(`'${label(id)}' 연결을 끊었어요.`);
+    toast(`'${label(id)}' 연결 해제됨`);
   };
   const rotate = async () => {
     setBusy(true);
     try {
       const closed = await rotateCode(wipe);
       setRot(false); onRotated();
-      toast(closed ? '모두 끊고 새 코드로 바꿨어요. 쓸 기기만 새 QR로 다시 연결하세요.' : '새 코드로 바꿨지만 옛 코드 자리를 비우지 못했어요. 인터넷을 확인하고 한 번 더 바꿔 주세요.');
+      toast(closed ? '모두 연결 해제 · 새 코드 적용됨' : '새 코드 적용됨 · 옛 코드 삭제 실패, 재시도 필요');
     } catch (e) { toast((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -157,7 +157,7 @@ function Devices({ onRotated }: { onRotated: () => void }) {
             <div style={{ flex: '1 1 90px', minWidth: 0 }}>
               <p className="strong" style={{ overflowWrap: 'anywhere' }}>{label(id)}{id === s.device && <span className="muted" style={{ fontWeight: 400 }}> · 이 기기</span>}</p>
               <p className="tiny muted">{x.kicked
-                ? x.left ? `${day(x.left)}에 연결이 끊겼어요` : '끊는 중 · 그 기기에서 앱을 여는 순간 끊겨요'
+                ? x.left ? `${day(x.left)} 연결 해제됨` : '해제 대기 · 그 기기에서 앱 실행 시 해제'
                 : `${x.name ? `${deviceName(id)} · ` : ''}마지막 접속 ${id === s.device ? '지금' : seen(x.lastSeen)} · ${day(x.joinedAt)}부터`}</p>
             </div>
             {!x.kicked && <button className="btn small quiet" aria-label={`${label(id)} 이름 바꾸기`} onClick={() => setEdit({ id, name: x.name ?? '' })}>이름</button>}
@@ -168,12 +168,12 @@ function Devices({ onRotated }: { onRotated: () => void }) {
         ))}
         {!list.length && <p className="small muted dev-row">확인하는 중…</p>}
       </div>
-      <p className="tiny muted">이미 연결된 기기도 새 버전 앱을 한 번 열어야 여기에 나와요. 마지막 접속은 1시간 단위로 적어요.</p>
+      <p className="tiny muted">새 버전 앱을 한 번 연 기기만 표시 · 접속 시각은 1시간 단위</p>
       <div className="row wrap" style={{ gap: 16 }}>
         <button className="link-btn small" onClick={() => { setWipe(false); setRot(true); }}>모두 끊고 코드 바꾸기</button>
         <button className="link-btn small" onClick={() => setPw(true)}>비밀번호 바꾸기</button>
       </div>
-      {pw && <LockForm mode="set" onCancel={() => setPw(false)} onOk={() => { setPw(false); toast('비밀번호를 바꿨어요.'); }} />}
+      {pw && <LockForm mode="set" onCancel={() => setPw(false)} onOk={() => { setPw(false); toast('비밀번호 변경됨'); }} />}
       {edit && (
         <Sheet title="기기 이름" onClose={() => setEdit(null)}>
           <form className="stack" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); const n = edit.name.trim(); update((d) => { const x = d.devices?.[edit.id]; if (x) { if (n) x.name = n; else delete x.name; } }); setEdit(null); }}>
@@ -183,15 +183,15 @@ function Devices({ onRotated }: { onRotated: () => void }) {
         </Sheet>
       )}
       {rot && (
-        <Sheet title="모두 끊고 코드를 바꿀까요?" onClose={() => setRot(false)}>
+        <Sheet title="모두 끊고 코드 바꾸기" onClose={() => setRot(false)}>
           <div className="stack" style={{ gap: 16 }}>
-            <p>이 기기만 남고 다른 기기는 전부 끊겨요. 목록에 안 보이는 예전 기기도 포함돼요. 이 기기의 기록은 그대로이고, 옛 코드와 QR은 못 쓰게 됩니다.</p>
+            <p>이 기기만 유지, 나머지 전부 해제(목록에 없는 기기 포함). 옛 코드·QR 폐기.</p>
             <label className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
               <input type="checkbox" checked={wipe} onChange={(e) => setWipe(e.target.checked)} style={{ marginTop: 4 }} />
               <span style={{ flex: 1 }}><span className="strong">끊긴 기기에 저장된 기록도 지우기</span><br />
-                <span className="small muted">그 기기에서 인터넷이 되는 상태로 앱을 여는 순간 지워지고, 되돌릴 수 없어요. 그 기기에만 있고 아직 올라오지 않은 기록도 함께 지워져요. 지금까지 보낸 수정 요청 목록도 지워요.</span></span>
+                <span className="small muted">그 기기에서 온라인으로 앱 실행 시 삭제 · 되돌리기 불가 · 미동기화 기록과 수정 요청 목록도 삭제</span></span>
             </label>
-            <p className="small muted">기기를 잃어버렸거나 코드가 다른 사람에게 알려졌을 때 쓰세요. 컴퓨터가 매일 하는 강의 진도 확인과 수정 요청 연결도 끊기니, 바꾼 뒤 '앱 수정 요청'에서 연결 정보를 다시 복사해 Claude에게 보내야 해요.</p>
+            <p className="small muted">PC 진도 확인·수정 요청 연결도 해제 · 변경 후 연결 정보를 Claude에 재전송 필요</p>
             <div className="row wrap">
               <button className="btn" disabled={busy} onClick={() => void rotate()}>{busy ? '바꾸는 중…' : '모두 끊고 바꾸기'}</button>
               <button className="btn quiet" disabled={busy} onClick={() => setRot(false)}>취소</button>
@@ -237,12 +237,12 @@ export function SyncSettings({ initialCode, initialFb }: { initialCode?: string 
     const fromLink = parsed.fb ? unpackFb(parsed.fb) : null;
     const cfgUse = fromLink ?? fbc;
     setErr(null);
-    if (!isCodeShape(code)) { showErr('코드는 24자리예요(하이픈은 빼도 됩니다). QR을 찍거나 연결 링크를 통째로 붙여 넣어도 돼요.'); return; }
-    if (!cfgUse && !getFbConfig()) { showErr('이 기기엔 아직 Firebase 설정이 없어서 코드만으로는 연결이 안 돼요. "QR 찍어서 연결"을 누르거나, 아이패드에서 "연결 링크 복사"한 링크를 이 칸에 통째로 붙여 넣어 주세요.'); return; }
+    if (!isCodeShape(code)) { showErr('코드 24자리 필요(하이픈 제외) · 연결 링크도 가능'); return; }
+    if (!cfgUse && !getFbConfig()) { showErr('Firebase 설정 없음 · 코드만으로 연결 불가 · QR 또는 연결 링크 사용'); return; }
     setBusy(true);
     try {
       const h = await peek(code, cfgUse);
-      if (!h) showErr('이 코드로 저장된 데이터가 없어요. 코드를 다시 확인해 주세요.');
+      if (!h) showErr('데이터 없음 · 코드 확인');
       else setConfirm({ code, device: deviceName(h.device ?? null), fb: cfgUse });
     } catch (e) { showErr((e as Error).message); }
     finally { setBusy(false); }
@@ -260,14 +260,14 @@ export function SyncSettings({ initialCode, initialFb }: { initialCode?: string 
       await join(confirm.code);
       setConfirm(null); setInput('');
       history.replaceState(null, '', '#/settings');
-      toast('동기화를 켰어요. 이제 다른 기기와 같은 데이터를 봐요.');
+      toast('동기화 켜짐');
     } catch (e) { setErr((e as Error).message); setConfirm(null); }
     finally { setBusy(false); }
   };
 
   const doStart = async () => {
     setBusy(true); setErr(null);
-    try { await startNew(); setShowAdd(true); toast('동기화를 켰어요. 다른 기기에서 QR을 찍어 연결하세요.'); }
+    try { await startNew(); setShowAdd(true); toast('동기화 켜짐'); }
     catch (e) { setErr((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -280,14 +280,14 @@ export function SyncSettings({ initialCode, initialFb }: { initialCode?: string 
           <span className="muted"> · 이 기기 {deviceName(s.device)}{s.remoteDevice && s.remoteDevice !== s.device ? ` · 마지막 변경 ${deviceName(s.remoteDevice)}` : ''}</span>
         </p>
         {s.error && <p className="small strong" role="alert">{s.error}</p>}
-        <p className="small muted">Firebase로 실시간 동기화 중이에요. 바꾸면 1초 안에 올라가고, 다른 기기는 열려 있으면 바로 바뀌어요. 인터넷이 끊겨도 그대로 쓰면 되고, 다시 연결되면 자동으로 맞춥니다.</p>
+        
         {showAdd && (
           <div className="sync-add">
             <QR text={joinLink(s.code)} />
             <div className="stack" style={{ gap: 8, minWidth: 0 }}>
-              <p className="small">폰·PC 카메라로 QR을 찍으면 Firebase 설정까지 한 번에 들어가요. 또는 그 기기의 <span className="strong">설정 → 기기 간 동기화</span>에 코드를 넣으세요.</p>
+              <p className="small">다른 기기에서 QR 촬영 또는 <span className="strong">설정 → 기기 간 동기화</span>에 코드 입력</p>
               <p className="sync-code" aria-label="동기화 코드">{prettyCode(s.code)}</p>
-              <p className="small muted">코드는 비밀번호처럼 다뤄 주세요. 코드를 아는 사람은 이 데이터를 보고 고칠 수 있어요.</p>
+              <p className="small muted">코드 공유 금지(데이터 열람·수정 가능)</p>
             </div>
           </div>
         )}
@@ -296,10 +296,10 @@ export function SyncSettings({ initialCode, initialFb }: { initialCode?: string 
         <div className="row wrap">
           {!open && <button className="btn" onClick={() => setAsk(true)}>기기 관리</button>}
           {(open || showAdd) && <button className="btn" onClick={() => setShowAdd((v) => !v)} aria-expanded={showAdd}>{showAdd ? 'QR 닫기' : '다른 기기 추가'}</button>}
-          {showAdd && <button className="btn ghost" onClick={() => copyText(joinLink(s.code!), toast, '연결 링크를 복사했어요. 폰으로 보내서 열면 됩니다.')}>연결 링크 복사</button>}
+          {showAdd && <button className="btn ghost" onClick={() => copyText(joinLink(s.code!), toast, '연결 링크 복사됨')}>연결 링크 복사</button>}
           <button className="btn ghost" disabled={s.status === 'syncing'} onClick={() => void syncNow()}>지금 동기화</button>
           {open && <button className="btn quiet" onClick={() => {
-            if (window.confirm('이 기기만 동기화를 끕니다. 이 기기의 데이터와 다른 기기·서버 데이터는 그대로 남아요.')) void disconnect().then(() => toast('이 기기의 동기화를 껐어요.'));
+            if (window.confirm('이 기기 동기화 해제? 데이터는 유지')) void disconnect().then(() => toast('이 기기 동기화 해제됨'));
           }}>이 기기 연결 끊기</button>}
           {open && <button className="btn quiet" onClick={() => { setOpen(false); setShowAdd(false); }}>잠그기</button>}
         </div>
@@ -313,11 +313,11 @@ export function SyncSettings({ initialCode, initialFb }: { initialCode?: string 
   return (
     <div className="card stack" style={{ gap: 16 }}>
       {s.error && <p className="small strong" role="alert">{s.error}</p>}
-      <p className="small muted">아이패드·폰·PC가 같은 진도·계획·공부시간을 실시간으로 함께 씁니다(Firebase). 데이터가 있는 기기에서 한 번 시작하고, 다른 기기는 QR로 연결하세요.</p>
+      
       {ios && !standalone && (
         <div className="ios-note small">
-          <p className="strong">아이폰·아이패드는 홈 화면 앱 안에서 연결하세요</p>
-          <p>사파리와 홈 화면 앱은 저장 공간이 따로라, 사파리에서 연결해도 홈 화면 앱엔 남지 않아요. 공유 → 홈 화면에 추가 → 그 앱을 열고 설정 → "QR 찍어서 연결"을 눌러 주세요.</p>
+          <p className="strong">아이폰·아이패드: 홈 화면 앱에서 연결</p>
+          <p>사파리와 저장 공간 별도 · 공유 → 홈 화면에 추가 → 앱 실행 → 설정 → QR 찍어서 연결</p>
         </div>
       )}
       <h3>다른 기기에서 이미 시작했다면</h3>
@@ -345,10 +345,10 @@ export function SyncSettings({ initialCode, initialFb }: { initialCode?: string 
         </>
       )}
       {confirm && (
-        <Sheet title="이 기기를 연결할까요?" onClose={() => setConfirm(null)}>
+        <Sheet title="이 기기 연결" onClose={() => setConfirm(null)}>
           <div className="stack" style={{ gap: 16 }}>
-            <p>이 기기의 지금 데이터가 {confirm.device || '다른 기기'}에 저장된 데이터로 <span className="strong">바뀝니다.</span></p>
-            <p className="small muted">이 기기에서만 따로 기록한 게 있으면, 먼저 설정 → 백업 내보내기로 저장해 두세요.</p>
+            <p>이 기기 데이터를 {confirm.device || '다른 기기'} 데이터로 <span className="strong">교체</span></p>
+            <p className="small muted">이 기기에만 있는 기록은 백업 먼저</p>
             <div className="row wrap">
               <button className="btn" disabled={busy} onClick={doJoin}>{busy ? '받는 중…' : '연결하고 데이터 받기'}</button>
               <button className="btn quiet" onClick={() => setConfirm(null)}>취소</button>
@@ -413,9 +413,9 @@ export function ExternalSettings() {
   const guide = fb && s.inboxId ? aiGuide(fb, s.inboxId, appUrl) : null;
   return (
     <div className="card stack" style={{ gap: 14 }}>
-      <p className="small muted">애플 캘린더를 볼 수 있는 다른 AI나 Claude가 일정 변경·배송·교재 입고·선생님 소식·진도를 이 앱으로 바로 보낼 수 있어요. 들어온 일정과 겹치는 공부는 자동으로 다른 날로 옮겨집니다.</p>
+      
       {!s.enabled ? (
-        <p className="small">위에서 <span className="strong">기기 간 동기화</span>를 먼저 켜면 보낼 주소가 생겨요. (링크 방식은 지금도 돼요: 아래 안내 참고)</p>
+        <p className="small"><span className="strong">기기 간 동기화</span> 켜기 필요(링크 방식은 가능)</p>
       ) : (
         <>
           <label className="field" style={{ maxWidth: 320 }}>들어온 변경은
@@ -438,9 +438,9 @@ export function ExternalSettings() {
           )}
           {guide && (
             <>
-              <p className="small">아래 안내문을 통째로 복사해서 캘린더 AI에게 주세요. <span className="muted">주소에 이 앱 전용 비밀 경로가 들어 있으니 다른 데 공유하지 마세요.</span></p>
+              <p className="small">안내문 전체를 캘린더 AI에 전달 <span className="muted">· 비밀 주소 포함, 공유 금지</span></p>
               <div className="row wrap">
-                <button className="btn" onClick={() => copyText(guide, toast, '안내문을 복사했어요. 캘린더 AI에게 붙여 넣으세요.')}><Icon name="inbox" />AI에게 줄 안내문 복사</button>
+                <button className="btn" onClick={() => copyText(guide, toast, '안내문 복사됨')}><Icon name="inbox" />AI에게 줄 안내문 복사</button>
               </div>
               <details><summary className="small strong">안내문 미리 보기</summary><pre className="code-block">{guide}</pre></details>
             </>
@@ -469,7 +469,7 @@ export function InboxImport({ params, go }: { params: URLSearchParams; go: (r: s
   } catch (e) { error = (e as Error).message; }
   return (
     <div className="page fade-in">
-      <div className="page-head"><div><h1>받은 항목</h1><p>캘린더 AI가 보낸 링크예요. 확인하고 반영하세요.</p></div></div>
+      <div className="page-head"><div><h1>받은 항목</h1></div></div>
       <div className="card stack" style={{ gap: 14 }}>
         {error ? <p className="strong" role="alert">{error}</p> : <pre className="code-block">{preview}</pre>}
         <div className="row wrap">
@@ -477,7 +477,7 @@ export function InboxImport({ params, go }: { params: URLSearchParams; go: (r: s
             try {
               let msg = '';
               update((d) => { msg = applyInboxItem(d, parsed!, today); });
-              toast(msg || '반영했어요.');
+              toast(msg || '반영됨');
               go('today');
             } catch (e) { toast((e as Error).message); }
           }}>반영하기</button>

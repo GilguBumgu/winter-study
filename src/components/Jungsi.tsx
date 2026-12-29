@@ -53,7 +53,7 @@ export function JungsiSection() {
   }, [tab, field, m, grades]);
 
   if (!real || !m) return (
-    <section className="section" aria-label="정시"><h2>정시 · 대학 기준 수능</h2><div className="card"><p className="muted small">모의고사에 국어·수학·통합사회·통합과학 백분위를 넣으면 대학별 합격선까지 몇 점 남았는지 보여 줘요.</p></div></section>
+    <section className="section" aria-label="정시"><h2>정시 · 대학 기준 수능</h2><div className="card"><p className="muted small">모의고사 국어·수학·통합사회·통합과학 백분위 입력 필요</p></div></section>
   );
   const mean = simpleMean(m);
   const g = state.jungsiGoal;
@@ -67,9 +67,9 @@ export function JungsiSection() {
     <section className="section" aria-label="정시">
       <h2>정시 · 대학 기준 수능</h2>
       <Seg value={mode} onChange={(v) => setMode(v)} label="점수 가정" options={[{ value: '0', label: isSchoolExam(real) ? '학평 그대로' : '시험 그대로' }, { value: '3', label: '3점 하락' }, { value: '5', label: '5점 하락' }, { value: 'me', label: '직접 조정' }]} />
-      <p className="small muted">{mode === '0' ? `${real.name} 국·수·탐 평균 ${f1(mean)}점 기준이에요.${isSchoolExam(real) ? ' 학평에는 N수생이 없어서 수능에서는 더 낮게 나올 수 있어요.' : ''}`
-        : mode === 'me' ? `점수를 움직이면 아래 결과가 모두 다시 계산돼요. 지금 평균 ${f1(mean)}점이에요.`
-          : `N수생이 들어와 네 과목 백분위가 ${mode}점씩 떨어졌다고 가정했어요. 평균 ${f1(mean)}점이에요.`}</p>
+      <p className="small muted">{mode === '0' ? `${real.name} 국·수·탐 평균 ${f1(mean)}점 기준${isSchoolExam(real) ? ' · 학평은 N수생 미포함, 수능은 더 낮을 수 있음' : ''}`
+        : mode === 'me' ? `직접 조정 · 평균 ${f1(mean)}점`
+          : `N수생 유입 가정(과목별 백분위 −${mode}점) · 평균 ${f1(mean)}점`}</p>
       {mode === 'me' && <WhatIf m={m} real={real} own={own} setOwn={setOwn} />}
 
       <GoalCard goal={goal} m={m} onOpen={() => openRow(goal)} />
@@ -113,9 +113,9 @@ export function JungsiSection() {
           </div>
         </div>
       )}
-      <p className="small muted">대학마다 그 계열에서 합격선이 가장 낮은 모집단위를 보여 줘요. 안정·적정·소신·상향은 최근 합격선과의 차이로 나눈 이 앱의 기준이에요.{tab === 'csat'
-        ? ` 이 밖에 ${MORE_100}도 2028 시행계획에서 수능 100%예요.`
-        : ' 내신을 점수로 넣는 대학은 내신 손해를 합격선에 더했고, 서류로 평가하는 대학은 수능만 비교했어요. 여대는 뺐고, 출결은 만점으로 뒀어요.'}</p>
+      <p className="small muted">대학별 해당 계열 최저 합격선 모집단위 · 판정은 최근 합격선과의 차이 기준(앱 자체 기준).{tab === 'csat'
+        ? ` 그 밖의 2028 수능 100%: ${MORE_100}.`
+        : ' 내신 정량 대학은 내신 손해 포함, 서류 평가 대학은 수능만 비교. 여대 제외, 출결 만점 가정.'}</p>
       {open && <JungsiSheet key={open.u.id} {...open} grades={grades} m={m} onClose={() => setOpen(null)} />}
     </section>
   );
@@ -177,7 +177,7 @@ function GoalCard({ goal, m, onOpen }: { goal: Pick; m: MockScore; onOpen: () =>
       <div className="jt-goal-grid">
         <div className="stack" style={{ gap: 6 }}>
           <p className="display num jt-big">{gapText(last.gap)}</p>
-          <p className="small">{last.year}학년도 합격선 {f1(last.cut)}점, 내 점수 {f1(last.mine)}점이에요. {last.gap < 0 ? `국어·수학·탐구 백분위를 합쳐서 ${Math.ceil(-last.gap * 3 - 1e-9)}점 올리면 닿아요.` : '지금 점수를 지키면 돼요.'}</p>
+          <p className="small">{last.year}학년도 합격선 {f1(last.cut)}점, 내 점수 {f1(last.mine)}점. {last.gap < 0 ? `국·수·탐 백분위 합 ${Math.ceil(-last.gap * 3 - 1e-9)}점 부족` : '합격선 이상'}</p>
           <p className="small muted">2028 예상 {f1(fc.lo)}–{f1(fc.hi)}점{fc.years < 2 && ' (한 해 자료로 어림)'}</p>
         </div>
         <CutChart r={goal} mean={mean} />
@@ -188,7 +188,7 @@ function GoalCard({ goal, m, onOpen }: { goal: Pick; m: MockScore; onOpen: () =>
           <ul className="univ-subj">{ones.map((o) => <li key={o.key}><span>{o.label}</span><span className="muted num">지금 {n0(o.from)}</span><span className="num strong">{o.to == null ? '100점도 부족' : `${o.to}까지 +${n0(o.to - o.from)}`}</span></li>)}</ul>
         </div>
       )}
-      {best && <p className="small">이 대학 반영 비율에서는 {best.label}가 가장 효율적이에요. 백분위를 5점 올리면 총점이 {f2(best.up)}점 올라요.</p>}
+      {best && <p className="small">가장 효율적인 과목: {best.label} · 백분위 +5점 → 총점 +{f2(best.up)}점</p>}
       <button className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={onOpen}>계산 자세히 보기</button>
     </div>
   );
@@ -202,12 +202,12 @@ function Ahead({ goal, m, real, drop, custom }: { goal: Pick; m: MockScore; real
   return (
     <div className="card stack" style={{ gap: 10 }}>
       <h3>앞으로 받아야 할 점수</h3>
-      <p className="small muted">2028 예상 합격선의 가운데인 {f1(target)}점까지 같은 속도로 올린다고 봤어요. 국·수·탐 평균 백분위예요.</p>
+      <p className="small muted">목표: 2028 예상 합격선 중앙 {f1(target)}점 · 국·수·탐 평균 백분위</p>
       <ol className="jt-road">
         {steps.map((s, i) => <li key={s.label}><span className="small muted">{s.label}</span><span className="num strong">{f1(done && i > 0 ? steps[0].value - (s.school ? 0 : d) : s.value)}</span></li>)}
       </ol>
-      <p className="small">{done ? '지금 점수를 그대로 지키면 예상 합격선을 넘어요.' : `수능까지 평균 ${f1(target - simpleMean(m))}점, 과목을 합치면 ${Math.ceil((target - simpleMean(m)) * 3)}점을 더 올려야 해요. 안심하려면 ${f1(Math.min(100, goal.fc.hi))}점을 목표로 두세요.`}</p>
-      <p className="tiny muted">예상은 공개된 합격선에 최근 해일수록 무게를 더 둔 어림이에요. 2028학년도부터 수능이 통합형으로 바뀌어 지난 백분위와 뜻이 조금 달라져요. 2027학년도 정시 결과가 나오면 다시 맞춰야 해요.</p>
+      <p className="small">{done ? '예상 합격선 이상' : `수능까지 평균 ${f1(target - simpleMean(m))}점(합 ${Math.ceil((target - simpleMean(m)) * 3)}점) 부족 · 안정권 ${f1(Math.min(100, goal.fc.hi))}점`}</p>
+      <p className="tiny muted">예상값: 공개 합격선의 최근 연도 가중 추정. 2028 통합형 수능 전환으로 오차 가능.</p>
     </div>
   );
 }
@@ -245,9 +245,9 @@ function JungsiSheet({ u, mixed, unit: first, grades, m, onClose }: { u: Univ | 
       <div className="stack jt-sheet" style={{ gap: 22 }}>
         <div>
           <p className="small muted">{j.track}{mixed ? ` · ${mixed.csat ? `수능 ${mixed.csat}, 학생부 ${mixed.rec}${mixed.extra ? `, ${mixed.extra}` : ''}` : '학생부 100, 수능은 최저만'}` : ' · 수능 100%'}</p>
-          {mixed?.need && <p className="small strong">{mixed.need} 지원할 수 있어요.</p>}
+          {mixed?.need && <p className="small strong">지원 조건: {mixed.need}</p>}
           {r && <><p className="small" style={{ marginTop: 8 }}>{r.unit.unit}</p><p className="display num jt-big">{gapText(r.last.gap)}</p></>}
-          {name && <button className="btn ghost small" disabled={isGoal} style={{ marginTop: 10 }} onClick={() => update((st) => { st.jungsiGoal = { id: u.id, unit: name, ...(mixed ? { mixed: true } : {}) }; })}>{isGoal ? '지금 목표예요' : '목표로 정하기'}</button>}
+          {name && <button className="btn ghost small" disabled={isGoal} style={{ marginTop: 10 }} onClick={() => update((st) => { st.jungsiGoal = { id: u.id, unit: name, ...(mixed ? { mixed: true } : {}) }; })}>{isGoal ? '현재 목표' : '목표로 정하기'}</button>}
         </div>
 
         {set && (
@@ -271,8 +271,8 @@ function JungsiSheet({ u, mixed, unit: first, grades, m, onClose }: { u: Univ | 
               ); })}</tbody>
             </table></div>
             {r && <CutChart r={r} mean={mean} />}
-            {r && <p className="small">2028 예상 {f1(r.fc.lo)}–{f1(r.fc.hi)}점. 내 점수는 {mean >= r.fc.hi ? '구간보다 위예요.' : mean >= r.fc.lo ? '구간 안에 있어요.' : `구간 아래쪽까지 ${f1(r.fc.lo - mean)}점 남았어요.`}</p>}
-            <p className="small muted">{unit.group && `최근 ${unit.group}군이에요. `}이 대학은 {BASIS_TEXT[set.basis]}으로 공개해서 내 점수도 같은 방식({r ? f1(r.last.mine) : '–'}점)으로 맞췄어요.{r && (Math.abs(r.last.need - r.last.cut) > 0.05) && ' 그래프는 국·수·탐 평균 눈금으로 옮긴 값이에요.'}{set.note && ` ${set.note}`}</p>
+            {r && <p className="small">2028 예상 {f1(r.fc.lo)}–{f1(r.fc.hi)}점. 내 점수는 {mean >= r.fc.hi ? '구간 이상' : mean >= r.fc.lo ? '구간 안' : `구간 하단까지 ${f1(r.fc.lo - mean)}점 부족`}</p>}
+            <p className="small muted">{unit.group && `최근 ${unit.group}군 · `}공개 기준: {BASIS_TEXT[set.basis]} · 같은 방식 내 점수 {r ? f1(r.last.mine) : '–'}점.{r && (Math.abs(r.last.need - r.last.cut) > 0.05) && ' 그래프는 국·수·탐 평균 눈금.'}{set.note && ` ${set.note}`}</p>
             {mixed?.cutNote && <p className="small muted">{mixed.cutNote}</p>}
           </div>
         )}
@@ -280,10 +280,10 @@ function JungsiSheet({ u, mixed, unit: first, grades, m, onClose }: { u: Univ | 
           <div>
             <h3>{gc.year}학년도 등급 평균</h3>
             <ul className="univ-subj">{gc.units.map(([n, v]) => <li key={n}><span>{n}</span><span className="num strong">{f1(v)}등급</span></li>)}</ul>
-            <p className="small muted">국·수·영·탐 등급의 평균만 공개해요.{gradeMean != null && ` 같은 방식으로 내 평균은 ${f2(gradeMean)}등급이에요.`}</p>
+            <p className="small muted">국·수·영·탐 평균 등급만 공개.{gradeMean != null && ` 내 평균 ${f2(gradeMean)}등급.`}</p>
           </div>
         )}
-        {!set && !gc && mixed?.csat !== 0 && <p className="small muted">이 대학은 대학 환산점수만 공개해서 백분위로 비교할 수 있는 합격선이 없어요. 내 점수가 어떻게 반영되는지는 아래에서 볼 수 있어요.</p>}
+        {!set && !gc && mixed?.csat !== 0 && <p className="small muted">대학 환산점수만 공개 · 백분위 비교 불가</p>}
 
         {mixed?.csat !== 0 && <CalcTable rule={j} m={m} />}
         {r && set && r.last.gap < 0 && (
@@ -306,7 +306,7 @@ function JungsiSheet({ u, mixed, unit: first, grades, m, onClose }: { u: Univ | 
 
 function CalcTable({ rule, m }: { rule: JungsiRule; m: MockScore }) {
   const c = calc(rule, m);
-  if (!c) return <p className="small muted">영어 등급까지 넣으면 이 대학 계산식으로 점수를 내 줘요.</p>;
+  if (!c) return <p className="small muted">영어 등급 입력 시 대학식 점수 표시</p>;
   return (
     <div>
       <h3>이 대학 계산식{c.type ? ` · ${c.type}형이 유리` : ''}</h3>
@@ -317,7 +317,7 @@ function CalcTable({ rule, m }: { rule: JungsiRule; m: MockScore }) {
           <tr><td className="strong">합계</td><td /><td className="r num">100%</td><td className="r num strong">{f2(c.total)}</td><td /></tr>
         </tbody>
       </table></div>
-      <p className="small muted">100점 만점으로 바꾼 값이에요. ‘올리면’은 백분위 5점(영어는 한 등급)을 올렸을 때 합계가 오르는 폭이에요.</p>
+      <p className="small muted">100점 만점 환산 · ‘올리면’ = 백분위 +5점(영어 한 등급) 시 상승 폭</p>
       {c.engNote && <p className="small">{c.engNote}</p>}
       <p className="small muted">한국사: {rule.hist}</p>
       {rule.notes.map((n) => <p key={n} className="small muted">{n}</p>)}
@@ -331,13 +331,13 @@ function RecordPart({ mixed, grades, m }: { mixed: MixedUniv; grades: SchoolGrad
     <div>
       <h3>내신 영향</h3>
       {mr.record?.avg != null && <p className="small">이 대학 방식 평균 {f2(mr.record.avg)}등급{mr.rate != null && `, 교과 점수 ${f1(mr.rate)} / 100`}</p>}
-      {mr.verdict && <p className="small">{VERDICT[mr.verdict]}. 내신 만점자보다 총점 100점 중 {f2(mr.loss)}점 뒤지고, 국·수·탐 백분위 평균 약 {f1(mr.worth!)}점을 더 받아야 메워져요. 위의 차이에는 이 점수까지 들어 있어요.</p>}
-      {ok != null && <p className="small muted">이 방식으로 평균 {f1(ok)}등급 안쪽이면 손해가 백분위 1점을 넘지 않아요.</p>}
-      {mixed.record && !grades.length && <p className="small muted">내신을 넣으면 손해가 얼마인지 계산해 줘요.</p>}
+      {mr.verdict && <p className="small">{VERDICT[mr.verdict]}. 내신 만점 대비 총점 −{f2(mr.loss)}점(100점 중) = 국·수·탐 평균 백분위 약 {f1(mr.worth!)}점 손해. 위 차이에 포함.</p>}
+      {ok != null && <p className="small muted">평균 {f1(ok)}등급 이내: 손해 백분위 1점 이하</p>}
+      {mixed.record && !grades.length && <p className="small muted">내신 입력 시 손해 계산</p>}
       {mixed.looks && <p className="small">{mixed.looks}</p>}
-      {!mr.verdict && mr.per10 != null && <p className="small muted">학생부 점수가 10% 깎일 때마다 백분위 약 {f1(mr.per10)}점을 더 받아야 해요.</p>}
+      {!mr.verdict && mr.per10 != null && <p className="small muted">학생부 10% 감점 = 백분위 약 {f1(mr.per10)}점</p>}
       {mixed.recNote && <p className="small muted">{mixed.recNote}</p>}
-      {mixed.scale === 'std' && mixed.csat > 0 && <p className="tiny muted">표준점수를 쓰는 대학이라 백분위 1점을 만점의 0.5%로 어림했어요.</p>}
+      {mixed.scale === 'std' && mixed.csat > 0 && <p className="tiny muted">표준점수 대학 · 백분위 1점 = 만점의 0.5%로 추정</p>}
       {mixed.min && <p className="small">{minText(mixed.min)}{mc && ` · 지금 ${mc.picked.map((x) => `${x.label} ${x.grade}`).join(', ')}로 ${mc.ok ? '충족' : '부족'}`}</p>}
     </div>
   );

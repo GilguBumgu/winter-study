@@ -61,7 +61,7 @@ function WrapupSheet({ onClose }: { onClose: () => void }) {
         tomorrow: tmr.trim() || undefined,
       };
     });
-    toast(review.moved.length ? `마무리했어요. 못 들은 ${review.moved.length}강은 내일부터 다시 배치했어요.` : '마무리했어요. 수고했어요.');
+    toast(review.moved.length ? `마무리됨 · 못 들은 ${review.moved.length}강 내일부터 재배치` : '마무리됨');
     onClose();
   };
 
@@ -87,13 +87,13 @@ function WrapupSheet({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
-          {state.timer && <p className="tiny muted" style={{ marginTop: 8 }}>돌아가는 타이머는 저장할 때 멈춰요.</p>}
+          {state.timer && <p className="tiny muted" style={{ marginTop: 8 }}>저장 시 타이머 정지</p>}
         </div>
 
         <div>
           <h3 className="wrap-h">바뀐 계획</h3>
           {review.moved.length === 0 && review.finish.length === 0 ? (
-            <p className="small muted">계획대로 했어요. 바뀌는 것 없어요.</p>
+            <p className="small muted">계획대로 완료 · 변경 없음</p>
           ) : (
             <div className="list wrap-list">
               {review.moved.map((m) => (
@@ -112,7 +112,7 @@ function WrapupSheet({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
-          {review.moved.length > 0 && <p className="tiny muted" style={{ marginTop: 6 }}>저장하면 못 들은 강을 내일부터 다시 배치해요. 오늘 기록은 그대로 남아요.</p>}
+          {review.moved.length > 0 && <p className="tiny muted" style={{ marginTop: 6 }}>저장 시 못 들은 강 내일부터 재배치</p>}
         </div>
 
         <div>

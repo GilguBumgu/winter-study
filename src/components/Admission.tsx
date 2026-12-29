@@ -22,7 +22,7 @@ export function SusiSection() {
   const [open, setOpen] = useState<Univ | null>(null);
   const real = state.grades ?? [];
   if (!real.length) return (
-    <section className="section" aria-label="수시"><h2>수시 · 대학 기준 내신</h2><div className="card"><p className="muted small">위 성적 칸에 내신을 넣으면 대학마다 다른 방식으로 다시 계산해 줘요.</p></div></section>
+    <section className="section" aria-label="수시"><h2>수시 · 대학 기준 내신</h2><div className="card"><p className="muted small">내신 입력 필요</p></div></section>
   );
   const done31 = real.some((g) => g.term === '3-1');
   const grades = sim === 'now' || done31 ? real : simulate31(real, Number(sim));
@@ -30,7 +30,7 @@ export function SusiSection() {
   return (
     <section className="section" aria-label="수시">
       <h2>수시 · 대학 기준 내신</h2>
-      <p className="small muted">학생부교과 전형에서 실제로 들어가는 과목만 골라 다시 낸 평균 등급이에요. 최저는 {mock ? `${mock.name} 등급으로` : '모의고사를 넣으면'} 확인해요.</p>
+      <p className="small muted">학생부교과 반영 과목 기준 평균 등급 · 최저 {mock ? `${mock.name} 기준` : '확인은 모의고사 입력 필요'}</p>
       {!done31 && <Seg value={sim} onChange={setSim} label="3학년 1학기 가정" options={[{ value: 'now', label: '지금까지' }, { value: '2', label: '3-1 전부 2등급' }, { value: '1', label: '3-1 전부 1등급' }]} />}
       <div className="card flush univ-list">
         {UNIVS.map((u) => {
@@ -77,7 +77,7 @@ function SusiSheet({ u, grades, mock, onClose }: { u: Univ; grades: SchoolGrade[
         </div>
         <div>
           <p className="small strong">{minText(min)}</p>
-          {m && <p className="small muted">{m.picked.map((x) => `${x.label} ${x.grade}`).join(', ')}{min!.sum ? `, 합 ${m.sum}` : ''}. {m.ok ? '지금 등급이면 충족해요.' : m.histFail ? '한국사 등급이 모자라요.' : min!.sum ? `${m.sum - min!.sum}등급 더 올려야 해요.` : '아직 모자라요.'}</p>}
+          {m && <p className="small muted">{m.picked.map((x) => `${x.label} ${x.grade}`).join(', ')}{min!.sum ? `, 합 ${m.sum}` : ''}. {m.ok ? '충족' : m.histFail ? '한국사 등급 부족' : min!.sum ? `${m.sum - min!.sum}등급 부족` : '미충족'}</p>}
           {min?.note && <p className="small muted">{min.note}</p>}
         </div>
         <Counted r={r} />

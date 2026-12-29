@@ -26,7 +26,7 @@ export default function Achievement() {
       <div className="page-head">
         <div>
           <h1>성취도</h1>
-          <p>처음 세운 주간 목표와 비교해 얼마나 앞서거나 뒤처졌는지 봅니다.</p>
+          
         </div>
       </div>
 

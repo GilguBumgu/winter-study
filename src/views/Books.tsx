@@ -27,7 +27,7 @@ export default function Books() {
       <div className="page-head">
         <div>
           <h1>교재</h1>
-          <p>상태를 바꾸면 바로 저장됩니다. 도착하면 "보유 · 도착"으로.</p>
+          
         </div>
         <div style={{ textAlign: 'right' }}>
           <p className="small muted">장바구니 결제 필요</p>

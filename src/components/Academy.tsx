@@ -110,12 +110,12 @@ function WmDaySheet({ rows, onClose }: { rows: { kind: string; label: string; n:
         for (const k of Object.keys(c)) if (k.startsWith(`W:${r.kind}:`) && Number(k.split(':')[2]) >= n && c[k] < today) delete c[k];
       }
     });
-    toast('바꿨어요.'); onClose();
+    toast('변경됨'); onClose();
   };
   return (
     <Sheet title="워드마스터 Day 맞추기" onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <p className="small muted">오늘 칠 Day를 뜻·철자 따로 적어 주세요. 그 Day부터 하루 하나씩 나오고, 체크 못 한 Day는 다음 날 그대로 나와요.</p>
+        <p className="small muted">오늘 칠 Day 입력 · 하루 하나씩 진행 · 미완료 Day는 다음 날 유지</p>
         <div className="settings-grid">
           {rows.map((r) => (
             <label key={r.kind} className="field">{r.label} Day
@@ -125,7 +125,7 @@ function WmDaySheet({ rows, onClose }: { rows: { kind: string; label: string; n:
         </div>
         <div className="row wrap">
           <button className="btn" type="submit">저장</button>
-          <button type="button" className="btn quiet" onClick={() => { update((d) => { delete d.wmStart; }); toast('학원 진도대로 돌렸어요.'); onClose(); }}>학원 진도대로</button>
+          <button type="button" className="btn quiet" onClick={() => { update((d) => { delete d.wmStart; }); toast('학원 진도로 복원됨'); onClose(); }}>학원 진도대로</button>
         </div>
       </form>
     </Sheet>
@@ -172,7 +172,7 @@ export function WordMasterBlock() {
         <p className="muted tiny" style={{ flex: 1 }}>{wm.title} · 앞 번호부터 {wm.perDay}개씩, 못 끝내면 내일 그대로</p>
         <button className="link-btn tiny" onClick={() => setEdit(true)}>바꾸기</button>
       </div>
-      {leftAll === 0 ? <p className="strong">{wm.title} 끝까지 다 했어요.</p> : (['mean', 'spell'] as WmKind[]).map((k) => {
+      {leftAll === 0 ? <p className="strong">{wm.title} 완료</p> : (['mean', 'spell'] as WmKind[]).map((k) => {
         const list = wmToday(wm, k, today);
         if (!list.length) return null;
         return (
@@ -204,16 +204,16 @@ function WordMasterSheet({ onClose }: { onClose: () => void }) {
   const [per, setPer] = useState(String(wm?.perDay ?? 2));
   const save = () => {
     const f = Math.max(0, Math.floor(Number(from))), t = Math.floor(Number(to)), p = Math.max(1, Math.floor(Number(per)));
-    if (!Number.isFinite(f) || !Number.isFinite(t) || t < f) { toast('번호 범위를 확인해 주세요.'); return; }
+    if (!Number.isFinite(f) || !Number.isFinite(t) || t < f) { toast('번호 범위 오류'); return; }
     update((d) => {
       d.wordMaster = { title: title.trim() || '워드마스터', unit: unit.trim(), from: f, to: t, perDay: p, done: d.wordMaster?.done ?? { mean: {}, spell: {} } };
     });
-    toast('저장했어요.'); onClose();
+    toast('저장됨'); onClose();
   };
   return (
     <Sheet title="워드마스터 계획" onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <p className="small muted">앞 번호부터 하루에 뜻·철자를 정한 개수만큼 보여 줘요. 체크 못 한 번호는 다음 날 똑같이 다시 나와요.</p>
+        <p className="small muted">앞 번호부터 하루 정한 개수씩 · 미완료 번호는 다음 날 유지</p>
         <label className="field">책 이름<input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
         <div className="settings-grid">
           <label className="field">번호 앞말<input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Day" /></label>
@@ -223,7 +223,7 @@ function WordMasterSheet({ onClose }: { onClose: () => void }) {
         </div>
         <div className="row wrap">
           <button className="btn" type="submit">저장</button>
-          {wm && <button type="button" className="btn quiet" onClick={() => { if (confirm('워드마스터 계획과 체크 기록을 지울까요?')) { update((d) => { delete d.wordMaster; }); toast('지웠어요.'); onClose(); } }}><Icon name="trash" />지우기</button>}
+          {wm && <button type="button" className="btn quiet" onClick={() => { if (confirm('워드마스터 계획·체크 기록 삭제?')) { update((d) => { delete d.wordMaster; }); toast('삭제됨'); onClose(); } }}><Icon name="trash" />지우기</button>}
         </div>
       </form>
     </Sheet>
@@ -266,9 +266,9 @@ export function AcademySettings() {
     return (
       <form className="card stack" style={{ gap: 12 }} onSubmit={async (e) => {
         e.preventDefault();
-        try { await academyLogin(user, pw); setPw(''); toast('영어 숙제 앱과 연결했어요.'); } catch { /* 오류는 아래에 표시 */ }
+        try { await academyLogin(user, pw); setPw(''); toast('영어 숙제 앱 연결됨'); } catch { /* 오류는 아래에 표시 */ }
       }}>
-        <p className="small muted">영어 숙제 앱(unified-sys) 학생 계정으로 한 번 로그인하면, 오늘 화면의 영어 블록에 학원 과제와 단어 진도가 뜹니다. 읽기만 하고, 비밀번호는 저장하지 않습니다(로그인 토큰만 이 기기에 저장).</p>
+        <p className="small muted">학생 계정 로그인 시 오늘 화면에 과제·단어 진도 표시 · 비밀번호 저장 안 함</p>
         <div className="settings-grid">
           <label className="field">아이디<input className="input" autoComplete="username" autoCapitalize="none" value={user} onChange={(e) => setUser(e.target.value)} required /></label>
           <label className="field">비밀번호<input className="input" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} required /></label>
@@ -287,7 +287,7 @@ export function AcademySettings() {
       {a.error && <p className="small strong" role="alert">{a.error}</p>}
       <div className="row wrap">
         <button className="btn ghost" disabled={a.loading} onClick={() => academyRefresh(true)}>{a.loading ? '받는 중…' : '지금 새로 받기'}</button>
-        <button className="btn quiet" onClick={async () => { if (confirm('연결을 끊을까요? 이 기기에 저장된 로그인 토큰과 받아 둔 과제가 지워집니다.')) { await academyLogout(); toast('연결을 끊었어요.'); } }}>연결 해제</button>
+        <button className="btn quiet" onClick={async () => { if (confirm('연결 해제? 로그인 정보·받은 과제 삭제')) { await academyLogout(); toast('연결 해제됨'); } }}>연결 해제</button>
       </div>
     </div>
   );

@@ -64,7 +64,7 @@ async function rpc<T>(name: string, body: Record<string, unknown>): Promise<T> {
       body: JSON.stringify(body),
     });
   } catch {
-    throw new Error('숙제 앱 서버에 접속하지 못했어요. 인터넷 연결을 확인해 주세요.');
+    throw new Error('숙제 앱 접속 실패 · 인터넷 확인');
   }
   const text = await res.text();
   if (!res.ok) {
@@ -79,13 +79,13 @@ export async function academyLogin(username: string, pw: string): Promise<void> 
   set({ loading: true, error: null });
   try {
     const token = await rpc<string>('student_login', { p_username: username.trim(), p_pw: pw });
-    if (!token) throw new Error('로그인 응답이 비어 있어요.');
+    if (!token) throw new Error('로그인 응답 없음');
     localStorage.setItem(TOKEN_KEY, token);
     set({ connected: true });
     await academyRefresh(true);
   } catch (e) {
     const m = (e as Error).message;
-    set({ loading: false, error: m.includes('올바르지') ? '아이디 또는 비밀번호가 올바르지 않습니다.' : m });
+    set({ loading: false, error: m.includes('올바르지') ? '아이디 또는 비밀번호 오류' : m });
     throw e;
   }
 }

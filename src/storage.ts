@@ -74,6 +74,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['origin-first-1229', ['ksr-origin', 'ksr-frame-dokjak', 'ksr-frame-lit'], ['bothUntil', 'after', 'note']],
   ['clear-1229', [], []],
   ['drop-ajg-start-1230', [], []],
+  ['audit-1230', ['kickoff-stat', 'crossout', 'ajg-real-concept'], ['critical', 'uploads', 'note']],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -142,6 +143,10 @@ function migrate(s: AppState): AppState {
       for (const e of s.events) if (e.series === 'afterschool-w1') { e.start = AFTERSCHOOL[0].start; e.end = AFTERSCHOOL[0].end; }
     }
     if (id === 'origin-first-1229') rebase = true;
+    if (id === 'audit-1230') {
+      for (const t of s.todos) { const x = TODOS.find((y) => y.id === t.id); if (x && t.detail && /(요|니다)\./.test(t.detail)) t.detail = x.detail; }
+      rebase = true;
+    }
     if (id === 'drop-ajg-start-1230') {
       // 수강 취소한 강좌
       s.courses = s.courses.filter((c) => c.id !== 'ajg-start');
@@ -189,7 +194,7 @@ export function loadState(): AppState {
   try {
     raw = localStorage.getItem(KEY);
   } catch (e) {
-    loadProblem = '이 브라우저 저장소를 읽을 수 없어요(사파리 개인정보 보호 모드일 수 있음). 기록이 저장되지 않을 수 있어요.';
+    loadProblem = '저장소 접근 불가(개인정보 보호 모드 확인) · 기록 저장 안 될 수 있음';
     console.warn(e);
   }
   if (raw) {
@@ -200,7 +205,7 @@ export function loadState(): AppState {
     } catch (e) {
       console.warn('저장된 데이터를 읽지 못해 처음 상태로 시작합니다.', e);
       try { localStorage.setItem(`${KEY}:broken`, raw); } catch { /* 공간 부족 */ }
-      loadProblem = '저장된 데이터가 깨져 있어서 처음 상태로 시작했어요. 깨진 원본은 따로 보관해 뒀고, 설정 → 백업 가져오기로 되돌릴 수 있어요.';
+      loadProblem = '저장 데이터 손상으로 초기 상태 시작 · 원본 별도 보관 · 백업 가져오기로 복구 가능';
     }
   }
   return createInitialState();

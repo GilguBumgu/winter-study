@@ -33,7 +33,7 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
       }
       const backup = parseBackup(raw);
       if (backup) { setPending({ kind: 'backup', data: backup }); return; }
-      setErr('형식을 알아보지 못했어요. 백업 파일이거나 진도 업데이트 JSON(courses/releases)이어야 합니다.');
+      setErr('형식 오류 · 백업 파일 또는 진도 JSON만 가능');
     } catch (e) {
       setErr(`JSON 문법 오류: ${(e as Error).message}`);
     }
@@ -51,8 +51,8 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const copy = async () => {
-    try { await navigator.clipboard.writeText(exportJSON(state)); toast('백업 JSON을 복사했어요.'); }
-    catch { toast('복사가 막혔어요. 파일로 내보내기를 써 주세요.'); }
+    try { await navigator.clipboard.writeText(exportJSON(state)); toast('백업 JSON 복사됨'); }
+    catch { toast('복사 차단됨 · 파일로 내보내기 사용'); }
   };
 
   const setNum = (k: keyof S, v: string, min: number, max: number) => {
@@ -91,7 +91,7 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
       <section className="section">
         <h2>백업 내보내기</h2>
         <div className="card stack" style={{ gap: 12 }}>
-          <p className="small muted">아이패드 ↔ PC로 옮길 때 사용. 내보낸 파일을 다른 기기에서 아래 "가져오기"로 불러오면 됩니다.</p>
+          
           <div className="row wrap">
             <button className="btn" onClick={download}>JSON 파일로 내보내기</button>
             <button className="btn ghost" onClick={copy}>클립보드에 복사</button>
@@ -102,7 +102,7 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
       <section className="section">
         <h2>가져오기 · 진도 업데이트</h2>
         <div className="card stack" style={{ gap: 12 }}>
-          <p className="small muted">백업 파일 또는 Claude 채팅에서 받은 진도 JSON을 붙여 넣으세요. 바뀌는 내용을 먼저 보여 드리고, 확인을 눌러야 저장됩니다.</p>
+          <p className="small muted">백업 파일 또는 진도 JSON · 확인 후 저장</p>
           <label className="sr-only" htmlFor="import-text">JSON 붙여넣기</label>
           <textarea id="import-text" className="input" placeholder={UPDATE_EXAMPLE} value={text} onChange={(e) => setText(e.target.value)} />
           {err && <p className="small strong" role="alert">{err}</p>}
@@ -141,7 +141,7 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
             <label className="field">하루 목표 시간<input className="input num" type="number" value={s.dailyTargetHours} onChange={(e) => setNum('dailyTargetHours', e.target.value, 1, 16)} /></label>
             <label className="field">국어·통사 배분 목표일<input className="input" type="date" value={s.spreadTarget} onChange={(e) => setStr('spreadTarget', e.target.value)} /></label>
             <label className="field">자리 비움 자동 정지(초)<input className="input num" type="number" value={s.idlePauseSec} onChange={(e) => setNum('idlePauseSec', e.target.value, 0, 600)} /></label>
-            <label className="field">'잠드셨나요?' 기준(시간)<input className="input num" type="number" value={s.longSessionWarnHours} onChange={(e) => setNum('longSessionWarnHours', e.target.value, 1, 16)} /></label>
+            <label className="field">장시간 타이머 알림(시간)<input className="input num" type="number" value={s.longSessionWarnHours} onChange={(e) => setNum('longSessionWarnHours', e.target.value, 1, 16)} /></label>
             <label className="field">화면 테마
               <select className="input" value={s.theme ?? 'system'} onChange={(e) => update((d) => { d.settings.theme = e.target.value as 'light' | 'dark' | 'system'; })}>
                 <option value="system">기기 설정 따르기</option>
@@ -151,8 +151,8 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
             </label>
           </div>
           <p className="small muted" style={{ marginTop: 16 }}>
-            {s.speed}배속이면 킥오프 대수 1강 ≈ {lectureMin(61)}분, 수학 1세트(개념 강 + 문풀 강) ≈ 강의 {lectureMin(60) * 2}분 + 문제풀이로 약 3시간. 과학은 커리큘럼에서 소단원을 나눠 두면 한 번에 소단원 하나씩 배치합니다.
-            자리 비움 0초 = 끔(인강을 골라 둔 타이머는 원래 안 멈춤). 하루 경계는 새벽 5시. 강 수·우선순위 관련 값을 바꾸면 계획표에서 재배치해야 날짜에 반영됩니다.
+            {s.speed}배속이면 킥오프 대수 1강 ≈ {lectureMin(61)}분, 수학 1세트(개념 강 + 문풀 강) ≈ 강의 {lectureMin(60) * 2}분 + 문제풀이, 약 3시간.
+            자리 비움 0초 = 끔. 하루 경계는 새벽 5시. 값 변경 후 계획표에서 재배치 필요.
           </p>
           <div className="row wrap" style={{ marginTop: 12 }}>
             <button className="btn ghost small" onClick={() => go('plan?resched=1')}>재배치하러 가기</button>
@@ -166,35 +166,35 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
           <div className="row wrap">
             <div style={{ flex: '1 1 280px' }}>
               <p className="strong">기준 목표 다시 잡기</p>
-              <p className="small muted">성취도의 "계획 대비"는 처음 주간 목표표가 기준입니다. 강의 출시 등으로 기준을 새로 잡고 싶을 때만 쓰세요. ({fmtMD(today < PERIOD.vacationStart ? PERIOD.vacationStart : today)}부터, 지금 진도 기준)</p>
+              <p className="small muted">성취도 "계획 대비"의 기준. ({fmtMD(today < PERIOD.vacationStart ? PERIOD.vacationStart : today)}부터, 지금 진도 기준으로 재설정)</p>
             </div>
             <button className="btn quiet" onClick={() => {
-              if (!confirm('기준 목표를 지금 진도 기준으로 다시 만들까요? 앞섬/뒤처짐 계산이 새로 시작됩니다.')) return;
+              if (!confirm('지금 진도로 기준 목표 재설정? 앞섬/뒤처짐도 초기화')) return;
               update((d) => {
                 const from = today < PERIOD.vacationStart ? PERIOD.vacationStart : today;
                 d.baselineInitial = Object.fromEntries(d.courses.map((c) => [c.id, doneSet(d, c.id).size]));
                 d.baseline = buildBaseline(d.courses, d, d.settings, from);
                 d.plan = rebuildPlan(d, today);
               });
-              toast('기준 목표를 새로 잡았어요.');
+              toast('기준 목표 재설정됨');
             }}>다시 잡기</button>
           </div>
           <div className="row wrap" style={{ borderTop: '1px solid var(--divider)', paddingTop: 14 }}>
             <div style={{ flex: '1 1 280px' }}>
               <p className="strong">처음 상태로 초기화</p>
-              <p className="small muted">모든 체크·기록·설정을 지우고 12/21 기준 데이터로 돌아갑니다. 먼저 백업을 내보내 두세요.</p>
+              <p className="small muted">모든 체크·기록·설정 삭제 · 되돌리기 불가 · 백업 먼저</p>
             </div>
             <button className="btn quiet" onClick={() => {
-              if (!confirm('정말 초기화할까요? 되돌릴 수 없습니다.')) return;
+              if (!confirm('초기화? 되돌리기 불가')) return;
               clearState();
               replace(createInitialState());
-              toast('초기화했어요.');
+              toast('초기화됨');
             }}>초기화</button>
           </div>
         </div>
       </section>
 
-      <p className="tiny muted">글꼴: 구름 산스(구름, SIL OFL 1.1) · SUIT(SUNN, SIL OFL 1.1). 데이터는 이 기기에 저장되고, 동기화를 켜면 같은 코드를 쓰는 기기끼리 Firebase로 맞춥니다.</p>
+      <p className="tiny muted">글꼴: 구름 산스(구름, SIL OFL 1.1) · SUIT(SUNN, SIL OFL 1.1). </p>
 
       {pending && (
         <Sheet title={pending.kind === 'update' ? '진도 업데이트 확인' : '백업 불러오기'} onClose={() => setPending(null)}>
@@ -203,7 +203,7 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
               <p className="small muted">
                 {pending.data.source ? `출처: ${pending.data.source}` : ''}{pending.data.checkedAt ? ` · 확인 ${pending.data.checkedAt.replace('T', ' ').slice(0, 16)}` : ''}
               </p>
-              {pending.changes.length === 0 ? <p>바뀌는 내용이 없어요.</p> : (
+              {pending.changes.length === 0 ? <p>변경 없음</p> : (
                 <div className="card flush table-wrap">
                   <table className="table">
                     <thead><tr><th>강좌</th><th>항목</th><th className="r">이전</th><th className="r">이후</th></tr></thead>
@@ -224,14 +224,14 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
                   update((d) => applyUpdate(d, pending.data));
                   setPending(null);
                   setText('');
-                  toast(hasRelease ? '반영했어요. 출시·강 수가 바뀌어 재배치를 권해요.' : '진도를 반영했어요.');
+                  toast(hasRelease ? '반영됨 · 강 수 변경으로 재배치 권장' : '진도 반영됨');
                   if (hasRelease) go('plan?resched=1');
                 }}>반영하기</button>
               </div>
             </div>
           ) : (
             <div className="stack" style={{ gap: 14 }}>
-              <p>이 기기의 데이터를 백업 내용으로 <span className="strong">통째로 바꿉니다.</span></p>
+              <p>이 기기 데이터 전체를 백업 내용으로 <span className="strong">교체</span></p>
               <div className="card small stack">
                 <p>체크한 강: {Object.values(pending.data.progress).reduce((a, p) => a + Object.keys(p.done).length, 0)}개 (지금 {Object.values(state.progress).reduce((a, p) => a + Object.keys(p.done).length, 0)}개)</p>
                 <p>공부 기록: {pending.data.sessions.length}건 (지금 {state.sessions.length}건)</p>
@@ -240,7 +240,7 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
               <div className="row">
                 <span className="spacer" />
                 <button className="btn quiet" onClick={() => setPending(null)}>취소</button>
-                <button className="btn" onClick={() => { replace(pending.data); saveNow(pending.data); setPending(null); setText(''); toast('백업을 불러왔어요.'); }}>바꾸기</button>
+                <button className="btn" onClick={() => { replace(pending.data); saveNow(pending.data); setPending(null); setText(''); toast('백업 불러옴'); }}>바꾸기</button>
               </div>
             </div>
           )}

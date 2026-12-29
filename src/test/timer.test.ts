@@ -143,7 +143,7 @@ describe('저장소가 비었거나 깨졌을 때', () => {
     localStorage.setItem('winter-study:v1', '{깨진');
     const s = loadState();
     expect(s.courses.length).toBeGreaterThan(10);
-    expect(loadProblem).toMatch(/깨져/);
+    expect(loadProblem).toMatch(/손상/);
     expect(localStorage.getItem('winter-study:v1:broken')).toBe('{깨진');
   });
 });

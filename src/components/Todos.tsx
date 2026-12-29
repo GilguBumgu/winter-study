@@ -42,7 +42,7 @@ export function TodoSection() {
         </div>
       </div>
       <div className="card flush list">
-        {open.length === 0 && <p className="muted small" style={{ padding: '16px 20px' }}>남은 할 일이 없어요.</p>}
+        {open.length === 0 && <p className="muted small" style={{ padding: '16px 20px' }}>남은 할 일 없음</p>}
         {shown.map(row)}
         {showDone && done.map(row)}
       </div>
@@ -61,14 +61,14 @@ function TodoSheet({ todo, onClose, onAdded }: { todo: Todo | null; onClose: () 
   const [due, setDue] = useState<ISODate>(todo?.due ?? '');
   const [detail, setDetail] = useState(todo?.detail ?? '');
   const save = () => {
-    if (!text.trim()) { toast('할 일을 적어 주세요.'); return; }
+    if (!text.trim()) { toast('할 일 입력 필요'); return; }
     update((d) => {
       if (todo) {
         const x = d.todos.find((y) => y.id === todo.id);
         if (x) { x.text = text.trim(); x.due = due || undefined; x.detail = detail.trim() || undefined; }
       } else d.todos.push({ id: `t${Date.now()}`, text: text.trim(), due: due || undefined, detail: detail.trim() || undefined, done: false });
     });
-    toast(todo ? '고쳤어요.' : '추가했어요.');
+    toast(todo ? '수정됨' : '추가됨');
     if (!todo) onAdded?.(); // 새로 넣은 일이 '더 보기' 뒤에 숨지 않게
     onClose();
   };
@@ -80,7 +80,7 @@ function TodoSheet({ todo, onClose, onAdded }: { todo: Todo | null; onClose: () 
         <label className="field">메모 (선택)<input className="input" value={detail} onChange={(e) => setDetail(e.target.value)} /></label>
         <div className="row wrap">
           <button className="btn" type="submit">{todo ? '저장' : '추가'}</button>
-          {todo && <button type="button" className="btn quiet" onClick={() => { update((d) => { d.todos = d.todos.filter((x) => x.id !== todo.id); }); toast('지웠어요.'); onClose(); }}><Icon name="trash" />삭제</button>}
+          {todo && <button type="button" className="btn quiet" onClick={() => { update((d) => { d.todos = d.todos.filter((x) => x.id !== todo.id); }); toast('삭제됨'); onClose(); }}><Icon name="trash" />삭제</button>}
         </div>
       </form>
     </Sheet>

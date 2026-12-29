@@ -8,7 +8,7 @@ export type YearCell = [number | null, number | null, number | null, number | nu
 type RawLine = [0 | 1, number, YearCell, YearCell, YearCell];
 export interface RawIpsi { u: [string, string][]; h: string[]; j: [string, 0 | 1 | 2][]; hy: string[]; d: [number, number, number, RawLine[]][] }
 
-export interface Line { type: '교과' | '종합'; name: string; /** 0 일반, 1 지역인재, 2 기회균형·특수 목적 */ elig: 0 | 1 | 2; years: [YearCell, YearCell, YearCell] }
+export interface Line { type: '교과' | '종합'; name: string; /** 0 일반, 1 지역인재(부산·울산·경남만 남김), 2 기회균형·특수 목적 */ elig: 0 | 1 | 2; years: [YearCell, YearCell, YearCell] }
 export interface Dept { id: string; u: string; region: string; h: string; hy: string; bio: boolean; lines: Line[] }
 export interface Ipsi { depts: Dept[]; byId: Map<string, Dept>; regions: string[]; univs: { u: string; region: string; n: number }[] }
 
@@ -16,14 +16,19 @@ export const YEARS = [2024, 2025, 2026] as const;
 export const deptId = (u: string, h: string) => `${u}|${h}`;
 const BIO = /^(?!철학).*(생명|바이오|생물|생화학|(?<!자)유전공|유전체)/;
 
+/** 사는 곳(경남 김해): 지역인재는 부산·울산·경남 대학 것만 쓸 수 있다. '지역균형'은 학교장추천이라 전국 어디서나 가능 → 남김 */
+export const HOME = '부산·울산·경남';
+const LOCAL_ONLY = /^(지역기균|지역저소득|지역특별기균|강원|전남)/;
+const usable = (region: string, name: string, elig: 0 | 1 | 2) => region === HOME || (elig !== 1 && !LOCAL_ONLY.test(name));
+
 export function parseIpsi(raw: RawIpsi): Ipsi {
   const depts = raw.d.map(([u, h, hy, ls]): Dept => {
     const [name, region] = raw.u[u];
     return {
       id: deptId(name, raw.h[h]), u: name, region, h: raw.h[h], hy: raw.hy[hy], bio: raw.hy[hy] === '자연' && BIO.test(raw.h[h]),
-      lines: ls.map(([t, j, ...years]) => ({ type: t ? '종합' : '교과', name: raw.j[j][0], elig: raw.j[j][1], years })),
+      lines: ls.filter(([, j]) => usable(region, raw.j[j][0], raw.j[j][1])).map(([t, j, ...years]) => ({ type: t ? '종합' : '교과', name: raw.j[j][0], elig: raw.j[j][1], years })),
     };
-  });
+  }).filter((d) => d.lines.length);
   const n = new Map<string, number>();
   for (const d of depts) if (d.lines.some((l) => l.years[2])) n.set(d.u, (n.get(d.u) ?? 0) + 1);
   return {
@@ -80,7 +85,7 @@ export const myCore = (grades: SchoolGrade[]) => avgGrade(grades.filter(isCore))
 
 /* ---------- 조건 검색 ---------- */
 export type Group = 'rec' | '자연' | '인문' | '의학' | '예체능' | '통합' | 'all';
-export interface Query { type: '교과' | '종합'; group: Group; region: string; elig: 0 | 1 | 'all'; text: string; sort: 'high' | 'low' | 'rate' }
+export interface Query { type: '교과' | '종합'; group: Group; region: string; elig: 'mine' | 0 | 1 | 'all'; text: string; sort: 'high' | 'low' | 'rate' }
 export interface Hit { key: string; dept: Dept; line: Line; cut: Cut; gap: number | null; tier: Tier | null; real: number | null }
 
 const norm = (s: string) => s.replace(/[\s·]/g, '').toLowerCase();
@@ -97,7 +102,7 @@ export function search(x: Ipsi, q: Query, my5: number | null): Hit[] {
   for (const d of x.depts) {
     if ((q.region && d.region !== q.region) || !inGroup(d, q.group) || !matches(d, q.text)) continue;
     d.lines.forEach((line, i) => {
-      if (line.type !== q.type || !line.years[2] || (q.elig !== 'all' && line.elig !== q.elig)) return;
+      if (line.type !== q.type || !line.years[2] || (q.elig === 'mine' ? line.elig > 1 : q.elig !== 'all' && line.elig !== q.elig)) return;
       const cut = repCut(line);
       if (!cut) return;
       const gap = my9 == null ? null : cut.g9 - my9;

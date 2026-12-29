@@ -25,7 +25,7 @@ export default function Planner({ params, go }: { params: URLSearchParams; go: (
       <div className="page-head">
         <div>
           <h1>계획표</h1>
-          <p>못 한 강의는 자동 재배치로 뒤로 밀고, 우선순위가 낮은 것부터 3월로 넘깁니다.</p>
+          
         </div>
         <div className="row wrap">
           <Seg label="보기" value={view} onChange={setView} options={[{ value: 'month', label: '월간' }, { value: 'week', label: '주간' }, { value: 'day', label: '일간' }]} />
@@ -92,7 +92,7 @@ function MonthView({ openDay }: { openDay: (d: ISODate) => void }) {
       <section className="section">
         <h2>이번 달 내 일정</h2>
         {mine.length === 0
-          ? <p className="small muted">아직 없어요. 설정 → 외부 연결에서 캘린더 AI가 일정을 보내게 하거나, 직접 추가하세요.</p>
+          ? <p className="small muted">일정 없음</p>
           : (
             <div className="card flush list">
               {mine.sort((a, b) => (a.date + (a.start ?? '') < b.date + (b.start ?? '') ? -1 : 1)).map((e) => (
@@ -146,13 +146,13 @@ function EventSheet({ ev, onClose }: { ev?: CalEvent; onClose: () => void }) {
       else d.events.push({ id: `e${Date.now()}`, date: f.date, ...next, source: 'manual' });
       replan(d, hadToday);
     });
-    toast(ev ? '일정을 고치고 계획을 다시 맞췄어요.' : f.busy ? '일정을 넣고 계획을 다시 맞췄어요.' : '일정을 넣었어요.');
+    toast(ev ? '일정 수정 · 계획 재배치됨' : f.busy ? '일정 추가 · 계획 재배치됨' : '일정 추가됨');
     onClose();
   };
   const remove = () => {
-    if (!window.confirm(all && mates > 1 ? `'${ev!.title}' 일정 ${mates}개를 모두 지울까요?` : `'${ev!.title}' 일정을 지울까요?`)) return;
+    if (!window.confirm(all && mates > 1 ? `'${ev!.title}' 일정 ${mates}개 모두 삭제?` : `'${ev!.title}' 일정 삭제?`)) return;
     update((d) => { d.events = d.events.filter((x) => !hit(x)); replan(d, hadToday); });
-    toast('일정을 지우고 계획을 다시 맞췄어요.');
+    toast('일정 삭제 · 계획 재배치됨');
     onClose();
   };
   const box = { width: 20, height: 20, flex: 'none' };
@@ -166,7 +166,7 @@ function EventSheet({ ev, onClose }: { ev?: CalEvent; onClose: () => void }) {
           <label className="field">끝<input className="input" type="time" value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} /></label>
           <label className="field">캘린더<input className="input" value={f.calendar} onChange={(e) => setF({ ...f, calendar: e.target.value })} /></label>
         </div>
-        {badTime && <p className="small" role="alert">끝나는 시각이 시작보다 늦어야 해요.</p>}
+        {badTime && <p className="small" role="alert">종료 시각이 시작보다 빠름</p>}
         {mates > 1 && <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} style={box} />같은 일정 {mates}개를 한꺼번에 (날짜는 이 일정만 바뀜)</label>}
         <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={f.busy} onChange={(e) => setF({ ...f, busy: e.target.checked })} style={box} />이 시간엔 공부 못 함</label>
         {f.busy && f.start && <label className="row small" style={{ gap: 8 }}><input type="checkbox" checked={f.flow} onChange={(e) => setF({ ...f, flow: e.target.checked })} style={box} />겹친 공부를 그날 앞뒤 시간으로 옮기기 (끄면 다른 날로)</label>}
@@ -219,7 +219,7 @@ function WeekView({ week, setWeek, openDay }: { week: string; setWeek: (w: strin
               <tr><th>강좌</th><th className="r">이번 주</th><th className="r">기준 목표</th><th className="r">지금 계획</th><th className="r">실제</th></tr>
             </thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={5} className="muted">이번 주에 배치된 강의가 없어요.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={5} className="muted">이번 주 강의 없음</td></tr>}
               {rows.map((r) => (
                 <tr key={r.c.id}>
                   <td className="strong small">{shortName(r.c)}</td>
@@ -295,7 +295,7 @@ function DayView({ day, setDay }: { day: ISODate; setDay: (d: ISODate) => void }
     if (drag.cur !== drag.orig) {
       const { key, cur } = drag;
       update((d) => { (d.blockMoves[day] ??= {})[key] = cur; });
-      toast(`${minToHM(cur)}로 옮겼어요.`);
+      toast(`${minToHM(cur)}로 이동`);
     }
     setDrag(null);
   };
@@ -314,8 +314,8 @@ function DayView({ day, setDay }: { day: ISODate; setDay: (d: ISODate) => void }
         {day !== today && <button className="btn small quiet" onClick={() => setDay(today)}>오늘</button>}
         {moved && <button className="btn small ghost" onClick={() => update((d) => { delete d.blockMoves[day]; })}>원래 시간으로</button>}
       </div>
-      <p className="tiny muted">오른쪽 손잡이를 위아래로 끌면 5분 단위로 옮겨집니다. 키보드는 블록에서 ↑↓.</p>
-      {blocks.length === 0 ? <div className="card muted">계획 기간 밖이에요.</div> : (
+      <p className="tiny muted">오른쪽 손잡이로 이동(5분 단위)</p>
+      {blocks.length === 0 ? <div className="card muted">계획 기간 밖</div> : (
         <div className="card flush">
           <div ref={ref} className="timeline" style={{ height: (bottom - top) * PX }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             {Array.from({ length: Math.ceil((bottom - top) / 60) + 1 }, (_, i) => Math.ceil(top / 60) * 60 + i * 60).filter((m) => m < bottom).map((m) => (
@@ -426,12 +426,12 @@ function ReschedSheet({ onClose }: { onClose: () => void }) {
           <div>
             <p className="strong">
               {p.criticalLate
-                ? `3/24 학평 범위 ${p.criticalLate}강이 3/23까지 자리가 없어요`
-                : '3/24 학평 범위는 3/23까지 모두 배치돼요'}
+                ? `3/24 학평 범위 ${p.criticalLate}강 배치 불가(3/23까지)`
+                : '3/24 학평 범위 전부 배치 가능'}
             </p>
             <p className="small muted">
-              {p.criticalMarch > 0 ? `그중 ${p.criticalMarch}강은 3월(학기 중)에 들어갑니다. ` : ''}
-              {p.criticalFirst ? '자리가 모자라 학평 범위(수학 대수·미적·순열과 조합)를 먼저 배치하는 순서로 바꿨어요.' : '우선순위: 학평 범위 → J&B → 통사 개념 → 국어 → 그 밖(IDEA 확통 뒷부분·CROSS OUT).'}
+              {p.criticalMarch > 0 ? `3월(학기 중) ${p.criticalMarch}강. ` : ''}
+              {p.criticalFirst ? '시간 부족 · 학평 범위(대수·미적·순열과 조합) 우선 배치' : '우선순위: 학평 범위 → J&B → 통사 개념 → 국어 → 그 밖(IDEA 확통 뒷부분·CROSS OUT).'}
             </p>
           </div>
         </div>
@@ -452,7 +452,7 @@ function ReschedSheet({ onClose }: { onClose: () => void }) {
               </tbody>
             </table>
           </div>
-          <p className="tiny muted" style={{ marginTop: 6 }}>{changed.length ? `${changed.length}개 강좌의 완강일이 바뀝니다.` : '완강일 변화 없음.'}</p>
+          <p className="tiny muted" style={{ marginTop: 6 }}>{changed.length ? `${changed.length}개 강좌 완강일 변경` : '완강일 변화 없음'}</p>
         </div>
 
         {(p.toMarch.length > 0 || p.overflow.length > 0) && (
@@ -465,7 +465,7 @@ function ReschedSheet({ onClose }: { onClose: () => void }) {
         <div className="row">
           <span className="spacer" />
           <button className="btn quiet" onClick={onClose}>취소</button>
-          <button className="btn" onClick={() => { update((d) => { d.plan = p.next.plan; }); toast('새 계획으로 바꿨어요.'); onClose(); }}>이대로 확정</button>
+          <button className="btn" onClick={() => { update((d) => { d.plan = p.next.plan; }); toast('새 계획 적용됨'); onClose(); }}>이대로 확정</button>
         </div>
       </div>
     </Sheet>

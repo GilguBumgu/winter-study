@@ -12,7 +12,7 @@ export default function Scores({ params }: { params: URLSearchParams }) {
       <div className="page-head">
         <div>
           <h1>성적</h1>
-          <p>{tab === 'mine' ? '내 성적을 모으고 대학마다 다른 방식으로 다시 계산해요.' : '최근 3년 수시 결과를 내 내신과 비교해요.'}</p>
+          
         </div>
       </div>
       <Seg value={tab} label="성적 화면" onChange={(v) => { window.location.hash = v === 'find' ? '/grades?v=find' : '/grades'; }}

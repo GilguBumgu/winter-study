@@ -4,7 +4,7 @@ import { useStore } from '../store';
 import { Icon } from './ui';
 import { claudeLink, removeAppRequest, sendAppRequest, useSync, watchAppRequests, type RequestDoc } from '../lib/sync';
 
-const STATUS: Record<string, string> = { new: '대기 중', working: '고치는 중', done: '반영됨', error: '못 했어요', applied: '반영됨', ignored: '보류' };
+const STATUS: Record<string, string> = { new: '대기 중', working: '고치는 중', done: '반영됨', error: '반영 실패', applied: '반영됨', ignored: '보류' };
 
 function when(iso?: string) {
   if (!iso) return '';
@@ -29,24 +29,24 @@ export function RequestBox() {
   }, [s.enabled, s.inboxId]);
 
   if (!s.enabled) {
-    return <div className="card"><p className="small muted">수정 요청은 기기 간 동기화가 켜져 있어야 보낼 수 있어요(같은 Firebase로 Claude에게 전달돼요). 아래에서 동기화를 먼저 켜 주세요.</p></div>;
+    return <div className="card"><p className="small muted">기기 간 동기화 켜기 필요</p></div>;
   }
   const send = async () => {
     if (!text.trim()) return;
     setBusy(true);
-    try { await sendAppRequest(text); setText(''); toast('보냈어요. Claude가 확인하고 고쳐서 올리면 "새 소식"에 알려 드려요.'); }
+    try { await sendAppRequest(text); setText(''); toast('전송됨 · 결과는 새 소식에 표시'); }
     catch (e) { toast((e as Error).message); }
     finally { setBusy(false); }
   };
   return (
     <div className="card stack" style={{ gap: 14 }}>
-      <p className="small muted">고치고 싶은 점을 그냥 말하듯 적어 주세요. Claude가 정해진 시간마다 확인해서 앱을 고치고 새 버전을 올려요. 다 되면 오늘 화면 "새 소식"에 알려 드려요.</p>
-      <label className="field">무엇을 바꿀까요?
+      <p className="small muted">09–23시, 2시간마다 확인 · 결과는 새 소식에 표시</p>
+      <label className="field">수정할 내용
         <textarea className="input textarea" rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="예: 통합사회는 월·수에만 넣어 줘 / 오늘 화면에서 할 일을 맨 아래로" />
       </label>
       <div className="row wrap">
         <button className="btn" disabled={busy || !text.trim()} onClick={() => void send()}>{busy ? '보내는 중…' : '수정 요청 보내기'}</button>
-        <button className="btn quiet" onClick={() => { const l = claudeLink(); if (!l) return; void navigator.clipboard?.writeText(l).then(() => toast('연결 정보를 복사했어요. Claude 채팅에 한 번 붙여 주세요.'), () => toast(l)); }}>
+        <button className="btn quiet" onClick={() => { const l = claudeLink(); if (!l) return; void navigator.clipboard?.writeText(l).then(() => toast('연결 정보 복사됨 · Claude 채팅에 붙여 넣기'), () => toast(l)); }}>
           <Icon name="inbox" />Claude 연결 정보 복사
         </button>
       </div>

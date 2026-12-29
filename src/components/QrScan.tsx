@@ -14,7 +14,7 @@ export function QrScan({ onResult, onClose }: { onResult: (text: string) => void
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     (async () => {
-      if (!navigator.mediaDevices?.getUserMedia) { setErr('이 브라우저에선 카메라를 쓸 수 없어요. 연결 링크를 붙여 넣어 주세요.'); return; }
+      if (!navigator.mediaDevices?.getUserMedia) { setErr('카메라 사용 불가 · 연결 링크 붙여 넣기'); return; }
       try {
         const [{ default: jsQR }, s] = await Promise.all([
           import('jsqr'),
@@ -46,8 +46,8 @@ export function QrScan({ onResult, onClose }: { onResult: (text: string) => void
       } catch (e) {
         const name = (e as { name?: string }).name;
         setErr(name === 'NotAllowedError'
-          ? '카메라 권한이 꺼져 있어요. 아이폰 설정 → 사파리(또는 이 앱) → 카메라를 "허용"으로 바꾼 뒤 다시 눌러 주세요.'
-          : '카메라를 열지 못했어요. 연결 링크를 붙여 넣어 주세요.');
+          ? '카메라 권한 꺼짐 · 아이폰 설정 → 사파리(또는 이 앱) → 카메라 허용'
+          : '카메라 실행 실패 · 연결 링크 붙여 넣기');
       }
     })();
     return () => { stopped = true; window.clearTimeout(timer); stream?.getTracks().forEach((t) => t.stop()); };
@@ -57,7 +57,7 @@ export function QrScan({ onResult, onClose }: { onResult: (text: string) => void
   return (
     <Sheet title="QR 찍어서 연결" onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
-        <p className="small muted">처음 기기(아이패드)의 설정 → 기기 간 동기화 → "다른 기기 추가"에 뜬 QR을 비춰 주세요.</p>
+        <p className="small muted">연결된 기기: 설정 → 기기 관리 → 다른 기기 추가 QR</p>
         {err ? <p className="small strong" role="alert">{err}</p> : (
           <div className="qr-cam">
             <video ref={video} aria-label="카메라 화면" />

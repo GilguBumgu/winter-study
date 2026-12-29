@@ -42,14 +42,14 @@ export function UnivFinder() {
             <input className="input" style={{ width: 120 }} type="number" inputMode="decimal" min={1} max={5} step={0.05} value={shown} placeholder="1.00–5.00" onChange={(e) => setTyped(e.target.value)} />
           </label>
           <p className="small muted" style={{ flex: '1 1 260px', paddingBottom: 4 }}>
-            {my5 == null ? '1부터 5 사이로 넣으면 학과마다 판정이 붙어요.' : <>예전 9등급으로는 약 <span className="strong num">{f2(to9(my5))}</span>이에요. {typed == null ? '성적 분석에 넣은 국·영·수·사·과 평균이에요.' : '바꿔 넣은 값은 저장되지 않아요.'}</>}
+            {my5 == null ? '1–5 입력 시 판정 표시' : <>9등급제 환산 약 <span className="strong num">{f2(to9(my5))}</span>{typed == null ? ' · 국·영·수·사·과 평균' : ' · 임시 값(저장 안 함)'}</>}
           </p>
           {typed != null && core != null && <button className="link-btn small" onClick={() => setTyped(null)}>내 성적으로</button>}
         </div>
       )}
       {view === 'now' ? <ThisYear /> : err ? (
-        <div className="card row wrap"><p>입결 자료를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</p><button className="btn small" onClick={load}>다시 불러오기</button></div>
-      ) : !data ? <div className="card" aria-busy="true"><p className="muted">입결 자료를 불러오는 중이에요.</p></div>
+        <div className="card row wrap"><p>입결 자료 불러오기 실패 · 인터넷 확인</p><button className="btn small" onClick={load}>다시 불러오기</button></div>
+      ) : !data ? <div className="card" aria-busy="true"><p className="muted">입결 자료 불러오는 중</p></div>
         : view === 'cond' ? <Cond data={data} my5={my5} onOpen={setOpen} />
           : view === 'univ' ? <ByUniv data={data} my5={my5} onOpen={setOpen} />
             : <Favs data={data} my5={my5} onOpen={setOpen} />}
@@ -63,10 +63,11 @@ const Notes = () => (
   <details>
     <summary className="small">자료 읽는 법과 출처</summary>
     <div className="stack small muted" style={{ gap: 8, marginTop: 10 }}>
-      <p>합격선은 최종 등록자 70%컷이에요. 원래 9등급 숫자라서 5등급으로 바꿔 보여 줘요. 교육청·대학 환산표의 평균으로 바꾼 추정값이라 0.1 안팎의 차이는 같다고 보는 편이 맞아요.</p>
-      <p>판정은 9등급으로 비교해요. 합격선이 내 내신보다 0.4 넘게 낮은 등급이면 안정, 0.1까지 모자라면 적정, 0.4까지 소신, 0.9까지 상향이에요. 수능 최저, 면접, 서류는 들어 있지 않아요.</p>
-      <p>종합전형은 서류 평가가 중심이라 판정을 참고로만 쓰세요. 교과도 대학마다 반영 과목이 달라요. 이를테면 동국대는 성적이 좋은 10과목만 봐요. 대학 방식으로 계산한 내 내신은 성적 분석에 있으니 그 값을 넣어 보면 더 정확해요.</p>
-      <p>모집이 3명 이하면 대부분 등급을 공개하지 않아요. 한국외대 교과는 환산점수만 공개해서 등급이 없어요. 여대는 뺐어요.</p>
+      <p>합격선: 최종 등록자 70%컷. 9등급 → 5등급 환산 추정값, 오차 0.1 안팎.</p>
+      <p>판정(9등급 기준): 0.4 이상 여유 안정, 0.1 부족까지 적정, 0.4까지 소신, 0.9까지 상향. 수능 최저·면접·서류 미반영.</p>
+      <p>종합전형은 서류 중심, 판정은 참고용. 교과도 대학별 반영 과목 다름(예: 동국대 상위 10과목).</p>
+      <p>모집 3명 이하는 대부분 등급 비공개. 한국외대 교과는 환산점수만 공개. 여대 제외.</p>
+      <p>경남 김해 기준: 지역인재는 부산·울산·경남 대학만 표시, 다른 지역 제외. 지역균형은 학교장추천 전형이라 전국 지원 가능.</p>
       <p>출처: 대전가오고 이종필 교사의 2027 수시 상담 노트(대학어디가 발표 자료), 동국대·인천대·가톨릭대·경희대 공식 입시결과.</p>
     </div>
   </details>
@@ -74,7 +75,7 @@ const Notes = () => (
 
 /* ---------- 조건 검색 ---------- */
 function Cond({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (d: Dept) => void }) {
-  const [q, setQ] = useState<Query>({ type: '교과', group: 'rec', region: '', elig: 0, text: '', sort: 'high' });
+  const [q, setQ] = useState<Query>({ type: '교과', group: 'rec', region: '', elig: 'mine', text: '', sort: 'high' });
   const [tiers, setTiers] = useState<Tier[]>(['적정', '소신']);
   const [max, setMax] = useState(PAGE);
   const set = (p: Partial<Query>) => { setQ({ ...q, ...p }); setMax(PAGE); };
@@ -88,11 +89,11 @@ function Cond({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (
         <Seg value={q.type} onChange={(type) => set({ type })} label="전형" options={[{ value: '교과', label: '교과' }, { value: '종합', label: '종합' }]} />
         <GroupSeg value={q.group} onChange={(group) => set({ group })} />
       </div>
-      {q.group === 'rec' && <p className="small muted">추천은 생명·바이오 계열 학과만 모은 거예요.</p>}
+      {q.group === 'rec' && <p className="small muted">추천 = 생명·바이오 계열</p>}
       <div className="find-form">
         <label className="field wide">대학·학과 이름<input className="input" type="search" value={q.text} placeholder="예: 인하대 생명" onChange={(e) => set({ text: e.target.value })} /></label>
         <label className="field">지역<select className="input" value={q.region} onChange={(e) => set({ region: e.target.value })}><option value="">전국</option>{data.regions.map((r) => <option key={r}>{r}</option>)}</select></label>
-        <label className="field">자격<select className="input" value={String(q.elig)} onChange={(e) => set({ elig: e.target.value === 'all' ? 'all' : Number(e.target.value) as 0 | 1 })}><option value="0">누구나 쓰는 전형</option><option value="1">지역인재</option><option value="all">특별전형까지 모두</option></select></label>
+        <label className="field">자격<select className="input" value={String(q.elig)} onChange={(e) => set({ elig: e.target.value === '0' ? 0 : e.target.value === '1' ? 1 : e.target.value as 'mine' | 'all' })}><option value="mine">지원 가능 전체</option><option value="0">전국 전형만</option><option value="1">지역인재만(부울경)</option><option value="all">특별전형 포함</option></select></label>
         <label className="field">순서<select className="input" value={q.sort} onChange={(e) => set({ sort: e.target.value as Query['sort'] })}><option value="high">합격선 높은 순</option><option value="low">합격선 낮은 순</option><option value="rate">실질 경쟁률 낮은 순</option></select></label>
       </div>
       {my5 != null && (
@@ -100,7 +101,7 @@ function Cond({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (
           {TIERS.map((t) => <button key={t} aria-pressed={tiers.includes(t)} onClick={() => toggle(t)}><span>{t}</span><span className="num tiny">{count(t)}</span></button>)}
         </div>
       )}
-      <p className="small muted" aria-live="polite">{list.length ? `${list.length.toLocaleString()}개` : '조건에 맞는 학과가 없어요. 판정이나 지역을 넓혀 보세요.'}</p>
+      <p className="small muted" aria-live="polite">{list.length ? `${list.length.toLocaleString()}개` : '조건에 맞는 학과 없음'}</p>
       {list.length > 0 && (
         <div className="card flush univ-list">
           {list.slice(0, max).map((h) => (
@@ -126,7 +127,7 @@ function Cond({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (
 
 /* ---------- 대학별 ---------- */
 const best = (d: Dept, t: Line['type']) => {
-  const l = d.lines.filter((x) => x.type === t && x.elig === 0 && x.years[2]).map(repCut).filter((c) => c != null);
+  const l = d.lines.filter((x) => x.type === t && x.elig <= 1 && x.years[2]).map(repCut).filter((c) => c != null);
   return l.length ? Math.max(...l.map((c) => c.g9)) : null;
 };
 function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (d: Dept) => void }) {
@@ -142,7 +143,7 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
       <section className="section" aria-label={`${u} 입결`}>
         <button className="link-btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { setU(null); setText(''); }}><Icon name="chev-l" />대학 목록</button>
         <h2>{u}</h2>
-        {now && <p className="small muted">올해(2027학년도) 경쟁률은 {now.gyo && `교과 ${now.gyo[0]}대 1, `}종합 {now.jong[0]}대 1이에요.</p>}
+        {now && <p className="small muted">올해(2027학년도) 경쟁률: {now.gyo && `교과 ${now.gyo[0]}대 1, `}종합 {now.jong[0]}대 1</p>}
         <GroupSeg value={group} onChange={setGroup} />
         <label className="field">학과 이름<input className="input" type="search" value={text} onChange={(e) => setText(e.target.value)} /></label>
         {list.length ? (
@@ -157,8 +158,8 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
               ))}</tbody>
             </table>
           </div>
-        ) : <p className="muted">맞는 학과가 없어요.</p>}
-        <p className="small muted">누구나 쓰는 전형 가운데 합격선이 가장 낮은 값이에요. 학과를 누르면 전형마다 3년 치가 나와요.</p>
+        ) : <p className="muted">학과 없음</p>}
+        <p className="small muted">지원 가능 전형 중 가장 낮은 합격선</p>
       </section>
     );
   }
@@ -179,7 +180,7 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
             </button>
           ))}
         </div>
-      ) : <p className="muted">맞는 대학이 없어요.</p>}
+      ) : <p className="muted">대학 없음</p>}
     </section>
   );
 }
@@ -188,11 +189,11 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
 function Favs({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (d: Dept) => void }) {
   const { state, update } = useStore();
   const favs = state.favDepts ?? [];
-  if (!favs.length) return <div className="card"><p className="muted">아직 담은 학과가 없어요. 조건 검색이나 대학별에서 학과를 연 뒤 별을 누르면 여기서 나란히 비교할 수 있어요.</p></div>;
+  if (!favs.length) return <div className="card"><p className="muted">담은 학과 없음 · 학과 화면에서 별 누르기</p></div>;
   type Row = { f: { id: string; u: string; h: string }; d: Dept | undefined; l: Line | null; i: number; n: number };
   const rows = favs.flatMap((f): Row[] => {
     const d = data.byId.get(f.id);
-    const lines = d?.lines.filter((l) => l.elig === 0 && l.years[2]) ?? [];
+    const lines = d?.lines.filter((l) => l.elig <= 1 && l.years[2]) ?? [];
     return d && lines.length ? lines.map((l, i) => ({ f, d, l, i, n: lines.length })) : [{ f, d, l: null, i: 0, n: 1 }];
   });
   return (
@@ -207,7 +208,7 @@ function Favs({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (
                 <tr key={`${f.id}${i}`}>
                   {i === 0 && <td className="lead" rowSpan={n} style={{ verticalAlign: 'top' }}>{d ? <button className="link-btn" style={{ textAlign: 'left' }} onClick={() => onOpen(d)}><span>{f.u}<br />{f.h}</span></button>
                     : <span>{f.u} {f.h} <button className="link-btn small" onClick={() => update((s) => { s.favDepts = (s.favDepts ?? []).filter((x) => x.id !== f.id); })}>빼기</button></span>}</td>}
-                  {!l || !y ? <td colSpan={my5 != null ? 9 : 8} className="muted">2026학년도 모집 자료가 없어요.</td> : <>
+                  {!l || !y ? <td colSpan={my5 != null ? 9 : 8} className="muted">2026학년도 자료 없음</td> : <>
                     <td>{l.type}<span className="small muted" style={{ display: 'block' }}>{l.name}</span></td>
                     {my5 != null && <td className="strong">{c ? tierOf(c.g9 - to9(my5)) : '–'}</td>}
                     {l.years.map((v, k) => <td key={k} className="r num">{v ? (v[4] != null ? g5(v[4]) : midOf(v) != null ? <span className="muted">평균 {g5(midOf(v))}</span> : '비공개') : '–'}</td>)}
@@ -220,7 +221,7 @@ function Favs({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (
           </tbody>
         </table>
       </div>
-      <p className="small muted">연도 아래 숫자는 70%컷(5등급 환산)이고, 모집·경쟁률·충원은 2026학년도예요. 누구나 쓰는 전형만 보여요.</p>
+      <p className="small muted">연도별 70%컷(5등급 환산) · 모집·경쟁률·충원은 2026학년도 · 지원 가능 전형만</p>
     </section>
   );
 }
@@ -231,7 +232,7 @@ function DeptSheet({ d, my5, onClose }: { d: Dept; my5: number | null; onClose: 
   const on = (state.favDepts ?? []).some((x) => x.id === d.id);
   const toggle = () => {
     update((s) => { s.favDepts = on ? (s.favDepts ?? []).filter((x) => x.id !== d.id) : [...(s.favDepts ?? []), { id: d.id, u: d.u, h: d.h }]; });
-    toast(on ? '관심 학과에서 뺐어요.' : '관심 학과에 담았어요.');
+    toast(on ? '관심 학과에서 제외됨' : '관심 학과에 추가됨');
   };
   const now = d.lines.filter((l) => l.years[2]).sort((a, b) => a.elig - b.elig);
   const old = d.lines.filter((l) => !l.years[2]);
@@ -242,7 +243,7 @@ function DeptSheet({ d, my5, onClose }: { d: Dept; my5: number | null; onClose: 
           <span className="small muted">{d.region} · {d.hy === '통합' ? '자유전공' : d.hy}</span><span className="spacer" />
           <button className={`btn small ${on ? 'active quiet star-on' : 'quiet'}`} aria-pressed={on} onClick={toggle}><Icon name="star" />{on ? '담음' : '관심 학과에 담기'}</button>
         </div>
-        {now.length ? now.map((l) => <LineBlock key={l.type + l.name} l={l} my5={my5} />) : <p className="muted">2026학년도에는 모집하지 않았어요.</p>}
+        {now.length ? now.map((l) => <LineBlock key={l.type + l.name} l={l} my5={my5} />) : <p className="muted">2026학년도 모집 없음</p>}
         {old.length > 0 && <details><summary className="small">2026학년도에 없어지거나 이름이 바뀐 전형 {old.length}개</summary><div className="stack" style={{ gap: 18, marginTop: 12 }}>{old.map((l) => <LineBlock key={l.type + l.name} l={l} my5={null} />)}</div></details>}
       </div>
     </Sheet>
@@ -274,10 +275,10 @@ function LineBlock({ l, my5 }: { l: Line; my5: number | null }) {
           ))}</tbody>
         </table>
       </div>
-      {l.elig === 1 && <p className="tiny muted">그 지역 고등학교를 다녀야 쓸 수 있는 지역인재 전형이에요.</p>}
-      {l.elig === 2 && <p className="tiny muted">지원 자격이 따로 있는 전형이에요.</p>}
-      {mid && <p className="tiny muted">70%컷을 공개하지 않은 해는 최종 등록자 평균(일부 대학은 50%컷)이에요.</p>}
-      {flip && <p className="tiny muted">50%컷과 70%컷이 뒤집힌 해가 있어요. 대학 환산점수 순서로 자른 값이라 등급만으로 판단하면 어긋날 수 있어요.</p>}
+      {l.elig === 1 && <p className="tiny muted">지역인재: 부산·울산·경남 고교 출신</p>}
+      {l.elig === 2 && <p className="tiny muted">별도 지원 자격 필요</p>}
+      {mid && <p className="tiny muted">70%컷 비공개 연도는 최종 등록자 평균(일부 50%컷)</p>}
+      {flip && <p className="tiny muted">50%컷·70%컷 역전 연도 있음(대학 환산점수 기준)</p>}
     </div>
   );
 }
@@ -331,18 +332,18 @@ function ThisYear() {
             </tbody>
           </table>
         </div>
-        <p className="small muted">2026년 12월 10일 평가원 채점 결과이고 국어·수학은 표준점수예요. 2028 수능부터는 선택과목이 없어지고 통합사회·통합과학을 보니 등급컷을 그대로 견주지는 마세요. <a className="link-btn small" href="https://news.nate.com/view/20261210n23360" target="_blank" rel="noreferrer">기사 보기</a></p>
+        <p className="small muted">2026-12-10 평가원 채점 결과 · 국어·수학은 표준점수 · 2028 수능과 직접 비교 불가. <a className="link-btn small" href="https://news.nate.com/view/20261210n23360" target="_blank" rel="noreferrer">기사 보기</a></p>
       </section>
       <section className="section" aria-label="올해 수시 경쟁률">
         <h2>2027학년도 수시 경쟁률</h2>
-        <p className="small muted">교과는 대부분 떨어졌어요. 상위권 대학 교과 평균이 8.62에서 7.05로 내려갔고, 인하대 지역균형도 8.99에서 6.31이 됐어요. 기사에서는 교과전형에 서류평가를 넣는 대학이 늘고 N수생이 많아 상향 지원이 줄어든 점을 까닭으로 꼽아요.</p>
+        <p className="small muted">교과 대부분 하락 · 상위권 교과 평균 8.62 → 7.05 · 인하대 지역균형 8.99 → 6.31</p>
         <div className="card flush table-wrap">
           <table className="table cmp-table">
             <thead><tr><th>대학</th><th className="r">교과</th><th className="r">종합</th></tr></thead>
             <tbody>{RATE27.map((r) => <tr key={r.u}><td className="lead"><a className="link-btn" href={veritas(r.src)} target="_blank" rel="noreferrer">{r.u}</a></td><td className="r num">{gapOf(r.gyo)}</td><td className="r num">{gapOf(r.jong)}</td></tr>)}</tbody>
           </table>
         </div>
-        <p className="small muted">정원 안에서 뽑는 대표 전형 기준이에요. 대학 이름을 누르면 기사가 열려요. 상위권 종합 수치는 <a className="link-btn small" href={veritas(SRC_JONG)} target="_blank" rel="noreferrer">종합전형 집계 기사</a>에서 가져왔어요. 학과별 2027학년도 합격선은 아직 어느 대학도 발표하지 않았어요. 정시 원서는 2027년 1월 4일부터 7일까지예요.</p>
+        <p className="small muted">정원 내 대표 전형 기준. 상위권 종합 출처: <a className="link-btn small" href={veritas(SRC_JONG)} target="_blank" rel="noreferrer">종합전형 집계 기사</a>. 2027학년도 학과별 합격선 미발표. 정시 원서 2027-01-04~07.</p>
       </section>
     </>
   );

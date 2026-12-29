@@ -168,7 +168,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
         </div>
         {manual && <Sheet title="공부시간 직접 입력" onClose={() => setManual(false)}><ManualEntry onDone={() => setManual(false)} /></Sheet>}
         {blocks.length === 0 ? (
-          <div className="card"><p className="muted">{today < PERIOD.start ? '계획은 12/30(수)부터 시작해요.' : `${fmtMDW(today)}은 계획 기간(12/30–3/24) 밖이에요.`}</p></div>
+          <div className="card"><p className="muted">{today < PERIOD.start ? '12/30(수) 계획 시작' : `${fmtMDW(today)} · 계획 기간(12/30–3/24) 밖`}</p></div>
         ) : (
           <div className="card flush list">
             {blocks.map((b) => {

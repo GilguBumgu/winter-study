@@ -19,6 +19,8 @@ export interface Course {
   openDate?: ISODate;
   /** 현재 공개된 강 수(현장ver. 등). 비워두면 전체 공개로 봄 */
   availableLectures?: number | null;
+  /** 순차 업로드: from부터 매주 perWeek강씩 올라옴(그 전 강은 배치하지 않음) */
+  uploads?: { from: ISODate; perWeek: number };
   endDate?: ISODate;
   /** 앱에서 숨김(계획에 없음) */
   hidden?: boolean;

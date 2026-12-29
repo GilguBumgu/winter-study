@@ -19,7 +19,7 @@ export default function Curriculum({ go }: { go: (r: string) => void }) {
       <div className="page-head">
         <div>
           <h1>커리큘럼</h1>
-          <p>과목 → 강사 → 강좌. 강 번호를 누르면 진도와 예상 완강일이 바로 바뀝니다.</p>
+          
         </div>
         <Seg label="보기" value={tab} onChange={setTab} options={[{ value: 'list', label: '강좌 목록' }, { value: 'bulk', label: '진도 일괄 입력' }]} />
       </div>
@@ -103,9 +103,9 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
 
   const applyTotal = (release: boolean) => {
     const n = Number(totalDraft);
-    if (!Number.isFinite(n) || n <= 0) { toast('강 수를 숫자로 입력해 주세요.'); return; }
+    if (!Number.isFinite(n) || n <= 0) { toast('강 수는 숫자로 입력'); return; }
     update((d) => { const x = d.courses.find((y) => y.id === c.id)!; x.totalLectures = Math.round(n); if (release) x.released = true; });
-    toast(c.track ? '반영됐어요. 계획표 → 자동 재배치를 누르면 날짜별로 들어갑니다.' : '반영됐어요.');
+    toast(c.track ? '반영됨 · 계획표에서 자동 재배치 필요' : '반영됨');
   };
 
   let status: string | null = null;
@@ -151,7 +151,7 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
           </p>
           {isPlannable(c) && !c.skip && (
             <button className="link-btn small" style={{ marginTop: 4 }} onClick={() => setCal(true)}>
-              <Icon name="plan" /> 언제까지 끝내야 하나요?
+              <Icon name="plan" /> 완강 목표일
             </button>
           )}
         </div>
@@ -208,17 +208,17 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
           {c.track === 'sci' && (
             <p className="tiny muted" style={{ marginTop: 6 }}>
               {unitMode
-                ? '각 소단원의 마지막 강([문제편] 바로 앞 강)을 누르세요. 다시 누르면 지워져요. 다 하면 계획표 → 자동 재배치.'
+                ? '소단원의 마지막 강([문제편] 바로 앞) 선택 · 완료 후 계획표 → 자동 재배치'
                 : c.unitEnds?.length
                   ? `소단원 ${c.unitEnds.length}개 지정됨 · 과학 시간마다 소단원 하나씩 배치(오른쪽 굵은 선 = 소단원 끝)`
-                  : '소단원을 나눠 두면 과학 시간마다 소단원 하나(보통 2–3강)씩 배치해요. 아직은 하루 2강으로 계산 중.'}
+                  : '소단원 미지정 · 하루 2강 기준'}
             </p>
           )}
           {c.track === 'sci' && unitMode && <UnitPaste c={c} onDone={() => setUnitMode(false)} />}
           {c.selective && (
             <p className="tiny muted" style={{ marginTop: 6 }}>
               {probMode
-                ? '문풀 강(본책 문제 풀고 틀린 것만 해설 보는 강)을 누르세요. 아래 점이 생기고, 계획·완강에는 그대로 들어가요.'
+                ? '문풀 강 선택(점으로 표시 · 완강 계산 포함)'
                 : `${c.selective}${Object.keys(prog?.prob ?? {}).length ? ` · 문풀 강 ${Object.keys(prog!.prob!).length}개 표시됨` : ''}`}
             </p>
           )}
@@ -266,13 +266,13 @@ function BulkInput() {
         if (site !== (p.sitePercent ?? null)) { p.sitePercent = site; p.siteCheckedAt = new Date().toISOString(); p.siteSource = 'manual'; }
       }
     });
-    toast('진도를 저장했어요.');
+    toast('진도 저장됨');
   };
 
   return (
     <section className="section">
       <p className="small muted">
-        메가스터디 진도율은 끝까지 본 강의만 세서 실제보다 낮게 나옵니다(예: J&B 23강인데 24%). 사이트 %와 앱 강 수가 다르면 둘 다 보여 드리니 맞는 쪽을 고르세요.
+        메가 진도율은 끝까지 본 강의만 집계 · 앱과 다르면 맞는 쪽 선택
       </p>
       <div className="card flush table-wrap">
         <table className="table">
@@ -343,10 +343,10 @@ function UnitPaste({ c, onDone }: { c: Course; onDone: () => void }) {
       <label className="field">또는 사이트 강의 목록을 통째로 붙여 넣기
         <textarea className="input" style={{ minHeight: 100 }} value={text} onChange={(e) => setText(e.target.value)} placeholder={'24강 [개념편] ...\n25강 [개념편] ...\n26강 [문제편] ...'} />
       </label>
-      {text && <p className="small">{found.length ? `소단원 끝 ${found.length}개 찾음: ${found.join(', ')}강` : '[문제편] 강을 찾지 못했어요.'}</p>}
+      {text && <p className="small">{found.length ? `소단원 끝 ${found.length}개 찾음: ${found.join(', ')}강` : '[문제편] 강 없음'}</p>}
       <div className="row"><button className="btn small" disabled={!found.length} onClick={() => {
         update((d) => { const x = d.courses.find((y) => y.id === c.id)!; x.unitEnds = found; });
-        toast('소단원을 나눴어요. 계획표 → 자동 재배치를 누르면 반영됩니다.'); onDone();
+        toast('소단원 저장됨 · 계획표에서 자동 재배치 필요'); onDone();
       }}>이대로 나누기</button></div>
     </div>
   );
@@ -376,8 +376,8 @@ function DeadlineSheet({ c, onClose }: { c: Course; onClose: () => void }) {
     <Sheet title={shortName(c)} onClose={onClose}>
       <div className="stack" style={{ gap: 14 }}>
         <p>
-          <span className="strong">{fmtMD(target)}까지</span> 끝내는 게 목표예요.{' '}
-          {finish === 'done' ? '이미 완강했어요.' : finish === 'overflow' ? '지금 계획으로는 3/24 안에 못 끝나요.' : typeof finish === 'string' && finish.length === 10 ? `지금 계획대로면 ${fmtMD(finish)}에 끝나요${late ? ` — ${Math.round((new Date(finish).getTime() - new Date(target).getTime()) / 86400000)}일 늦어요.` : '.'}` : ''}
+          <span className="strong">{fmtMD(target)}까지</span> 목표{' · '}
+          {finish === 'done' ? '완강' : finish === 'overflow' ? '3/24 전 완강 불가' : typeof finish === 'string' && finish.length === 10 ? `예상 완강 ${fmtMD(finish)}${late ? ` · ${Math.round((new Date(finish).getTime() - new Date(target).getTime()) / 86400000)}일 늦음` : ''}` : ''}
         </p>
         <div className="row">
           <button className="icon-btn" aria-label="이전 달" onClick={() => setMonth((m) => shiftMonth(m, -1))}><Icon name="chev-l" /></button>

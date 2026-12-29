@@ -105,14 +105,14 @@ export function onLocalChange(s: AppState) {
 const fbmod = () => import('./fb');
 function need(): FbConfig {
   const c = getFbConfig();
-  if (!c) throw new Error('Firebase 설정이 아직 없어요. 아래에 붙여 넣어 주세요.');
+  if (!c) throw new Error('Firebase 설정 없음 · 아래에 붙여 넣기');
   return c;
 }
 function errText(e: unknown): string {
   const m = (e as { code?: string; message?: string });
   if (m?.code === 'unavailable' || !navigator.onLine) return 'offline';
-  if (m?.code === 'permission-denied') return 'Firebase 보안 규칙이 막고 있어요. 안내대로 규칙을 붙여 넣었는지 확인해 주세요.';
-  if (m?.code === 'not-found' || /database .* does not exist|NOT_FOUND/i.test(m?.message ?? '')) return 'Firestore 데이터베이스가 아직 없어요. Firebase 콘솔에서 Firestore Database를 만들어 주세요.';
+  if (m?.code === 'permission-denied') return 'Firebase 보안 규칙 차단 · 규칙 확인 필요';
+  if (m?.code === 'not-found' || /database .* does not exist|NOT_FOUND/i.test(m?.message ?? '')) return 'Firestore 데이터베이스 없음 · Firebase 콘솔에서 생성 필요';
   return m?.message ?? String(e);
 }
 function fail(e: unknown) {
@@ -155,7 +155,7 @@ function wipeLocal(msg: string) {
   localStorage.setItem(CUT_KEY, msg);
   location.reload();
 }
-const MOVED_MSG = '동기화 코드가 바뀌어서 이 기기의 연결이 끊겼어요. 새 코드로 다시 연결해 주세요.';
+const MOVED_MSG = '동기화 코드 변경으로 연결 끊김 · 새 코드로 재연결 필요';
 
 /** 이 기기에 저장된 변경을 모두 올릴 때까지 기다린다 */
 async function flush(): Promise<void> {
@@ -166,12 +166,12 @@ async function flush(): Promise<void> {
     if (snap.status === 'offline' || snap.status === 'error') break;
     await new Promise((r) => setTimeout(r, 150));
   }
-  if (!cfg || localDirty() || snap.status !== 'ok') throw new Error('인터넷 연결을 확인하고 다시 눌러 주세요.');
+  if (!cfg || localDirty() || snap.status !== 'ok') throw new Error('인터넷 연결 확인 후 재시도');
 }
 
 /** 모든 연결을 끊고 새 코드로 옮긴다. 옛 코드 자리는 비워서 더는 읽을 수 없게 한다. 돌려주는 값: 옛 자리를 비웠는지 */
 export async function rotateCode(wipe = false): Promise<boolean> {
-  if (!cfg || !sid || !getState || !applyState) throw new Error('동기화가 꺼져 있어요.');
+  if (!cfg || !sid || !getState || !applyState) throw new Error('동기화 꺼짐');
   await flush();
   const fb = await fbmod();
   const old = { sid, iid, rev: cfg.rev };
@@ -180,7 +180,7 @@ export async function rotateCode(wipe = false): Promise<boolean> {
   next.devices = { [snap.device]: { ...(next.devices?.[snap.device]?.name ? { name: next.devices[snap.device].name } : {}), joinedAt: now, lastSeen: now } };
   const body = JSON.stringify(next);
   const r = await withTimeout(fb.pushSpace(need(), await spaceIdOf(code), 0, body, snap.device));
-  if (!r.ok) throw new Error('새 코드를 만들지 못했어요. 다시 눌러 주세요.');
+  if (!r.ok) throw new Error('새 코드 생성 실패 · 재시도 필요');
   stopWatch();
   cfg = { code, rev: r.rev }; saveCfg(); saveBase(body);
   await ids(code);
@@ -230,20 +230,20 @@ async function push(): Promise<void> {
 async function mergeIn(rev: number, data: string, device: string | null, fromConflict = false) {
   if (!cfg || !getState) return;
   let parsed: unknown;
-  try { parsed = JSON.parse(data); } catch { throw new Error('서버 데이터를 읽지 못했어요.'); }
+  try { parsed = JSON.parse(data); } catch { throw new Error('서버 데이터 읽기 실패'); }
   if (isMoved(parsed)) {
-    if ((parsed as { wipe?: boolean }).wipe === true) wipeLocal('다른 기기에서 연결을 끊고 이 기기의 기록을 지웠어요. 다시 쓰려면 새 QR로 연결해 주세요.');
+    if ((parsed as { wipe?: boolean }).wipe === true) wipeLocal('다른 기기에서 연결 해제 · 이 기기 기록 삭제됨 · 새 QR로 재연결 가능');
     else cutOff(MOVED_MSG);
     return;
   }
   const remote = normalizeState(parsed);
-  if (!remote) throw new Error('서버 데이터 형식이 맞지 않아요.');
+  if (!remote) throw new Error('서버 데이터 형식 오류');
   const kick = remote.devices?.[snap.device]?.kicked;
   if (kick && kick !== cfg.seenKick) {
     // 끊긴 것을 다른 기기 목록에 알리고 끝낸다(실패해도 연결은 끊음)
     const at = sid;
     const bye = structuredClone(remote); bye.devices![snap.device].left = Date.now();
-    cutOff('다른 기기에서 이 기기의 연결을 끊었어요. 이 기기에 있던 기록은 그대로 남아 있어요.');
+    cutOff('다른 기기에서 연결 해제됨 · 이 기기 기록은 유지');
     if (at) void fbmod().then((fb) => fb.pushSpace(need(), at, rev, JSON.stringify(bye), snap.device)).catch(() => {});
     return;
   }
@@ -252,7 +252,7 @@ async function mergeIn(rev: number, data: string, device: string | null, fromCon
     const same = deepEqual({ ...remote, devices: null }, { ...getState(), devices: null }); // 접속 시각만 바뀐 건 알리지 않음
     applyRemote(remote);
     done(device);
-    if (device !== snap.device && !same) notify?.(`${deviceName(device) || '다른 기기'}의 변경을 받았어요.`);
+    if (device !== snap.device && !same) notify?.(`${deviceName(device) || '다른 기기'} 변경 반영됨`);
     return;
   }
   const cur = getState();
@@ -261,7 +261,7 @@ async function mergeIn(rev: number, data: string, device: string | null, fromCon
   applyRemote(merged);
   if (!deepEqual(merged, remote)) { saveBase(JSON.stringify(remote)); again = true; }
   done(device);
-  if (fromConflict || device !== snap.device) notify?.(`${deviceName(device) || '다른 기기'}에서 바꾼 내용과 합쳤어요.`);
+  if (fromConflict || device !== snap.device) notify?.(`${deviceName(device) || '다른 기기'} 변경과 병합됨`);
   if (again) { again = false; window.setTimeout(() => void push(), 50); }
 }
 
@@ -320,7 +320,7 @@ export async function applyInboxDoc(it: InboxDoc, status: 'applied' | 'ignored' 
       applyState(next);
       notify?.(msg);
     } catch (e) {
-      notify?.(`받은 항목을 반영하지 못했어요: ${(e as Error).message}`);
+      notify?.(`받은 항목 반영 실패: ${(e as Error).message}`);
       await fb.markInbox(need(), iid, it.id, 'error').catch(() => {});
       return;
     }
@@ -341,14 +341,14 @@ export async function startNew(): Promise<string> {
   await ids(code);
   set({ enabled: true, code, status: 'syncing', error: null });
   await push();
-  if (snap.status !== 'ok') { const err = snap.error ?? '인터넷 연결을 확인해 주세요.'; stopLocal(); throw new Error(err); }
+  if (snap.status !== 'ok') { const err = snap.error ?? '인터넷 연결 확인'; stopLocal(); throw new Error(err); }
   void watch();
   return code;
 }
 
 /** 서버가 응답이 없을 때 버튼이 멈춘 것처럼 보이지 않게 */
 function withTimeout<T>(p: Promise<T>, ms = 15000): Promise<T> {
-  return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('서버가 응답하지 않아요. 인터넷 연결을 확인하고 다시 눌러 주세요.')), ms))]);
+  return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('서버 응답 없음 · 인터넷 확인 후 재시도')), ms))]);
 }
 
 /** 코드 칸에 코드 또는 연결 링크(QR 내용)를 넣어도 되게: { code, fb } */
@@ -371,18 +371,18 @@ export async function peek(code: string, fbc?: FbConfig | null): Promise<{ rev: 
     return d ? { rev: d.rev, device: d.device } : null;
   } catch (e) {
     const t = errText(e);
-    throw new Error(t === 'offline' ? '인터넷에 연결되어 있지 않아요.' : t);
+    throw new Error(t === 'offline' ? '인터넷 연결 없음' : t);
   }
 }
 
 export async function join(code: string): Promise<void> {
   const fb = await fbmod();
   const sp = await spaceIdOf(code);
-  const d = await withTimeout(fb.readSpace(need(), sp)).catch((e) => { const t = errText(e); throw new Error(t === 'offline' ? '인터넷에 연결되어 있지 않아요.' : t); });
+  const d = await withTimeout(fb.readSpace(need(), sp)).catch((e) => { const t = errText(e); throw new Error(t === 'offline' ? '인터넷 연결 없음' : t); });
   const parsed: unknown = d && JSON.parse(d.data);
-  if (isMoved(parsed)) throw new Error('바뀌기 전의 옛 코드예요. 연결된 기기의 설정에서 새 QR이나 새 코드를 확인해 주세요.');
+  if (isMoved(parsed)) throw new Error('옛 코드 · 연결된 기기에서 새 코드 확인');
   const remote = d && normalizeState(parsed);
-  if (!d || !remote) throw new Error('이 코드로 저장된 데이터가 없어요. 코드를 다시 확인해 주세요.');
+  if (!d || !remote) throw new Error('데이터 없음 · 코드 확인');
   cfg = { code, rev: d.rev, seenKick: remote.devices?.[snap.device]?.kicked };
   saveCfg();
   await ids(code);
@@ -418,7 +418,7 @@ export async function disconnect(): Promise<void> {
 let started = false;
 async function start() {
   if (!cfg || !getState) return;
-  if (!getFbConfig()) { set({ status: 'error', error: 'Firebase 설정이 없어요.' }); return; }
+  if (!getFbConfig()) { set({ status: 'error', error: 'Firebase 설정 없음' }); return; }
   await ids(cfg.code);
   void watch();
   void syncNow();
@@ -435,7 +435,7 @@ async function start() {
 // ---------- 앱 수정 요청 ----------
 export type { RequestDoc } from './fb';
 export async function sendAppRequest(text: string) {
-  if (!iid) throw new Error('기기 간 동기화를 먼저 켜 주세요.');
+  if (!iid) throw new Error('기기 간 동기화 켜기 필요');
   const fb = await fbmod();
   await fb.sendRequest(need(), iid, text.trim(), deviceName(deviceId()));
 }

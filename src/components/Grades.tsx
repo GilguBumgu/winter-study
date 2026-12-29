@@ -32,7 +32,7 @@ export function GradesSection() {
       </div>
 
       {tab === 'school' && (grades.length === 0
-        ? <div className="card"><p className="muted small">아직 넣은 내신이 없어요. 과목마다 학점과 등급을 넣으면 평균을 계산해 줘요.</p></div>
+        ? <div className="card"><p className="muted small">내신 없음</p></div>
         : (
           <>
             <div className="card kv-row">
@@ -44,7 +44,7 @@ export function GradesSection() {
               <div>
                 <p className="small muted">국·수·영·사·과 평균</p>
                 <p className="display num" style={{ fontSize: 30 }}>{f2(avgGrade(grades.filter(isCore)))}</p>
-                <p className="small muted">등급 없는 과목은 빠져요</p>
+                <p className="small muted">등급 없는 과목 제외</p>
               </div>
             </div>
             {terms.map((t) => {
@@ -66,7 +66,7 @@ export function GradesSection() {
         ))}
 
       {tab === 'mock' && (mocks.length === 0
-        ? <div className="card"><p className="muted small">아직 넣은 모의고사가 없어요. 본 과목만 골라서 넣어도 돼요.</p></div>
+        ? <div className="card"><p className="muted small">모의고사 없음</p></div>
         : (
           <div className="card flush table-wrap">
             <table className="table">
@@ -105,10 +105,10 @@ function GradeSheet({ grade, lastTerm, onClose }: { grade: SchoolGrade | null; l
   const [ach, setAch] = useState<string>(grade?.achieve ?? '');
   const save = (more: boolean) => {
     const name = subject.trim(); const cr = Number(credits);
-    if (!name) { toast('과목 이름을 적어 주세요.'); return; }
-    if (!(cr > 0 && cr <= 10)) { toast('학점은 1–10 사이로 넣어 주세요.'); return; }
-    if (!rank && !ach) { toast('등급이나 성취도 중 하나는 골라 주세요.'); return; }
-    if ((state.grades ?? []).some((g) => g.id !== grade?.id && g.term === term && g.subject === name)) { toast('이 학기에 같은 과목이 이미 있어요.'); return; }
+    if (!name) { toast('과목 이름 입력 필요'); return; }
+    if (!(cr > 0 && cr <= 10)) { toast('학점은 1–10'); return; }
+    if (!rank && !ach) { toast('등급 또는 성취도 선택 필요'); return; }
+    if ((state.grades ?? []).some((g) => g.id !== grade?.id && g.term === term && g.subject === name)) { toast('같은 학기에 같은 과목 있음'); return; }
     const v: SchoolGrade = {
       id: grade?.id ?? uid('g'), term, subject: name, group: group || guessGroup(name), credits: cr,
       ...(kind && kind !== guessKind(name) ? { kind } : {}),
@@ -119,7 +119,7 @@ function GradeSheet({ grade, lastTerm, onClose }: { grade: SchoolGrade | null; l
       const i = xs.findIndex((g) => g.id === v.id);
       if (i >= 0) xs[i] = v; else xs.push(v);
     });
-    toast(grade ? '고쳤어요.' : `${name} 추가했어요.`);
+    toast(grade ? '수정됨' : `${name} 추가됨`);
     if (more) { setSubject(''); setGroup(''); setKind(''); setRank(''); setAch(''); } else onClose();
   };
   return (
@@ -137,7 +137,7 @@ function GradeSheet({ grade, lastTerm, onClose }: { grade: SchoolGrade | null; l
         <div className="row wrap">
           <button className="btn" type="submit">{grade ? '저장' : '저장하고 하나 더'}</button>
           {!grade && <button type="button" className="btn quiet" onClick={() => save(false)}>저장하고 닫기</button>}
-          {grade && <button type="button" className="btn quiet" onClick={() => { update((d) => { d.grades = (d.grades ?? []).filter((g) => g.id !== grade.id); }); toast('지웠어요.'); onClose(); }}><Icon name="trash" />삭제</button>}
+          {grade && <button type="button" className="btn quiet" onClick={() => { update((d) => { d.grades = (d.grades ?? []).filter((g) => g.id !== grade.id); }); toast('삭제됨'); onClose(); }}><Icon name="trash" />삭제</button>}
         </div>
       </form>
     </Sheet>
@@ -151,25 +151,25 @@ function MockSheet({ mock, onClose }: { mock: MockScore | null; onClose: () => v
   const [val, setVal] = useState<Record<string, { raw: string; grade: string; pct: string }>>(() =>
     Object.fromEntries(MOCK_SUBJECTS.map((s) => [s.id, { raw: String(mock?.scores[s.id]?.raw ?? ''), grade: String(mock?.scores[s.id]?.grade ?? ''), pct: String(mock?.scores[s.id]?.pct ?? '') }])));
   const save = () => {
-    if (!name.trim() || !date) { toast('시험 이름과 날짜를 적어 주세요.'); return; }
+    if (!name.trim() || !date) { toast('시험 이름·날짜 입력 필요'); return; }
     const scores: MockScore['scores'] = {};
     for (const s of MOCK_SUBJECTS) {
       const { raw, grade, pct } = val[s.id];
       if (raw === '' && grade === '' && pct === '') continue;
       const r = Number(raw);
-      if (raw !== '' && !(r >= 0 && r <= s.max)) { toast(`${s.label} 원점수는 0–${s.max}점이에요.`); return; }
+      if (raw !== '' && !(r >= 0 && r <= s.max)) { toast(`${s.label} 원점수는 0–${s.max}점`); return; }
       const p = Number(pct);
-      if (pct !== '' && !(p >= 0 && p <= 100)) { toast(`${s.label} 백분위는 0–100이에요.`); return; }
+      if (pct !== '' && !(p >= 0 && p <= 100)) { toast(`${s.label} 백분위는 0–100`); return; }
       scores[s.id as MockSubject] = { ...(raw !== '' ? { raw: r } : {}), ...(grade !== '' ? { grade: Number(grade) } : {}), ...(pct !== '' ? { pct: p } : {}) };
     }
-    if (!Object.keys(scores).length) { toast('한 과목 이상 넣어 주세요.'); return; }
+    if (!Object.keys(scores).length) { toast('한 과목 이상 입력 필요'); return; }
     const v: MockScore = { id: mock?.id ?? uid('m'), name: name.trim(), date, scores };
     update((d) => {
       const xs = (d.mocks ??= []);
       const i = xs.findIndex((m) => m.id === v.id);
       if (i >= 0) xs[i] = v; else xs.push(v);
     });
-    toast(mock ? '고쳤어요.' : '추가했어요.'); onClose();
+    toast(mock ? '수정됨' : '추가됨'); onClose();
   };
   const set = (id: string, k: 'raw' | 'grade' | 'pct', x: string) => setVal((v) => ({ ...v, [id]: { ...v[id], [k]: x } }));
   return (
@@ -189,7 +189,7 @@ function MockSheet({ mock, onClose }: { mock: MockScore | null; onClose: () => v
         </div>
         <div className="row wrap">
           <button className="btn" type="submit">저장</button>
-          {mock && <button type="button" className="btn quiet" onClick={() => { update((d) => { d.mocks = (d.mocks ?? []).filter((m) => m.id !== mock.id); }); toast('지웠어요.'); onClose(); }}><Icon name="trash" />삭제</button>}
+          {mock && <button type="button" className="btn quiet" onClick={() => { update((d) => { d.mocks = (d.mocks ?? []).filter((m) => m.id !== mock.id); }); toast('삭제됨'); onClose(); }}><Icon name="trash" />삭제</button>}
         </div>
       </form>
     </Sheet>
@@ -203,14 +203,14 @@ function PasteSheet({ onClose }: { onClose: () => void }) {
   const save = () => {
     if (!r.ok.length || r.bad.length) return;
     update((d) => { d.grades = mergeGrades(d.grades ?? [], r.ok, () => uid('g')); });
-    toast(`${r.ok.length}과목 넣었어요.`); onClose();
+    toast(`${r.ok.length}과목 추가됨`); onClose();
   };
   return (
     <Sheet title="내신 한 번에 붙여넣기" onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <p className="small muted">한 줄에 한 과목씩 학기, 과목, 학점, 등급, 성취도 순서로 넣어요. 등급이 없는 과목은 -로 적어요. 같은 학기의 같은 과목은 새 값으로 바뀌어요.</p>
+        <p className="small muted">한 줄에 한 과목: 학기, 과목, 학점, 등급, 성취도 · 없는 값은 - · 같은 과목은 덮어씀</p>
         <label className="field">성적<textarea className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={'1-1, 공통국어1, 4, 2, A\n1-1, 체육1, 2, -, A'} /></label>
-        {text.trim() && <p className="small" role="status">{r.bad.length ? `${r.bad[0].line}번째 줄을 읽지 못했어요: ${r.bad[0].text}` : `${r.ok.length}과목을 읽었어요.`}</p>}
+        {text.trim() && <p className="small" role="status">{r.bad.length ? `${r.bad[0].line}번째 줄 오류: ${r.bad[0].text}` : `${r.ok.length}과목 인식`}</p>}
         <div className="row wrap"><button className="btn" type="submit" disabled={!r.ok.length || r.bad.length > 0}>넣기</button></div>
       </form>
     </Sheet>
@@ -224,14 +224,14 @@ function MockPasteSheet({ onClose }: { onClose: () => void }) {
   const save = () => {
     if (!r.ok.length || r.bad.length) return;
     update((d) => { d.mocks = mergeMocks(d.mocks ?? [], r.ok, () => uid('m')); });
-    toast(`시험 ${r.ok.length}개 넣었어요.`); onClose();
+    toast(`시험 ${r.ok.length}개 추가됨`); onClose();
   };
   return (
     <Sheet title="모의고사 한 번에 붙여넣기" onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); save(); }}>
-        <p className="small muted">한 줄에 시험 하나씩 날짜, 이름을 적고 과목마다 원점수, 등급, 백분위를 띄어서 넣어요. 모르는 값은 -로 적어요. 같은 날짜의 시험은 새 값으로 바뀌어요.</p>
+        <p className="small muted">한 줄에 시험 하나: 날짜, 이름, 과목별 원점수 등급 백분위 · 없는 값은 - · 같은 날짜는 덮어씀</p>
         <label className="field">성적<textarea className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={'2026-03-26, 고2 3월, 국 90 1 97, 수 88 1 96, 영 92 1'} /></label>
-        {text.trim() && <p className="small" role="status">{r.bad.length ? `${r.bad[0].line}번째 줄을 읽지 못했어요: ${r.bad[0].text}` : `시험 ${r.ok.length}개를 읽었어요.`}</p>}
+        {text.trim() && <p className="small" role="status">{r.bad.length ? `${r.bad[0].line}번째 줄 오류: ${r.bad[0].text}` : `시험 ${r.ok.length}개 인식`}</p>}
         <div className="row wrap"><button className="btn" type="submit" disabled={!r.ok.length || r.bad.length > 0}>넣기</button></div>
       </form>
     </Sheet>

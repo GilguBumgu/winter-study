@@ -25,7 +25,7 @@ export default function StudyTime() {
       <div className="page-head">
         <div>
           <h1>공부시간</h1>
-          <p>과목을 누르면 바로 측정. 새벽 5시 전 기록은 전날로 셉니다. 새로고침하거나 앱을 닫아도 이어집니다.</p>
+          
         </div>
       </div>
 
@@ -41,7 +41,7 @@ export default function StudyTime() {
           </div>
         </div>
         <div className="card"><DayTimeline day={day} /></div>
-        <p className="tiny muted">막대를 누르면 메모·강 번호를 보고 시간을 고치거나 지울 수 있어요(잘못 켜 둔 기록 정리용).</p>
+        <p className="tiny muted">막대를 누르면 수정·삭제</p>
       </section>
 
       <section className="section" aria-label="이번 주">
@@ -54,7 +54,7 @@ export default function StudyTime() {
       <section className="section" aria-label="과목 비율">
         <div className="section-head"><h2>과목 비율 <span className="muted small" style={{ fontFamily: 'var(--font-body)', fontWeight: 400 }}>이번 주</span></h2></div>
         <div className="card stack" style={{ gap: 14 }}>
-          {subjTotal === 0 ? <p className="muted small">아직 기록이 없어요.</p> : SUBJECTS.map((s) => ({ s, m: bySubj[s.id] })).sort((a, b) => b.m - a.m).map(({ s, m }) => (
+          {subjTotal === 0 ? <p className="muted small">기록 없음</p> : SUBJECTS.map((s) => ({ s, m: bySubj[s.id] })).sort((a, b) => b.m - a.m).map(({ s, m }) => (
             <div key={s.id} className="subj-ratio">
               <span className="strong small">{s.name}</span>
               <div className="bar thick" role="progressbar" aria-label={`${s.name} 비율`} aria-valuenow={Math.round((m / subjTotal) * 100)} aria-valuemin={0} aria-valuemax={100}>
@@ -131,7 +131,7 @@ function VocabLog() {
       <div className="card stack" style={{ gap: 14 }}>
         <div className="row" style={{ gap: 12 }}>
           <Check on={isDone(today)} label="오늘 영어 단어 했음" onToggle={() => update((d) => setBlockDone(d, today, 'vocab', !isDone(today)))} />
-          <span className="strong">{isDone(today) ? '오늘 단어 했어요' : '오늘 단어 아직'}</span>
+          <span className="strong">{isDone(today) ? '오늘 단어 완료' : '오늘 단어 미완료'}</span>
           <span className="spacer" />
           {streak > 1 && <span className="small muted num">{streak}일 연속</span>}
         </div>

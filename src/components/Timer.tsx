@@ -44,7 +44,7 @@ export function TimerPanel() {
     let m = 0;
     update((d) => { m = stopTimer(d); });
     if (t?.courseId && t.lecture) setAsked({ courseId: t.courseId, lecture: t.lecture });
-    toast(m >= 1 ? `${SUBJECT_NAME[t!.subject]} ${fmtDuration(m)} 기록했어요.` : '1분이 안 돼서 짧게만 남겼어요.');
+    toast(m >= 1 ? `${SUBJECT_NAME[t!.subject]} ${fmtDuration(m)} 기록됨` : '1분 미만 기록');
   };
 
   return (
@@ -65,7 +65,7 @@ export function TimerPanel() {
       {timer?.autoPaused && (
         <div className="notice" role="status">
           <Icon name="alert" />
-          <p className="small">화면을 {Math.round(timer.autoPaused.awayMs / 60000)}분 벗어나서 {minToHM(new Date(timer.autoPaused.at).getHours() * 60 + new Date(timer.autoPaused.at).getMinutes())}에 멈췄어요. 떠나 있던 시간은 빠졌어요.</p>
+          <p className="small">화면 이탈 {Math.round(timer.autoPaused.awayMs / 60000)}분 · {minToHM(new Date(timer.autoPaused.at).getHours() * 60 + new Date(timer.autoPaused.at).getMinutes())}에 정지 · 이탈 시간 제외</p>
           <button className="btn small" onClick={() => update((d) => resumeTimer(d))}>다시 시작</button>
         </div>
       )}
@@ -74,7 +74,7 @@ export function TimerPanel() {
         <div>
           <p className="tiny muted">{subj ? `지금 ${SUBJECT_NAME[subj]}` : '지금 과목'}</p>
           <p className="display num timer-big" aria-live="off">{fmtClock(elapsed)}</p>
-          <p className="small muted">{timer ? (timer.runningSince ? (timer.memo ? `${timer.memo} 듣는 중` : '기록 중') : '일시정지 · 15초 안에 다시 누르면 집중이 이어져요') : '과목을 누르면 바로 시작돼요'}</p>
+          <p className="small muted">{timer ? (timer.runningSince ? (timer.memo ? `${timer.memo} 듣는 중` : '기록 중') : '일시정지 · 15초 내 재개 시 집중 유지') : '과목 선택 시 시작'}</p>
         </div>
         <dl className="kv">
           <div><dt>오늘 총</dt><dd className="num">{fmtClock(todayMs)}</dd></div>
@@ -105,8 +105,8 @@ export function TimerPanel() {
 
       {asked && (
         <div className="notice">
-          <p className="small"><span className="strong">{shortName(state.courses.find((c) => c.id === asked.courseId))} {asked.lecture}강</span> 다 들었나요?</p>
-          <button className="btn small" onClick={() => { update((d) => { if (!d.progress[asked.courseId]?.done[asked.lecture]) toggleLecture(d, asked.courseId, asked.lecture, today); }); setAsked(null); toast('진도에 체크했어요.'); }}>완료 체크</button>
+          <p className="small"><span className="strong">{shortName(state.courses.find((c) => c.id === asked.courseId))} {asked.lecture}강</span> 완료?</p>
+          <button className="btn small" onClick={() => { update((d) => { if (!d.progress[asked.courseId]?.done[asked.lecture]) toggleLecture(d, asked.courseId, asked.lecture, today); }); setAsked(null); toast('진도 체크됨'); }}>완료 체크</button>
           <button className="btn small quiet" onClick={() => setAsked(null)}>아직</button>
         </div>
       )}
@@ -134,7 +134,7 @@ function LecturePicker({ subject, value, onChange }: {
           <input className="input num" type="number" inputMode="numeric" min={1} value={value.lecture} onChange={(e) => onChange({ ...value, lecture: Math.max(1, Number(e.target.value) || 1) })} />
         </label>
       )}
-      {value && <p className="tiny muted" style={{ flexBasis: '100%' }}>인강을 고르면 다른 앱에서 강의를 봐도 자동 일시정지하지 않아요.</p>}
+      {value && <p className="tiny muted" style={{ flexBasis: '100%' }}>인강 선택 시 자동 일시정지 안 함</p>}
     </div>
   );
 }
@@ -157,8 +157,8 @@ export function NoiseButton() {
   const addFile = async (f: File | undefined) => {
     if (!f) return;
     setBusy(true);
-    try { const it = await addSoundFile(f); toast('넣었어요. 이 기기에만 저장돼요.'); void playFile(it.id); }
-    catch (e) { toast(e instanceof Error ? e.message : '파일을 넣지 못했어요.'); }
+    try { const it = await addSoundFile(f); toast('추가됨 · 이 기기에만 저장'); void playFile(it.id); }
+    catch (e) { toast(e instanceof Error ? e.message : '파일 추가 실패'); }
     finally { setBusy(false); }
   };
   // 기본으로 넣어 둔 영상 이름을 한 번 받아 오기
@@ -172,7 +172,7 @@ export function NoiseButton() {
   }, [open]);
   const add = async () => {
     const id = parseYtId(link);
-    if (!id) { toast('유튜브 주소를 확인해 주세요.'); return; }
+    if (!id) { toast('유튜브 주소 오류'); return; }
     if (list.some((x) => x.id === id)) { playYt(id); setLink(''); return; }
     saveYtSounds([...list, { id, title: '유튜브 소리' }]);
     setLink('');
@@ -196,7 +196,7 @@ export function NoiseButton() {
               <label className="field">볼륨
                 <input type="range" min={0} max={1} step={0.05} value={n.volume} onChange={(e) => setNoiseVolume(Number(e.target.value))} />
               </label>
-              <p className="tiny muted">인터넷이 없어도 나요. 아이패드 무음 스위치가 켜져 있으면 안 들릴 수 있어요.</p>
+              <p className="tiny muted">오프라인 재생 가능 · 무음 모드 해제 필요</p>
             </div>
             <div className="stack" style={{ gap: 8 }}>
               <h3 className="small strong">내 소리 파일</h3>
@@ -216,7 +216,7 @@ export function NoiseButton() {
                 <Icon name="plus" />{busy ? '넣는 중…' : 'mp3·m4a·mp4 파일 넣기'}
                 <input type="file" accept="audio/*,video/mp4,.mp3,.m4a,.mp4,.aac,.wav" disabled={busy} onChange={(e) => { void addFile(e.target.files?.[0]); e.target.value = ''; }} />
               </label>
-              <p className="tiny muted">이 기기 안에만 저장돼서 인터넷 없이도 나고, 다른 기기로는 넘어가지 않아요. 볼륨 막대가 적용돼요.</p>
+              <p className="tiny muted">이 기기에만 저장 · 오프라인 재생 가능</p>
             </div>
             <div className="stack" style={{ gap: 8 }}>
               <h3 className="small strong">유튜브</h3>
@@ -229,13 +229,13 @@ export function NoiseButton() {
                     <button className="icon-btn" aria-label={`${x.title} 목록에서 빼기`} onClick={() => { if (n.yt === x.id) stopNoise(); saveYtSounds(list.filter((y) => y.id !== x.id)); bump((v) => v + 1); }}><Icon name="trash" /></button>
                   </div>
                 ))}
-                {list.length === 0 && <p className="muted small" style={{ padding: '14px 20px' }}>저장한 영상이 없어요.</p>}
+                {list.length === 0 && <p className="muted small" style={{ padding: '14px 20px' }}>저장한 영상 없음</p>}
               </div>
               <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); void add(); }}>
                 <input className="input" style={{ flex: 1, minWidth: 0 }} value={link} onChange={(e) => setLink(e.target.value)} placeholder="유튜브 링크 붙여 넣기" aria-label="유튜브 링크" inputMode="url" />
                 <button className="btn" type="submit"><Icon name="plus" />추가</button>
               </form>
-              <p className="tiny muted">유튜브 소리는 인터넷이 필요하고, 화면 아래 작은 플레이어로 재생돼요. 볼륨은 플레이어와 기기 버튼으로 맞춰 주세요. 소리가 안 나면 플레이어의 재생 버튼을 한 번 눌러 주세요.</p>
+              <p className="tiny muted">인터넷 필요 · 볼륨은 플레이어에서 조절 · 무음 시 플레이어 재생 버튼 누르기</p>
             </div>
             {playing && <button className="btn quiet" onClick={() => stopNoise()}>끄기</button>}
           </div>
@@ -306,7 +306,7 @@ export function DeskMode({ onClose }: { onClose: () => void }) {
     <div className="desk" role="dialog" aria-modal="true" aria-label="탁상모드. 탭하면 일시정지·재개, 길게 누르면 종료"
       onPointerDown={down} onPointerUp={up} onPointerCancel={() => window.clearTimeout(press.current)} onContextMenu={(e) => e.preventDefault()}>
       <div className="desk-inner" style={{ transform: `translate(${off.x}px, ${off.y}px)` }}>
-        <p className="desk-subj">{t ? `${SUBJECT_NAME[t.subject]}${t.memo ? ` · ${t.memo}` : ''}` : '타이머가 꺼져 있어요'}</p>
+        <p className="desk-subj">{t ? `${SUBJECT_NAME[t.subject]}${t.memo ? ` · ${t.memo}` : ''}` : '타이머 꺼짐'}</p>
         <p className="desk-clock num">{fmtClock(timerElapsedMs(state, now))}</p>
         <p className="desk-hint">{t?.runningSince ? '탭하면 일시정지 · 길게 누르면 나가기' : t ? '일시정지됨 · 탭하면 계속' : '길게 누르면 나가기'}</p>
       </div>
@@ -323,12 +323,12 @@ export function LongSessionGuard() {
   if (now - t.runningSince < state.settings.longSessionWarnHours * 3600_000 || t.warnDismissed === t.runningSince) return null;
   const seen = t.lastSeen ?? t.runningSince;
   return (
-    <Sheet title="타이머 켜 두고 잠드셨나요?" onClose={() => update((d) => { if (d.timer) d.timer.warnDismissed = d.timer.runningSince ?? undefined; })}>
+    <Sheet title="타이머 장시간 작동" onClose={() => update((d) => { if (d.timer) d.timer.warnDismissed = d.timer.runningSince ?? undefined; })}>
       <div className="stack" style={{ gap: 16 }}>
-        <p>{SUBJECT_NAME[t.subject]} 타이머가 {Math.floor((now - t.runningSince) / 3600_000)}시간 넘게 쉬지 않고 돌았어요. 마지막으로 화면을 본 건 {minToHM(new Date(seen).getHours() * 60 + new Date(seen).getMinutes())}이에요.</p>
+        <p>{SUBJECT_NAME[t.subject]} 타이머가 {Math.floor((now - t.runningSince) / 3600_000)}시간 이상 연속 작동 · 마지막 화면 확인 {minToHM(new Date(seen).getHours() * 60 + new Date(seen).getMinutes())}</p>
         <div className="row wrap">
-          <button className="btn" onClick={() => { update((d) => { endAtLastSeen(d); }); toast(`${minToHM(new Date(seen).getHours() * 60 + new Date(seen).getMinutes())}까지만 기록하고 끝냈어요.`); }}>네, 그때 끝낼게요</button>
-          <button className="btn quiet" onClick={() => update((d) => { if (d.timer) d.timer.warnDismissed = d.timer.runningSince ?? undefined; })}>아니요, 계속 공부 중</button>
+          <button className="btn" onClick={() => { update((d) => { endAtLastSeen(d); }); toast(`${minToHM(new Date(seen).getHours() * 60 + new Date(seen).getMinutes())}까지 기록 후 종료`); }}>그 시각에 종료</button>
+          <button className="btn quiet" onClick={() => update((d) => { if (d.timer) d.timer.warnDismissed = d.timer.runningSince ?? undefined; })}>계속 공부 중</button>
         </div>
       </div>
     </Sheet>
@@ -377,7 +377,7 @@ export function DayTimeline({ day }: { day: ISODate }) {
         })}
       </div>
       {untimed.length > 0 && <p className="tiny muted">시각 없이 직접 입력: {untimed.map((s) => `${SUBJECT_NAME[s.subject]} ${fmtDuration(s.minutes)}`).join(', ')}</p>}
-      {!segs.length && !untimed.length && <p className="small muted">{fmtMDW(day)} 기록이 아직 없어요.</p>}
+      {!segs.length && !untimed.length && <p className="small muted">{fmtMDW(day)} 기록 없음</p>}
       {edit && <SessionSheet s={edit} onClose={() => setEdit(null)} />}
     </div>
   );
@@ -410,7 +410,7 @@ export function SessionSheet({ s, onClose }: { s: Session; onClose: () => void }
         x.start = st; x.end = en; x.minutes = Math.round((en - st) / 60000); x.date = studyDay(st);
       } else x.minutes = Math.max(1, Number(mins) || 0);
     });
-    toast('기록을 고쳤어요.'); onClose();
+    toast('기록 수정됨'); onClose();
   };
   return (
     <Sheet title="공부 기록 수정" onClose={onClose}>
@@ -431,7 +431,7 @@ export function SessionSheet({ s, onClose }: { s: Session; onClose: () => void }
         <label className="field">메모 · 강 번호<input className="input" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="예: 킥오프 12강" /></label>
         <div className="row wrap">
           <button className="btn" onClick={save}>저장</button>
-          <button className="btn quiet" onClick={() => { if (confirm('이 기록을 지울까요?')) { update((d) => { d.sessions = d.sessions.filter((x) => x.id !== s.id); }); toast('지웠어요.'); onClose(); } }}><Icon name="trash" />삭제</button>
+          <button className="btn quiet" onClick={() => { if (confirm('이 기록 삭제?')) { update((d) => { d.sessions = d.sessions.filter((x) => x.id !== s.id); }); toast('삭제됨'); onClose(); } }}><Icon name="trash" />삭제</button>
         </div>
       </div>
     </Sheet>
@@ -449,7 +449,7 @@ export function ManualEntry({ onDone }: { onDone?: () => void }) {
   const [memo, setMemo] = useState('');
   const add = () => {
     const minutes = (Number(h) || 0) * 60 + (Number(m) || 0);
-    if (minutes <= 0 || minutes > 16 * 60) { toast('시간을 0분보다 크고 16시간 이하로 입력해 주세요.'); return; }
+    if (minutes <= 0 || minutes > 16 * 60) { toast('0분 초과 16시간 이하만 가능'); return; }
     update((d) => {
       if (from) {
         const st = tsOn(date, from);
@@ -457,7 +457,7 @@ export function ManualEntry({ onDone }: { onDone?: () => void }) {
       } else d.sessions.push({ id: `m${Date.now()}`, subject, date, start: Date.now(), minutes, manual: true, memo: memo || undefined });
     });
     setH(''); setM(''); setMemo('');
-    toast(`${SUBJECT_NAME[subject]} ${fmtDuration(minutes)} 추가했어요.`);
+    toast(`${SUBJECT_NAME[subject]} ${fmtDuration(minutes)} 추가됨`);
     onDone?.();
   };
   return (
@@ -488,9 +488,9 @@ export function DictButton({ dark = false }: { dark?: boolean }) {
   const other = !!t?.runningSince && t.subject !== 'eng';
   return (
     <a className={`btn ${dark ? 'on-dark-ghost' : 'quiet'}`} href="https://en.dict.naver.com/" target="_blank" rel="noopener noreferrer"
-      title={other ? '영어 타이머일 때만 공부시간으로 인정돼요' : `다녀오는 시간도 영어 공부로 인정(한 번에 ${DICT_MAX_MIN}분까지)`}
+      title={other ? '영어 타이머일 때만 공부시간 인정' : `다녀오는 시간도 영어 공부로 인정(한 번에 ${DICT_MAX_MIN}분까지)`}
       onClick={() => {
-        if (other) { toast(`지금은 ${SUBJECT_NAME[t!.subject]} 타이머라 사전 시간은 따로 안 세요.`); return; }
+        if (other) { toast(`${SUBJECT_NAME[t!.subject]} 타이머 중 · 사전 시간 미집계`); return; }
         update((d) => {
           if (!d.timer) startTimer(d, 'eng', Date.now(), { device: deviceId() });
           else if (!d.timer.runningSince) resumeTimer(d);
@@ -520,12 +520,12 @@ export function WordsTimerButton() {
         <>
           <button className="btn quiet" onClick={() => update((d) => pauseTimer(d))}><Icon name="pause" />단어 타이머 멈춤</button>
           <button className="btn quiet" onClick={() => update((d) => stopTimer(d, Date.now()))}><Icon name="stop" />끝내기</button>
-          <span className="tiny muted">단어 외우는 중 · 다른 앱으로 나가도 안 멈춰요</span>
+          <span className="tiny muted">단어 외우는 중 · 앱 이탈해도 유지</span>
         </>
       ) : (
         <>
           <button className="btn quiet" onClick={start}><Icon name="play" />{on ? '단어 타이머 이어서' : '단어 외우기 타이머'}</button>
-          <span className="tiny muted">켜 두면 단어 앱으로 나가 있어도 영어 공부시간으로 계속 세요</span>
+          <span className="tiny muted">단어 앱 사용 시간도 영어로 집계</span>
         </>
       )}
     </div>

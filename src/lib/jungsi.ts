@@ -30,9 +30,9 @@ export function calc(rule: JungsiRule, m: MockScore): Calc | null {
   }
   const v = eg != null && rule.eng ? rule.eng[eg - 1] : null;
   const engNote = rule.order || engW ? null
-    : v == null ? (t.eng ? `영어 ${t.eng}%는 등급 점수표가 공개되지 않아 뺐어요.` : null)
-      : rule.engMinus ? (v ? `영어 ${eg}등급이라 총점에서 ${v}점을 따로 빼요.` : `영어 ${eg}등급은 감점이 없어요.`)
-        : `영어 ${eg}등급은 ${rule.eng![0]}점 만점에 ${v}점을 따로 더해요.`;
+    : v == null ? (t.eng ? `영어 ${t.eng}%는 점수표 미공개로 제외` : null)
+      : rule.engMinus ? (v ? `영어 ${eg}등급: 총점에서 ${v}점 감점` : `영어 ${eg}등급: 감점 없음`)
+        : `영어 ${eg}등급: ${v}점 가산(${rule.eng![0]}점 만점)`;
   return { lines, total: lines.reduce((n, l) => n + l.point, 0), type: res.type, engNote, res };
 }
 

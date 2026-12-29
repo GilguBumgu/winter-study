@@ -16,11 +16,11 @@ export function scoreOf(done: number, planned: number, minutes: number, targetMi
 }
 
 export function verdict(score: number): { word: string; line: string } {
-  if (score >= 90) return { word: '아주 좋음', line: '계획을 거의 다 지켰어요. 이 흐름 그대로 내일도.' };
-  if (score >= 75) return { word: '좋음', line: '대부분 해냈어요. 남은 건 내일 앞부분에 붙여 뒀어요.' };
-  if (score >= 55) return { word: '보통', line: '절반 넘게 했어요. 내일은 첫 블록을 제시간에 시작하는 것부터.' };
-  if (score >= 30) return { word: '아쉬움', line: '밀린 강은 뒤로 옮겼어요. 내일은 수학 세트 하나만큼은 꼭 끝내기.' };
-  return { word: '많이 아쉬움', line: '쉬어 가는 날도 있어요. 내일 시간표 첫 칸만 지키면 다시 붙어요.' };
+  if (score >= 90) return { word: '아주 좋음', line: '계획 거의 완수' };
+  if (score >= 75) return { word: '좋음', line: '대부분 완수 · 남은 강 내일 앞에 배치' };
+  if (score >= 55) return { word: '보통', line: '절반 이상 완수 · 내일 첫 블록 정시 시작' };
+  if (score >= 30) return { word: '아쉬움', line: '밀린 강 재배치됨 · 내일 수학 세트 하나 필수' };
+  return { word: '많이 아쉬움', line: '내일 시간표 첫 칸부터 재시작' };
 }
 
 const finishText = (f: ReturnType<typeof expectedFinish>) => (f === 'done' ? '완강' : f === 'overflow' ? '3/24 이후' : f ?? '–');

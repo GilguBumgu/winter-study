@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseIpsi, realRate, repCut, search, tierOf, to5, to9, trend, type Query, type RawIpsi } from '../lib/ipsi';
+import { HOME, parseIpsi, realRate, repCut, search, tierOf, to5, to9, trend, type Query, type RawIpsi } from '../lib/ipsi';
 
 const files = import.meta.glob('../../public/ipsi/susi.json', { eager: true, import: 'default' });
 const x = parseIpsi(Object.values(files)[0] as RawIpsi);
@@ -18,6 +18,17 @@ describe('수시 입결 자료', () => {
     expect(line('인천대|생명과학전공', '자기추천').years[0]).toMatchObject({ 5: 3 });
     expect(line('가톨릭대|생명공학과', '잠재능력-서류').years[1]).toEqual([11, 38.55, 6, null, null, 2.56]);
     expect(line('경희대|물리학과', '지역균형').years[2]).toMatchObject({ 3: 1.58, 4: 1.62 });
+  });
+  it('지역인재는 부산·울산·경남만 남고, 지역균형(학교장추천)은 전국 그대로', () => {
+    const local = x.depts.flatMap((d) => d.lines.filter((l) => l.elig === 1).map(() => d.region));
+    expect(local.length).toBeGreaterThan(0);
+    expect(new Set(local)).toEqual(new Set([HOME]));
+    expect(x.depts.filter((d) => d.region !== HOME).flatMap((d) => d.lines).filter((l) => /^(지역인재|지역기균|강원|전남)/.test(l.name))).toEqual([]);
+    expect(line('인하대|생명공학과', '지역균형').elig).toBe(0);
+    expect(x.depts.every((d) => d.lines.length)).toBe(true);
+    const mine = search(x, { ...q, group: 'all', elig: 'mine' }, 2);
+    expect(mine.every((h) => h.line.elig === 0 || h.dept.region === HOME)).toBe(true);
+    expect(mine.some((h) => h.line.elig === 1)).toBe(true);
   });
   it('여대는 없고 전남대 여수는 남는다', () => {
     expect(x.univs.filter((u) => /여대|여자/.test(u.u))).toEqual([]);

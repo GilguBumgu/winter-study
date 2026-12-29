@@ -151,9 +151,6 @@ export const EXAM_RANGE_0324 = [
 ];
 
 export const SCHOOL_EVENTS: { from: ISODate; to: ISODate; label: string }[] = [
-  { from: '2026-12-22', to: '2026-12-29', label: '등교 (방학 전)' },
-  { from: '2026-12-24', to: '2026-12-24', label: '학교 축제' },
-  { from: '2026-12-29', to: '2026-12-29', label: '방학식' },
   { from: '2026-12-30', to: '2027-02-02', label: '겨울방학' },
   { from: '2027-02-03', to: '2027-02-05', label: '등교' },
   { from: '2027-02-06', to: '2027-02-09', label: '설 연휴 · 대체공휴일' },
@@ -210,7 +207,7 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export const PERIOD = {
-  start: '2026-12-21' as ISODate,
+  start: '2026-12-30' as ISODate,
   vacationStart: '2026-12-30' as ISODate,
   springEnd: '2027-02-28' as ISODate,
   examDay: '2027-03-24' as ISODate,
@@ -224,8 +221,7 @@ export const AFTERSCHOOL: CalEvent[] = ['04', '05', '06', '07', '08'].map((n) =>
 }));
 
 export const WEEKS: { id: string; label: string; from: ISODate; to: ISODate; note?: string }[] = [
-  { id: 'W0', label: '방학 전 주', from: '2026-12-21', to: '2026-12-27', note: '방학 전' },
-  { id: 'W1', label: '방학 1주차', from: '2026-12-28', to: '2027-01-03', note: '12/30 방학 · 통사 개강' },
+  { id: 'W1', label: '방학 1주차', from: '2026-12-30', to: '2027-01-03', note: '통사 개강' },
   { id: 'W2', label: '방학 2주차', from: '2027-01-04', to: '2027-01-10' },
   { id: 'W3', label: '방학 3주차', from: '2027-01-11', to: '2027-01-17' },
   { id: 'W4', label: '방학 4주차', from: '2027-01-18', to: '2027-01-24' },

@@ -162,7 +162,7 @@ const levelOf = (h: number) => (h <= 0 ? 0 : h < LEVELS[1] ? 1 : h < LEVELS[2] ?
 function Grass() {
   const { state, today } = useStore();
   const now = useNow(!!state.timer?.runningSince, 60_000);
-  const start = mondayOf(PERIOD.start);
+  const start = mondayOf('2026-12-21');
   const end = addDays(mondayOf(PERIOD.examDay), 6);
   const days = [...eachDay(start, end)];
   const weeks: ISODate[][] = [];

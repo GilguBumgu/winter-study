@@ -44,7 +44,7 @@ export function createInitialState(): AppState {
     settings,
   };
   base.baseline = buildBaseline(courses, base, settings);
-  const from = todayISO() < SEED_DATE ? SEED_DATE : todayISO();
+  const from = todayISO() < PERIOD.start ? PERIOD.start : todayISO();
   base.plan = rebuildPlan(base, from);
   return base;
 }
@@ -72,6 +72,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['kickoff-unit-1229', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'runner'], ['selective', 'note']],
   ['day-10-24', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat'], ['selective']],
   ['origin-first-1229', ['ksr-origin', 'ksr-frame-dokjak', 'ksr-frame-lit'], ['bothUntil', 'after', 'note']],
+  ['clear-1229', [], []],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -92,7 +93,7 @@ function migrate(s: AppState): AppState {
   s.news ??= [];
   // 이미 저장된 강좌에 바뀐 기준을 한 번씩 반영(사용자가 직접 바꾼 강 수·진도는 건드리지 않음)
   s.patches ??= [];
-  let originNew = false, rebase = false;
+  let originNew = false, rebase = false, fromToday = false;
   for (const [id, cids, fields] of PATCHES) {
     if (s.patches.includes(id)) continue;
     for (const cid of cids) {
@@ -140,6 +141,15 @@ function migrate(s: AppState): AppState {
       for (const e of s.events) if (e.series === 'afterschool-w1') { e.start = AFTERSCHOOL[0].start; e.end = AFTERSCHOOL[0].end; }
     }
     if (id === 'origin-first-1229') rebase = true;
+    if (id === 'clear-1229') {
+      // 12/29까지의 계획·일정을 지운다(강의 체크·공부시간·시험 기록은 그대로)
+      for (const days of [s.plan.days, s.baseline, s.blockMoves]) for (const d of Object.keys(days)) if (d < PERIOD.start) delete days[d];
+      s.events = s.events.filter((e) => (e.endDate ?? e.date) >= PERIOD.start);
+      rebase = true;
+      // 지운 날에 못 들은 강이 순서대로 들어가게, 오늘 체크한 강이 없으면 오늘부터 다시 짠다
+      const t = studyDay(Date.now());
+      fromToday = t >= PERIOD.start && !Object.values(s.progress).some((p) => Object.values(p.done).includes(t));
+    }
     s.patches.push(id);
     added = true;
   }
@@ -157,7 +167,7 @@ function migrate(s: AppState): AppState {
       const ns = rebuildPlan(s, t).days[t]?.['ksr-origin'];
       if (ns) (s.plan.days[t] ??= {})['ksr-origin'] = ns;
     }
-    s.plan = rebuildPlan(s, addDays(t, 1), t);
+    s.plan = rebuildPlan(s, fromToday ? t : addDays(t, 1), t);
   }
   return s;
 }

@@ -3,7 +3,7 @@ import { useNow, useStore } from '../store';
 import { buildDay, groupByCourse, type DayBlock } from '../lib/day';
 import { DAY_TYPE_LABEL, dayType } from '../lib/schedule';
 import { diffDays, fmtLong, fmtMD, fmtMDW, minToHM, type ISODate } from '../lib/date';
-import { EXAMS } from '../data/seed';
+import { EXAMS, PERIOD } from '../data/seed';
 import { overdueItems } from '../lib/planner';
 import { fmtClock, setBlockDone, setLectures, startTimer, stopTimer, pauseTimer, resumeTimer, timerElapsedMs, toggleLecture } from '../lib/actions';
 import { Check, Icon, Sheet, fmtUnits, shortName, unitName } from '../components/ui';
@@ -168,7 +168,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
         </div>
         {manual && <Sheet title="공부시간 직접 입력" onClose={() => setManual(false)}><ManualEntry onDone={() => setManual(false)} /></Sheet>}
         {blocks.length === 0 ? (
-          <div className="card"><p className="muted">{fmtMDW(today)}은 계획 기간(12/21–3/24) 밖이에요.</p></div>
+          <div className="card"><p className="muted">{today < PERIOD.start ? '계획은 12/30(수)부터 시작해요.' : `${fmtMDW(today)}은 계획 기간(12/30–3/24) 밖이에요.`}</p></div>
         ) : (
           <div className="card flush list">
             {blocks.map((b) => {

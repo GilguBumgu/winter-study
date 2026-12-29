@@ -7,11 +7,11 @@ const at = (st: ReturnType<typeof createInitialState>, from: string) => { st.eve
 const days = (st: ReturnType<typeof createInitialState>, id: string) => Object.fromEntries(Object.keys(st.plan.days).sort().filter((d) => st.plan.days[d][id]).map((d) => [d, st.plan.days[d][id]]));
 
 describe('Origin → Frame·총론 순서', () => {
-  const st = at(createInitialState(), '2026-12-29');
+  const st = at(createInitialState(), '2026-12-30');
   const O = days(st, 'ksr-origin'), last = Object.keys(O).at(-1)!;
   it('Origin은 일요일만 빼고 매일, 순서대로 1/8 안에 다 듣는다', () => {
     expect(Object.values(O).flat()).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
-    expect(O['2026-12-29']).toEqual([1, 2]);
+    expect(O['2026-12-30'].slice(0, 2)).toEqual([1, 2]);
     expect(last <= '2027-01-08').toBe(true);
   });
   it('Frame과 총론은 Origin이 끝난 다음부터, 3/24 전에 완강', () => {

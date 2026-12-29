@@ -15,7 +15,7 @@ export default function Planner({ params, go }: { params: URLSearchParams; go: (
   const { today } = useStore();
   const v0 = params.get('view');
   const [view, setView] = useState<'month' | 'week' | 'day'>(v0 === 'day' ? 'day' : v0 === 'month' ? 'month' : 'week');
-  const initialWeek = WEEKS.find((w) => today >= w.from && today <= w.to)?.id ?? 'W0';
+  const initialWeek = WEEKS.find((w) => today >= w.from && today <= w.to)?.id ?? WEEKS[0].id;
   const [week, setWeek] = useState(initialWeek);
   const [day, setDay] = useState<ISODate>(today < PERIOD.start ? PERIOD.start : today);
   const [resched, setResched] = useState(params.get('resched') === '1');

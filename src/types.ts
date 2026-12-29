@@ -245,7 +245,22 @@ export interface AppState {
   favDepts?: { id: string; u: string; h: string }[];
   /** 정시 목표 (id = 대학, unit = 모집단위) */
   jungsiGoal?: { id: string; unit: string; mixed?: boolean };
+  /** 동기화로 연결된 기기들 */
+  devices?: Record<string, DeviceInfo>;
+  /** 기기 관리 칸 비밀번호(되돌릴 수 없는 값) */
+  deviceLock?: { salt: string; hash: string };
   settings: Settings;
+}
+
+export interface DeviceInfo {
+  /** 직접 붙인 이름 */
+  name?: string;
+  joinedAt: number;
+  lastSeen: number;
+  /** 다른 기기에서 연결을 끊은 시각 */
+  kicked?: number;
+  /** 그 기기가 실제로 끊긴 시각 */
+  left?: number;
 }
 
 export type Term = '1-1' | '1-2' | '2-1' | '2-2' | '3-1' | '3-2';

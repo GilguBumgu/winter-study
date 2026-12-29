@@ -100,4 +100,27 @@ describe('12/29 기준 변경', () => {
       expect(bs.filter((b) => b.kind === 'meal').length, d).toBe(weekday(d) ? 2 : 1);
     }
   });
+
+  it('12/29까지의 계획·일정만 지우고 기록은 남긴다', () => {
+    vi.setSystemTime(new Date('2026-12-30T09:00:00+09:00'));
+    const s = createInitialState();
+    s.patches = s.patches!.filter((p) => p !== 'clear-1229');
+    s.plan.days['2026-12-23'] = { 'jnb-master': [20] };
+    s.plan.days['2026-12-29'] = { 'ksr-origin': [1, 2] };
+    s.plan.days['2026-12-30'] = { 'ksr-origin': [3, 4] };
+    s.blockMoves['2026-12-28'] = { math1: 600 };
+    s.blockDone['2026-12-27'] = { mock: true };
+    s.events = [{ id: 'a', date: '2026-12-24', title: '지난 일정' }, { id: 'b', date: '2026-12-28', endDate: '2027-01-02', title: '걸친 일정', busy: false }];
+    s.sessions = [{ id: 'x', subject: 'math', date: '2026-12-22', start: 1, minutes: 60 }];
+    s.progress['ksr-origin'].done = {};
+    s.progress['jnb-master'].done[20] = '2026-12-23';
+    const r = normalizeState(s)!;
+    expect(Object.keys(r.plan.days).sort()[0]).toBe('2026-12-30');
+    expect(r.plan.days['2026-12-30']['ksr-origin'].slice(0, 2)).toEqual([1, 2]); // 못 들은 강부터 순서대로
+    expect(r.blockMoves).toEqual({});
+    expect(r.events.map((e) => e.id)).toEqual(['b']);
+    expect(r.sessions).toHaveLength(1);
+    expect(r.blockDone['2026-12-27'].mock).toBe(true);
+    expect(r.progress['jnb-master'].done[20]).toBe('2026-12-23');
+  });
 });

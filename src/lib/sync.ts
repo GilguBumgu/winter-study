@@ -18,7 +18,8 @@ const CFG_KEY = 'winter-study:sync2';
 const BASE_KEY = 'winter-study:sync2-base';
 const PUSH_DELAY = 1000;
 
-interface Cfg { code: string; rev: number }
+/** seenKick: 다시 연결할 때 남아 있던 '끊기' 표시(그 뒤에 새로 끊은 것만 따른다) */
+interface Cfg { code: string; rev: number; seenKick?: number }
 export type SyncStatus = 'off' | 'syncing' | 'ok' | 'offline' | 'error';
 export interface SyncSnap {
   enabled: boolean;
@@ -116,8 +117,72 @@ function fail(e: unknown) {
   set({ status: t === 'offline' ? 'offline' : 'error', error: t === 'offline' ? null : t });
 }
 const done = (remoteDevice?: string | null) =>
+{
   set({ status: 'ok', error: null, lastSyncAt: Date.now(), ...(remoteDevice !== undefined ? { remoteDevice } : {}) });
+  touchSoon();
+};
 const localDirty = () => !!getState && JSON.stringify(getState()) !== baseStr;
+
+// ---------- 연결된 기기 ----------
+const SEEN_EVERY = 3600_000;
+/** 이 기기를 목록에 올리고 마지막 접속을 적는다(1시간에 한 번) */
+function touchDevice() {
+  if (!cfg || !getState || !applyState || snap.status !== 'ok') return;
+  const cur = getState(), me = cur.devices?.[snap.device], now = Date.now();
+  if (me && !me.kicked && !me.left && now - me.lastSeen < SEEN_EVERY) return;
+  const next = structuredClone(cur);
+  const { kicked: _k, left: _l, ...old } = me ?? { joinedAt: now, lastSeen: now };
+  void _k; void _l;
+  (next.devices ??= {})[snap.device] = { ...old, ...(me?.kicked ? { joinedAt: now } : {}), lastSeen: now };
+  applyState(next);
+}
+let touchTimer: number | undefined;
+function touchSoon() { window.clearTimeout(touchTimer); touchTimer = window.setTimeout(touchDevice, 800); }
+
+/** 다른 기기에서 끊었거나 코드가 바뀌었으면 이 기기의 동기화를 끈다. 이 기기 데이터는 남는다 */
+function cutOff(msg: string) { stopLocal(); set({ error: msg }); notify?.(msg); }
+const isMoved = (x: unknown) => !!x && typeof x === 'object' && (x as { moved?: boolean }).moved === true;
+const MOVED_MSG = '동기화 코드가 바뀌어서 이 기기의 연결이 끊겼어요. 새 코드로 다시 연결해 주세요.';
+
+/** 이 기기에 저장된 변경을 모두 올릴 때까지 기다린다 */
+async function flush(): Promise<void> {
+  window.clearTimeout(pushTimer);
+  for (let i = 0; i < 40 && cfg; i++) {
+    if (!busy && !localDirty() && snap.status === 'ok') return;
+    if (!busy) await syncNow();
+    if (snap.status === 'offline' || snap.status === 'error') break;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  if (!cfg || localDirty() || snap.status !== 'ok') throw new Error('인터넷 연결을 확인하고 다시 눌러 주세요.');
+}
+
+/** 모든 연결을 끊고 새 코드로 옮긴다. 옛 코드 자리는 비워서 더는 읽을 수 없게 한다. 돌려주는 값: 옛 자리를 비웠는지 */
+export async function rotateCode(): Promise<boolean> {
+  if (!cfg || !sid || !getState || !applyState) throw new Error('동기화가 꺼져 있어요.');
+  await flush();
+  const fb = await fbmod();
+  const old = { sid, rev: cfg.rev };
+  const code = newCode(), now = Date.now();
+  const next = structuredClone(getState());
+  next.devices = { [snap.device]: { ...(next.devices?.[snap.device]?.name ? { name: next.devices[snap.device].name } : {}), joinedAt: now, lastSeen: now } };
+  const body = JSON.stringify(next);
+  const r = await withTimeout(fb.pushSpace(need(), await spaceIdOf(code), 0, body, snap.device));
+  if (!r.ok) throw new Error('새 코드를 만들지 못했어요. 다시 눌러 주세요.');
+  stopWatch();
+  cfg = { code, rev: r.rev }; saveCfg(); saveBase(body);
+  await ids(code);
+  lastApplied = next; applyState(next);
+  set({ code, error: null }); done(snap.device);
+  void watch();
+  for (let i = 0; i < 5; i++) {
+    try {
+      const x = await withTimeout(fb.pushSpace(need(), old.sid, old.rev, JSON.stringify({ moved: true }), snap.device));
+      if (x.ok) return true;
+      old.rev = x.rev;
+    } catch { /* 다시 */ }
+  }
+  return false;
+}
 
 let busy = false;
 let again = false;
@@ -150,13 +215,24 @@ async function mergeIn(rev: number, data: string, device: string | null, fromCon
   if (!cfg || !getState) return;
   let parsed: unknown;
   try { parsed = JSON.parse(data); } catch { throw new Error('서버 데이터를 읽지 못했어요.'); }
+  if (isMoved(parsed)) { cutOff(MOVED_MSG); return; }
   const remote = normalizeState(parsed);
   if (!remote) throw new Error('서버 데이터 형식이 맞지 않아요.');
+  const kick = remote.devices?.[snap.device]?.kicked;
+  if (kick && kick !== cfg.seenKick) {
+    // 끊긴 것을 다른 기기 목록에 알리고 끝낸다(실패해도 연결은 끊음)
+    const at = sid;
+    const bye = structuredClone(remote); bye.devices![snap.device].left = Date.now();
+    cutOff('다른 기기에서 이 기기의 연결을 끊었어요. 이 기기에 있던 기록은 그대로 남아 있어요.');
+    if (at) void fbmod().then((fb) => fb.pushSpace(need(), at, rev, JSON.stringify(bye), snap.device)).catch(() => {});
+    return;
+  }
   cfg.rev = rev; saveCfg();
   if (!localDirty()) {
+    const same = deepEqual({ ...remote, devices: null }, { ...getState(), devices: null }); // 접속 시각만 바뀐 건 알리지 않음
     applyRemote(remote);
     done(device);
-    if (device !== snap.device) notify?.(`${deviceName(device) || '다른 기기'}의 변경을 받았어요.`);
+    if (device !== snap.device && !same) notify?.(`${deviceName(device) || '다른 기기'}의 변경을 받았어요.`);
     return;
   }
   const cur = getState();
@@ -283,9 +359,11 @@ export async function join(code: string): Promise<void> {
   const fb = await fbmod();
   const sp = await spaceIdOf(code);
   const d = await withTimeout(fb.readSpace(need(), sp)).catch((e) => { const t = errText(e); throw new Error(t === 'offline' ? '인터넷에 연결되어 있지 않아요.' : t); });
-  const remote = d && normalizeState(JSON.parse(d.data));
+  const parsed: unknown = d && JSON.parse(d.data);
+  if (isMoved(parsed)) throw new Error('바뀌기 전의 옛 코드예요. 연결된 기기의 설정에서 새 QR이나 새 코드를 확인해 주세요.');
+  const remote = d && normalizeState(parsed);
   if (!d || !remote) throw new Error('이 코드로 저장된 데이터가 없어요. 코드를 다시 확인해 주세요.');
-  cfg = { code, rev: d.rev };
+  cfg = { code, rev: d.rev, seenKick: remote.devices?.[snap.device]?.kicked };
   saveCfg();
   await ids(code);
   set({ enabled: true, code, error: null });
@@ -296,12 +374,25 @@ export async function join(code: string): Promise<void> {
 
 function stopLocal() {
   cfg = null; saveCfg(); saveBase(null);
-  window.clearTimeout(pushTimer);
+  window.clearTimeout(pushTimer); window.clearTimeout(touchTimer);
+  again = false;
   stopWatch();
   sid = null; iid = null;
   set({ enabled: false, code: null, status: 'off', error: null, lastSyncAt: null, remoteDevice: null, inboxId: null, pending: [] });
 }
-export function disconnect() { stopLocal(); }
+/** 이 기기 연결 끊기: 목록에서도 빼고(안 되면 그냥) 끈다 */
+export async function disconnect(): Promise<void> {
+  try {
+    if (cfg && sid && getState) {
+      await withTimeout(flush(), 5000);
+      const next = structuredClone(getState());
+      if (next.devices) delete next.devices[snap.device];
+      const fb = await fbmod();
+      if (cfg && sid) await withTimeout(fb.pushSpace(need(), sid, cfg.rev, JSON.stringify(next), snap.device), 5000);
+    }
+  } catch { /* 오프라인이어도 이 기기는 끊는다 */ }
+  stopLocal();
+}
 
 // ---------- 생명주기 ----------
 let started = false;

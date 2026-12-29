@@ -4,11 +4,12 @@ import { useStore, useNow } from '../store';
 import { Icon, Sheet } from './ui';
 import { QrScan } from './QrScan';
 import {
-  applyInboxDoc, deviceName, disconnect, isCodeShape, join, joinLink, normalizeCode, parseJoinInput, peek, prettyCode, refreshConfigured,
+  applyInboxDoc, deviceName, disconnect, rotateCode, isCodeShape, join, joinLink, normalizeCode, parseJoinInput, peek, prettyCode, refreshConfigured,
   startNew, syncNow, useSync, type SyncSnap,
 } from '../lib/sync';
 import { getFbConfig, parseFbConfig, setFbConfig, unpackFb, type FbConfig } from '../lib/fbconfig';
 import { applyInboxItem, parseInbox } from '../lib/inbox';
+import { checkLock, lockedFor, makeLock, noteTry } from '../lib/lock';
 import RULES from '../../firebase/firestore.rules?raw';
 
 const ago = (ms: number) => {
@@ -83,12 +84,136 @@ function FirebaseSetup({ onDone }: { onDone?: () => void }) {
   );
 }
 
+const day = (ms: number) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const seen = (ms: number) => (Date.now() - ms < 86400_000 ? ago(ms) : day(ms));
+
+/** 비밀번호 정하기(처음·바꾸기) 또는 입력하기 */
+function LockForm({ mode, onOk, onCancel }: { mode: 'set' | 'enter'; onOk: () => void; onCancel: () => void }) {
+  const { state, update } = useStore();
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setErr(null);
+    if (mode === 'set') {
+      if (a.length < 4) { setErr('4자 이상으로 정해 주세요.'); return; }
+      if (a !== b) { setErr('두 칸이 서로 달라요.'); return; }
+    } else if (lockedFor() > 0) { setErr(`여러 번 틀려서 ${Math.ceil(lockedFor() / 1000)}초 뒤에 다시 할 수 있어요.`); return; }
+    setBusy(true);
+    try {
+      if (mode === 'set') { const l = await makeLock(a); update((d) => { d.deviceLock = l; }); onOk(); return; }
+      const ok = !!state.deviceLock && await checkLock(a, state.deviceLock);
+      noteTry(ok);
+      if (ok) onOk();
+      else { setA(''); setErr(lockedFor() > 0 ? '5번 틀려서 1분 동안 잠겼어요.' : '비밀번호가 달라요.'); }
+    } catch { setErr('확인하지 못했어요. 다시 눌러 주세요.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Sheet title={mode === 'set' ? '기기 관리 비밀번호 정하기' : '비밀번호 입력'} onClose={onCancel}>
+      <form className="stack" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <label className="field">비밀번호<input className="input" type="password" autoComplete={mode === 'set' ? 'new-password' : 'current-password'} autoFocus value={a} onChange={(e) => setA(e.target.value)} /></label>
+        {mode === 'set' && <label className="field">한 번 더<input className="input" type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} /></label>}
+        {err && <p className="small strong" role="alert">{err}</p>}
+        {mode === 'set' && <p className="small muted">4자 이상. 연결된 모든 기기에 똑같이 적용돼요. 다른 곳에서 쓰는 비밀번호는 쓰지 마세요.</p>}
+        <div className="row"><button className="btn" type="submit" disabled={busy || !a}>{busy ? '확인하는 중…' : mode === 'set' ? '정하기' : '열기'}</button></div>
+      </form>
+    </Sheet>
+  );
+}
+
+/** 연결된 기기: 이름 바꾸기 · 연결 끊기 · 코드 바꾸기 */
+function Devices({ onRotated }: { onRotated: () => void }) {
+  const s = useSync();
+  const { state, update, toast } = useStore();
+  const [edit, setEdit] = useState<{ id: string; name: string } | null>(null);
+  const [rot, setRot] = useState(false);
+  const [pw, setPw] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const list = Object.entries(state.devices ?? {}).sort(([a, x], [b, y]) => (a === s.device ? -1 : b === s.device ? 1 : y.lastSeen - x.lastSeen));
+  const label = (id: string) => state.devices?.[id]?.name || deviceName(id);
+  const kick = (id: string) => {
+    if (!window.confirm(`'${label(id)}' 연결을 끊을까요? 그 기기에 이미 받아 둔 기록은 남지만, 더는 새 기록을 주고받지 않아요.`)) return;
+    update((d) => { const x = d.devices?.[id]; if (x) { x.kicked = Date.now(); delete x.left; } });
+    toast(`'${label(id)}' 연결을 끊었어요.`);
+  };
+  const rotate = async () => {
+    setBusy(true);
+    try {
+      const closed = await rotateCode();
+      setRot(false); onRotated();
+      toast(closed ? '모두 끊고 새 코드로 바꿨어요. 쓸 기기만 새 QR로 다시 연결하세요.' : '새 코드로 바꿨지만 옛 코드 자리를 비우지 못했어요. 인터넷을 확인하고 한 번 더 바꿔 주세요.');
+    } catch (e) { toast((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <section className="stack" style={{ gap: 8 }} aria-label="연결된 기기">
+      <h3>연결된 기기</h3>
+      <div className="dev-list">
+        {list.map(([id, x]) => (
+          <div key={id} className="row wrap dev-row">
+            <div style={{ flex: '1 1 90px', minWidth: 0 }}>
+              <p className="strong" style={{ overflowWrap: 'anywhere' }}>{label(id)}{id === s.device && <span className="muted" style={{ fontWeight: 400 }}> · 이 기기</span>}</p>
+              <p className="tiny muted">{x.kicked
+                ? x.left ? `${day(x.left)}에 연결이 끊겼어요` : '끊는 중 · 그 기기에서 앱을 여는 순간 끊겨요'
+                : `${x.name ? `${deviceName(id)} · ` : ''}마지막 접속 ${id === s.device ? '지금' : seen(x.lastSeen)} · ${day(x.joinedAt)}부터`}</p>
+            </div>
+            {!x.kicked && <button className="btn small quiet" aria-label={`${label(id)} 이름 바꾸기`} onClick={() => setEdit({ id, name: x.name ?? '' })}>이름</button>}
+            {!x.kicked && id !== s.device && <button className="btn small quiet" aria-label={`${label(id)} 연결 끊기`} onClick={() => kick(id)}>연결 끊기</button>}
+            {x.kicked && !x.left && <button className="btn small quiet" aria-label={`${label(id)} 끊기 취소`} onClick={() => update((d) => { delete d.devices?.[id]?.kicked; })}>취소</button>}
+            {x.kicked && x.left && <button className="btn small quiet" aria-label={`${label(id)} 목록에서 지우기`} onClick={() => update((d) => { delete d.devices?.[id]; })}>목록에서 지우기</button>}
+          </div>
+        ))}
+        {!list.length && <p className="small muted dev-row">확인하는 중…</p>}
+      </div>
+      <p className="tiny muted">이미 연결된 기기도 새 버전 앱을 한 번 열어야 여기에 나와요. 마지막 접속은 1시간 단위로 적어요.</p>
+      <div className="row wrap" style={{ gap: 16 }}>
+        <button className="link-btn small" onClick={() => setRot(true)}>모두 끊고 코드 바꾸기</button>
+        <button className="link-btn small" onClick={() => setPw(true)}>비밀번호 바꾸기</button>
+      </div>
+      {pw && <LockForm mode="set" onCancel={() => setPw(false)} onOk={() => { setPw(false); toast('비밀번호를 바꿨어요.'); }} />}
+      {edit && (
+        <Sheet title="기기 이름" onClose={() => setEdit(null)}>
+          <form className="stack" style={{ gap: 12 }} onSubmit={(e) => { e.preventDefault(); const n = edit.name.trim(); update((d) => { const x = d.devices?.[edit.id]; if (x) { if (n) x.name = n; else delete x.name; } }); setEdit(null); }}>
+            <label className="field">이름 (비우면 {deviceName(edit.id)})<input className="input" maxLength={20} value={edit.name} autoFocus onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
+            <div className="row"><button className="btn" type="submit">저장</button></div>
+          </form>
+        </Sheet>
+      )}
+      {rot && (
+        <Sheet title="모두 끊고 코드를 바꿀까요?" onClose={() => setRot(false)}>
+          <div className="stack" style={{ gap: 16 }}>
+            <p>이 기기만 남고 다른 기기는 전부 끊겨요. 기록은 그대로이고, 옛 코드와 QR은 못 쓰게 됩니다.</p>
+            <p className="small muted">기기를 잃어버렸거나 코드가 다른 사람에게 알려졌을 때 쓰세요. 컴퓨터가 매일 하는 강의 진도 확인과 수정 요청 연결도 끊기니, 바꾼 뒤 '앱 수정 요청'에서 연결 정보를 다시 복사해 Claude에게 보내야 해요.</p>
+            <div className="row wrap">
+              <button className="btn" disabled={busy} onClick={() => void rotate()}>{busy ? '바꾸는 중…' : '모두 끊고 바꾸기'}</button>
+              <button className="btn quiet" disabled={busy} onClick={() => setRot(false)}>취소</button>
+            </div>
+          </div>
+        </Sheet>
+      )}
+    </section>
+  );
+}
+
 type Confirm = { code: string; device?: string; fb?: FbConfig | null };
 
 export function SyncSettings({ initialCode, initialFb }: { initialCode?: string | null; initialFb?: string | null }) {
   const s = useSync();
-  const { toast } = useStore();
+  const { state, toast } = useStore();
   useNow(s.enabled, 30_000);
+  // 기기 관리 칸: 비밀번호를 넣어야 열리고, 5분 지나거나 화면을 벗어나면 다시 잠긴다
+  const [open, setOpen] = useState(false);
+  const [ask, setAsk] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const lock = () => { setOpen(false); setShowAdd(false); };
+    const t = window.setTimeout(lock, 300_000);
+    const vis = () => { if (document.visibilityState === 'hidden') lock(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { window.clearTimeout(t); document.removeEventListener('visibilitychange', vis); };
+  }, [open]);
   const [input, setInput] = useState(initialCode ? prettyCode(normalizeCode(initialCode)) : '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -160,13 +285,17 @@ export function SyncSettings({ initialCode, initialFb }: { initialCode?: string 
             </div>
           </div>
         )}
+        {open && <Devices onRotated={() => setShowAdd(true)} />}
+        {ask && <LockForm mode={state.deviceLock ? 'enter' : 'set'} onCancel={() => setAsk(false)} onOk={() => { setAsk(false); setOpen(true); }} />}
         <div className="row wrap">
-          <button className="btn" onClick={() => setShowAdd((v) => !v)} aria-expanded={showAdd}>{showAdd ? 'QR 닫기' : '다른 기기 추가'}</button>
+          {!open && <button className="btn" onClick={() => setAsk(true)}>기기 관리</button>}
+          {(open || showAdd) && <button className="btn" onClick={() => setShowAdd((v) => !v)} aria-expanded={showAdd}>{showAdd ? 'QR 닫기' : '다른 기기 추가'}</button>}
           {showAdd && <button className="btn ghost" onClick={() => copyText(joinLink(s.code!), toast, '연결 링크를 복사했어요. 폰으로 보내서 열면 됩니다.')}>연결 링크 복사</button>}
           <button className="btn ghost" disabled={s.status === 'syncing'} onClick={() => void syncNow()}>지금 동기화</button>
-          <button className="btn quiet" onClick={() => {
-            if (window.confirm('이 기기만 동기화를 끕니다. 이 기기의 데이터와 다른 기기·서버 데이터는 그대로 남아요.')) { disconnect(); toast('이 기기의 동기화를 껐어요.'); }
-          }}>이 기기 연결 끊기</button>
+          {open && <button className="btn quiet" onClick={() => {
+            if (window.confirm('이 기기만 동기화를 끕니다. 이 기기의 데이터와 다른 기기·서버 데이터는 그대로 남아요.')) void disconnect().then(() => toast('이 기기의 동기화를 껐어요.'));
+          }}>이 기기 연결 끊기</button>}
+          {open && <button className="btn quiet" onClick={() => { setOpen(false); setShowAdd(false); }}>잠그기</button>}
         </div>
       </div>
     );
@@ -177,6 +306,7 @@ export function SyncSettings({ initialCode, initialFb }: { initialCode?: string 
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
   return (
     <div className="card stack" style={{ gap: 16 }}>
+      {s.error && <p className="small strong" role="alert">{s.error}</p>}
       <p className="small muted">아이패드·폰·PC가 같은 진도·계획·공부시간을 실시간으로 함께 씁니다(Firebase). 데이터가 있는 기기에서 한 번 시작하고, 다른 기기는 QR로 연결하세요.</p>
       {ios && !standalone && (
         <div className="ios-note small">

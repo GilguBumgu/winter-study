@@ -22,11 +22,10 @@ export const DAY_TYPE_LABEL: Record<DayType, string> = {
 
 export function dayType(d: ISODate): DayType {
   const w = weekday(d);
-  if (d < '2026-12-21' || d > '2027-03-24') return 'out';
+  if (d < '2026-12-30' || d > '2027-03-24') return 'out';
   if (d === '2027-03-24') return 'exam';
   if (d >= '2027-02-06' && d <= '2027-02-08') return 'holiday';
   if (w === 0) return 'sun';
-  if (d < '2026-12-30') return d === '2026-12-25' || d === '2026-12-26' ? 'off' : 'school';
   if (d >= '2027-02-03' && d <= '2027-02-05') return 'febschool';
   if (d >= '2027-03-02') return w === 6 ? 'off' : 'semester';
   return 'vac';

@@ -5,7 +5,7 @@ import { addDays } from '../lib/date';
 
 function spans(sets: number) {
   const st = createInitialState(); st.settings.mathSetsPerDay = sets;
-  const plan = rebuildPlan(st, '2026-12-21');
+  const plan = rebuildPlan(st, '2026-12-30');
   const f: Record<string, { first: string; last: string; n: number; days: string[] }> = {};
   for (const d of Object.keys(plan.days).sort()) for (const [cid, ns] of Object.entries(plan.days[d])) {
     f[cid] ??= { first: d, last: d, n: 0, days: [] }; f[cid].last = d; f[cid].n += ns.length; f[cid].days.push(d);

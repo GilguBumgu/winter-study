@@ -71,6 +71,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['prob-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['selective']],
   ['selective-1221', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat', 'jnb-master'], ['setMinutes', 'selective', 'note']],
   ['afterschool-0104', [], []],
+  ['afterschool-time', [], []],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -123,6 +124,8 @@ function migrate(s: AppState): AppState {
       originNew = true;
     }
     if (id === 'afterschool-0104') for (const e of AFTERSCHOOL) if (!s.events.some((x) => x.id === e.id)) s.events.push({ ...e });
+    // 확인된 수업 시각으로. 앱에서 직접 고친 일정은 그대로 둔다
+    if (id === 'afterschool-time') for (const e of s.events) if (e.series === 'afterschool-w1' && e.start === '10:30' && e.end === '13:20') { e.start = AFTERSCHOOL[0].start; e.end = AFTERSCHOOL[0].end; }
     s.patches.push(id);
     added = true;
   }

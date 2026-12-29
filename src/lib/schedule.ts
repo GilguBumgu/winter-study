@@ -100,8 +100,8 @@ function vacationTemplate(w: number): Tpl[] {
 /** 방과후처럼 낮에 나갔다 오는 날: 강의는 그대로 두고 워크북·복습을 빼고, 수학은 둘로 나눠 빈 시간에 채운다 */
 function flowTemplate(w: number): Tpl[] {
   const by = new Map(vacationTemplate(w).map((b) => [b.key, b]));
-  by.set('math1', t('math1', '수학 개념', 'math', 'track', 75, 0, { track: 'math', split: true, sub: '세트 앞 강' }));
-  by.set('math2', t('math2', '수학 문풀', 'math', 'track', 90, 1, { track: 'math', split: true, sub: '세트 뒤 강 + 문제' }));
+  by.set('math1', t('math1', '수학 개념', 'math', 'track', 60, 0, { track: 'math', split: true, sub: '세트 앞 강' }));
+  by.set('math2', t('math2', '수학 문풀', 'math', 'track', 105, 1, { track: 'math', split: true, sub: '세트 뒤 강 + 문제' }));
   by.set('runner', { ...by.get('runner')!, minutes: 25 });
   return ['vocab', 'math1', 'math2', 'kor', 'runner', 'enghw', 'sci', 'soc', 'coach'].flatMap((k) => by.get(k) ?? []);
 }

@@ -35,7 +35,16 @@ describe('1주차 방과후', () => {
     expect(normalizeState(s)!.events).toHaveLength(0); // 지우면 되살아나지 않음
   });
 
-  it('3·4교시: 겹치는 블록 없이 밤 11시 전에 끝난다', () => check(normalizeState(old())!));
+  it('10:45–12:35 수업: 겹치는 블록 없이 밤 11시 전에 끝난다', () => check(normalizeState(old())!));
+
+  it('먼저 넣었던 시각은 고치고, 직접 바꾼 시각은 둔다', () => {
+    const s = normalizeState(old())!;
+    s.patches = s.patches!.filter((p) => p !== 'afterschool-time');
+    for (const e of s.events) { e.start = '10:30'; e.end = '13:20'; }
+    s.events[1].start = '09:00';
+    const r = normalizeState(s)!;
+    expect(r.events.map((e) => `${e.start}-${e.end}`)).toEqual(['10:15-13:05', '09:00-13:20', '10:15-13:05', '10:15-13:05', '10:15-13:05']);
+  });
 
   it('1·2교시로 바꿔도 맞춰진다', () => {
     const s = normalizeState(old())!;

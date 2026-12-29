@@ -221,9 +221,9 @@ export const PERIOD = {
   planEnd: '2027-03-23' as ISODate,
 };
 
-/** 1주차 방과후(하루 2교시, 월~금). 3·4교시 11:00–12:50에 오가는 시간 30분씩을 더한 값. 앱에서 시각을 고칠 수 있다 */
+/** 1주차 방과후(하루 2교시, 월~금). 수업 10:45–12:35에 오가는 시간 30분씩을 더한 값. 앱에서 시각을 고칠 수 있다 */
 export const AFTERSCHOOL: CalEvent[] = ['04', '05', '06', '07', '08'].map((n) => ({
-  id: `afterschool-01${n}`, series: 'afterschool-w1', date: `2027-01-${n}`, start: '10:30', end: '13:20',
+  id: `afterschool-01${n}`, series: 'afterschool-w1', date: `2027-01-${n}`, start: '10:15', end: '13:05',
   title: '방과후 배구', calendar: '학교', busy: true, flow: true, source: 'manual', note: '오가는 시간 포함',
 }));
 

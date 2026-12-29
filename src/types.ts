@@ -237,6 +237,8 @@ export interface AppState {
   mocks?: MockScore[];
   /** 대학 찾기에서 담은 관심 학과 (id = 대학|학과) */
   favDepts?: { id: string; u: string; h: string }[];
+  /** 정시 목표 (id = 대학, unit = 모집단위) */
+  jungsiGoal?: { id: string; unit: string; mixed?: boolean };
   settings: Settings;
 }
 

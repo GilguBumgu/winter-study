@@ -68,8 +68,6 @@ export interface JungsiRule {
   hist: string;
   notes: string[];
   page: number | null;
-  /** 2026학년도 최종등록자 70%컷: 국·수·탐 평균 백분위 */
-  cuts: { unit: string; group: string; cut: number }[];
 }
 export interface Univ { id: string; name: string; susi: SusiRule; jungsi: JungsiRule }
 
@@ -125,7 +123,6 @@ export const UNIVS: Univ[] = [
     jungsi: {
       track: '수능(일반)', group: '가·나·다', types: [{ kor: 25, math: 35, eng: 10, tam: 30, how: 'half' }],
       eng: [100, 98, 96, 90, 80, 60, 40, 20, 0], hist: '4등급까지 만점, 5등급 −1', notes: [], page: 34,
-      cuts: [{ unit: '생명공학과', group: '나', cut: 85 }, { unit: '생명과학과', group: '다', cut: 83 }, { unit: '첨단바이오의약학과', group: '나', cut: 89 }],
     },
   },
   {
@@ -140,7 +137,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '수능 일반형', group: '가', types: [{ kor: 15, math: 40, eng: 15, tam: 30, how: 'best73' }], swap: ['math', 'tam'],
-      hist: '4등급까지 만점, 5등급 −1', notes: ['수학과 탐구 중 잘 본 쪽을 40%로 봐요.', '영어 점수표는 공개 전이에요.'], page: 35, cuts: [],
+      hist: '4등급까지 만점, 5등급 −1', notes: ['수학과 탐구 중 잘 본 쪽을 40%로 봐요.', '영어 점수표는 모집요강에서도 따로 공지해요.'], page: 35,
     },
   },
   {
@@ -153,7 +150,6 @@ export const UNIVS: Univ[] = [
     jungsi: {
       track: '수능 일반전형', group: '가', types: [{ kor: 200, math: 240, tam: 200, how: 'half' }],
       eng: [0, 1, 3, 6, 12, 15, 18, 21, 24], engMinus: true, hist: '4등급까지 만점, 5등급 −0.2', notes: [], page: 27,
-      cuts: [{ unit: '생명과학부', group: '가', cut: 94 }, { unit: '생명공학부', group: '가', cut: 94 }, { unit: '바이오의공학부', group: '가', cut: 95 }, { unit: '화공생명공학과', group: '가', cut: 95 }],
     },
   },
   {
@@ -170,7 +166,6 @@ export const UNIVS: Univ[] = [
     jungsi: {
       track: '수능(일반)', group: '나·다', types: [{ name: 'A', kor: 40, math: 46.7, tam: 13.3, how: 'half' }, { name: 'B', kor: 46.7, math: 40, tam: 13.3, how: 'half' }],
       eng: [50, 49.5, 48.5, 47, 45, 42.5, 39.5, 36, 32], hist: '4등급까지 50점, 5등급 49.5점', notes: ['영어는 비율이 아니라 따로 더하는 점수예요.'], page: 32,
-      cuts: [{ unit: '생명과학과', group: '나', cut: 89 }, { unit: '화학과', group: '나', cut: 92 }, { unit: '화공생명공학과', group: '나', cut: 94 }],
     },
   },
   {
@@ -182,8 +177,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '수능(수능89)', group: '가·나·다', types: [{ name: 'A', kor: 30, math: 40, eng: 10, tam: 20, how: [5, 15] }, { name: 'B', kor: 25, math: 35, eng: 10, tam: 30, how: [10, 20] }],
-      hist: '4등급까지 만점, 5등급 −0.4', notes: ['수능 89%에 출결 11%가 들어가요.', '영어 점수표는 모집요강에서 나와요.'], page: 31,
-      cuts: [{ unit: '생명과학과', group: '가', cut: 91 }, { unit: '화학공학과', group: '가', cut: 93 }, { unit: '시스템생명공학과(다빈치)', group: '가', cut: 78 }],
+      eng: [100, 98, 95, 92, 86, 75, 64, 58, 50], hist: '4등급까지 만점, 5등급 −0.4', notes: ['수능 89%에 출결 11%가 들어가요.', '영어 점수는 2027 모집요강 표예요. 2028 표는 모집요강에서 나와요.'], page: 31,
     },
   },
   {
@@ -197,7 +191,6 @@ export const UNIVS: Univ[] = [
     jungsi: {
       track: '수능위주 일반', group: '가·나', types: [{ kor: 30, math: 40, tam: 30, how: [10, 20] }],
       eng: [0, 0, 2, 4, 8, 12, 18, 24, 30], engMinus: true, hist: '4등급까지 만점, 5등급 −2', notes: ['영어는 2등급까지 감점이 없어요.'], page: 62,
-      cuts: [{ unit: '생물학과(서울)', group: '가', cut: 90 }, { unit: '유전생명공학과(국제)', group: '나', cut: 91 }, { unit: '식품생명공학과(국제)', group: '나', cut: 93 }],
     },
   },
   {
@@ -210,7 +203,6 @@ export const UNIVS: Univ[] = [
     jungsi: {
       track: '수능(KU일반)', group: '가·나·다', types: [{ name: '언어중심', kor: 45, math: 35, eng: 10, tam: 10, how: 'one' }, { name: '수리중심', kor: 35, math: 45, eng: 10, tam: 10, how: 'one' }],
       eng: [200, 197, 194, 190, 185, 180, 170, 160, 150], hist: '4등급까지 만점, 5등급 −1', notes: [], page: 49,
-      cuts: [{ unit: '생명과학특성학과', group: '나', cut: 90 }, { unit: '첨단바이오공학부', group: '나', cut: 92 }, { unit: '융합생명공학과', group: '다', cut: 91 }],
     },
   },
   {
@@ -222,7 +214,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '수능(일반) 글로벌캠퍼스', group: '가·나·다', types: [{ name: 'A', kor: 30, math: 20, eng: 20, tam: 30, how: 'one' }, { name: 'B', kor: 20, math: 30, eng: 20, tam: 30, how: 'one' }],
-      eng: [200, 198, 194, 188, 180, 170, 150, 120, 0], hist: '등급에 따라 조금씩 감점', notes: [], page: 16, cuts: [],
+      eng: [200, 198, 194, 188, 180, 170, 150, 120, 0], hist: '등급에 따라 조금씩 감점', notes: [], page: 16,
     },
   },
   {
@@ -238,7 +230,6 @@ export const UNIVS: Univ[] = [
     jungsi: {
       track: '일반학생(수능형)', group: '가·나·다', types: [{ kor: 20, math: 40, eng: 15, tam: 25, how: [10, 15] }],
       eng: [200, 198, 196, 194, 170, 150, 120, 100, 0], hist: '3등급까지 만점, 4등급 −0.2', notes: [], page: 23,
-      cuts: [{ unit: '자연생명계열', group: '나', cut: 83 }, { unit: '스마트생명산업융합학과', group: '가', cut: 84.67 }],
     },
   },
   {
@@ -250,7 +241,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '정시 일반학생', group: '가', types: [{ kor: 20, math: 35, eng: 20, tam: 25, how: 'one' }],
-      eng: [136, 134, 132, 127, 122, 117, 112, 107, 102], hist: '10점 만점 가산', notes: ['통합과학을 쓰면 5%를 더 줘요. 아래 계산에는 넣지 않았어요.'], page: 15, cuts: [],
+      eng: [136, 134, 132, 127, 122, 117, 112, 107, 102], hist: '10점 만점 가산', notes: ['통합과학을 쓰면 5%를 더 줘요. 아래 계산에는 넣지 않았어요.'], page: 15,
     },
   },
   {
@@ -265,7 +256,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '수능(일반)', group: '가·나·다', types: [{ kor: 25, math: 35, eng: 15, tam: 25, how: [10, 15] }],
-      eng: [150, 150, 148, 145, 120, 108, 90, 54, 0], hist: '4등급까지 만점, 5등급 −2', notes: ['영어는 2등급까지 만점이에요.'], page: 40, cuts: [],
+      eng: [150, 150, 148, 145, 120, 108, 90, 54, 0], hist: '4등급까지 만점, 5등급 −2', notes: ['영어는 2등급까지 만점이에요.'], page: 40,
     },
   },
   {
@@ -281,7 +272,6 @@ export const UNIVS: Univ[] = [
     jungsi: {
       track: '일반학생(자연계)', group: '가·다', types: [{ kor: 30, math: 40, eng: 10, tam: 20, how: 'one' }],
       eng: [100, 98, 95, 90, 85, 80, 75, 70, 0], hist: '4등급까지 만점, 5등급부터 0.2씩 감점', notes: [], page: 38,
-      cuts: [{ unit: '융합바이오공학과', group: '가', cut: 86 }],
     },
   },
   {
@@ -295,7 +285,6 @@ export const UNIVS: Univ[] = [
     jungsi: {
       track: '수능(일반학생)', group: '가·나·다', types: [{ kor: 20, math: 40, eng: 20, tam: 20, how: [5, 15] }],
       eng: [150, 148, 145, 140, 132, 120, 108, 96, 0], hist: '시행계획에 점수가 없어요', notes: [], page: 4,
-      cuts: [{ unit: '전자바이오물리학과', group: '가', cut: 83 }, { unit: '화학과', group: '가', cut: 81 }],
     },
   },
   {
@@ -309,7 +298,6 @@ export const UNIVS: Univ[] = [
     jungsi: {
       track: '수능(일반)', group: '학과별', types: [{ kor: 25, math: 35, eng: 20, tam: 20, how: 'one' }],
       eng: [100, 98, 96, 90, 80, 60, 40, 20, 0], hist: '3점 만점 가산, 4등급 2.4', notes: ['통합과학을 쓰면 백분위에 10%를 더 줘요. 아래 계산에는 넣지 않았어요.'], page: 40,
-      cuts: [{ unit: '화학·생명과학대학', group: '나', cut: 78.7 }],
     },
   },
   {
@@ -323,7 +311,6 @@ export const UNIVS: Univ[] = [
     jungsi: {
       track: '수능(일반학생)', group: '가·나·다', types: [{ kor: 25, math: 35, eng: 20, tam: 20, how: 'one' }],
       eng: [100, 98, 95, 85, 60, 50, 30, 10, 0], hist: '응시만 하면 돼요', notes: [], page: 35,
-      cuts: [{ unit: '생명공학전공', group: '가', cut: 82 }, { unit: '생명과학전공', group: '가', cut: 77 }, { unit: '분자의생명전공', group: '가', cut: 78 }],
     },
   },
   {
@@ -335,7 +322,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '수능(일반전형Ⅰ)', group: '가', types: [{ kor: 40, math: 20, eng: 20, tam: 20, how: 'one' }], swap: ['kor', 'math'],
-      eng: [100, 98, 95, 85, 70, 50, 30, 10, 0], hist: '4등급까지 만점, 5등급 −1', notes: ['국어와 수학 중 잘 본 쪽을 40%로 봐요.'], page: 30, cuts: [],
+      eng: [100, 98, 95, 85, 70, 50, 30, 10, 0], hist: '4등급까지 만점, 5등급 −1', notes: ['국어와 수학 중 잘 본 쪽을 40%로 봐요.'], page: 30,
     },
   },
   {
@@ -348,7 +335,6 @@ export const UNIVS: Univ[] = [
     jungsi: {
       track: '수능(수능전형)', group: '나', types: [{ kor: 30, math: 35, eng: 25, tam: 10, how: 'one' }],
       eng: [100, 98, 96, 94, 90, 80, 60, 40, 0], hist: '10점 만점 가산, 4등급 9.4', notes: ['통합과학을 쓰면 5%를 더 줘요. 아래 계산에는 넣지 않았어요.'], page: 34,
-      cuts: [{ unit: '생명공학전공', group: '나', cut: 84 }, { unit: '화학에너지공학전공', group: '나', cut: 83 }],
     },
   },
   {
@@ -360,7 +346,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '수능(일반전형2)', group: '나', types: [{ kor: 20, math: 40, eng: 10, tam: 30, how: [5, 25] }],
-      eng: [100, 98, 96, 84, 60, 40, 20, 10, 0], hist: '4등급까지 만점, 5등급 −5(1000점 중)', notes: [], page: 9, cuts: [],
+      eng: [100, 98, 96, 84, 60, 40, 20, 10, 0], hist: '4등급까지 만점, 5등급 −5(1000점 중)', notes: [], page: 9,
     },
   },
   {
@@ -373,7 +359,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '일반전형1', group: '가·나·다', types: [{ kor: 0, math: 0, eng: 0, tam: 0, how: 'one' }], order: { of: ['kor', 'math', 'eng', 'tam'], w: [5, 4, 3, 2] },
-      eng: [98, 95, 92, 86, 80, 60, 50, 40, 30], hist: '응시만 하면 돼요', notes: ['국·수·영·탐을 잘 본 순서로 5:4:3:2로 봐요.'], page: 24, cuts: [],
+      eng: [98, 95, 92, 86, 80, 60, 50, 40, 30], hist: '응시만 하면 돼요', notes: ['국·수·영·탐을 잘 본 순서로 5:4:3:2로 봐요.'], page: 24,
     },
   },
   {
@@ -386,7 +372,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '수능(일반전형)', group: '나', types: [{ kor: 20, math: 30, eng: 20, tam: 30, how: [10, 20] }],
-      eng: [200, 196, 192, 188, 184, 180, 176, 172, 168], hist: '응시만 하면 돼요', notes: [], page: 16, cuts: [],
+      eng: [200, 196, 192, 188, 184, 180, 176, 172, 168], hist: '응시만 하면 돼요', notes: [], page: 16,
     },
   },
 ];
@@ -403,7 +389,6 @@ export const MIXED: MixedUniv[] = [
     jungsi: {
       track: '일반전형', group: '나', types: [{ kor: 100, math: 120, tam: 80, how: [30, 50] }], eng: [0, 0.5, 2, 4, 6, 8, 10, 12, 14], engMinus: true,
       hist: '1단계에서 등급 점수로 반영', notes: ['자연과학대학·공과대학·농업생명과학대학 기준이에요.'], page: 15,
-      cuts: [{ unit: '생명과학부', group: '나', cut: 97 }, { unit: '식품·동물생명공학부', group: '나', cut: 96 }, { unit: '응용생물화학부', group: '나', cut: 96 }],
     },
   },
   {
@@ -411,7 +396,7 @@ export const MIXED: MixedUniv[] = [
     looks: '교과학습발달상황과 출결을 바탕으로 100점 만점의 서류평가를 해요.',
     jungsi: {
       track: '일반전형 유형Ⅱ(자연)', group: '가', types: [{ kor: 200, math: 300, eng: 100, tam: 300, how: [100, 200] }], eng: [100, 95, 87.5, 75, 60, 40, 25, 12.5, 5],
-      hist: '4등급까지 만점, 5등급 −0.2', notes: [], page: 24, cuts: [{ unit: '생화학과', group: '가', cut: 97 }, { unit: '생명공학과', group: '가', cut: 94 }],
+      hist: '4등급까지 만점, 5등급 −0.2', notes: [], page: 24,
     },
   },
   {
@@ -432,28 +417,27 @@ export const MIXED: MixedUniv[] = [
   {
     id: 'skku', name: '성균관대학교', csat: 0, rec: 100, how: 'review', scale: 'std', min: { n: 3, sum: 6, five: true },
     looks: '수능은 최저 기준으로만 쓰고, 학생부 서류평가 100%로 뽑아요.',
-    jungsi: { track: '융합인재(정시)', group: '다', types: J('skku').types, hist: '필수 응시', notes: [], page: 29, cuts: [] },
+    jungsi: { track: '융합인재(정시)', group: '다', types: J('skku').types, hist: '필수 응시', notes: [], page: 29 },
   },
   {
     id: 'hanyang', name: '한양대학교', csat: 90, rec: 10, how: 'review', scale: 'std', looks: '학생부종합평가로 봐요.',
     jungsi: {
       track: '일반전형(자연)', group: '가·나·다', types: [{ name: 'A', kor: 30, math: 35, eng: 10, tam: 25, how: 'half' }, { name: 'B', kor: 35, math: 40, eng: 10, tam: 15, how: 'half' }], swap: ['kor', 'math'],
-      hist: '1등급 만점, 등급마다 −0.1', notes: ['국어와 수학 중 잘 본 쪽을 더 크게 봐요.', '영어 점수표는 모집요강에서 나와요.'], page: 27,
-      cuts: [{ unit: '생명공학과', group: '나', cut: 94 }, { unit: '화학과', group: '나', cut: 93 }, { unit: '생명과학과', group: '나', cut: 92 }],
+      eng: [100, 98, 94, 88, 80, 70, 58, 44, 28], hist: '1등급 만점, 등급마다 −0.1', notes: ['국어와 수학 중 잘 본 쪽을 더 크게 봐요.', '영어 점수는 2027 모집요강 표예요. 2028 표는 모집요강에서 나와요.'], page: 27,
     },
   },
   {
     id: 'cau', name: '중앙대학교', csat: 67, rec: 33, how: 'review', scale: 'std', looks: '서류평가 33%로 봐요. 2028학년도에 새로 생겼어요.', min: { n: 3, sum: 7, five: true, hist: 4 },
     cutNote: '새로 생긴 전형이라 작년 일반전형 합격선을 보여 줘요.',
-    jungsi: { ...J('cau'), track: '수능67', group: '모집요강 확인', types: [{ kor: 30, math: 35, eng: 10, tam: 25, how: [10, 15] }], notes: ['영어 점수표는 모집요강에서 나와요.'], page: 32 },
+    jungsi: { ...J('cau'), track: '수능67', group: '모집요강 확인', types: [{ kor: 30, math: 35, eng: 10, tam: 25, how: [10, 15] }], notes: ['영어 점수는 2027 모집요강 표예요. 2028 표는 모집요강에서 나와요.'], page: 32 },
   },
   {
     id: 'uos', name: '서울시립대학교', csat: 80, rec: 18, extra: '출결 2', how: 'score', scale: 'std',
     record: { scope: 'all', parts: [ALL_RANK] },
-    recNote: '석차등급이 있는 전 교과 전 과목이 들어가요. 등급별 점수표는 모집요강에서 나와요.', cutNote: '생명과학과 합격선은 공개된 값을 찾지 못했어요.',
+    recNote: '석차등급이 있는 전 교과 전 과목이 들어가요. 등급별 점수표는 모집요강에서 나와요.',
     jungsi: {
       track: '일반전형(자연)', group: '가·나·다', types: [{ kor: 30, math: 40, tam: 30, how: 'half' }], eng: [0, 2, 8, 16, 28, 40, 56, 72, 80], engMinus: true,
-      hist: '1등급 만점, 등급마다 −2', notes: ['통합과학 표준점수에 3%를 더 줘요. 아래 계산에는 넣지 않았어요.'], page: 20, cuts: [{ unit: '융합응용화학과', group: '다', cut: 91 }],
+      hist: '1등급 만점, 등급마다 −2', notes: ['통합과학 표준점수에 3%를 더 줘요. 아래 계산에는 넣지 않았어요.'], page: 20,
     },
   },
   {
@@ -471,7 +455,6 @@ export const MIXED: MixedUniv[] = [
     jungsi: {
       track: '일반전형(자연)', group: '가·나·다', types: [{ kor: 25, math: 35, eng: 15, tam: 25, how: [10, 15] }], eng: [200, 199, 197, 190, 180, 140, 90, 20, 0],
       hist: '4등급까지 만점, 5등급 −2', notes: ['영어 3등급까지 감점이 아주 작아요.'], page: 37,
-      cuts: [{ unit: '의생명공학과', group: '나', cut: 90 }, { unit: '화공생물공학과', group: '나', cut: 90 }, { unit: '생명과학과', group: '가', cut: 87 }],
     },
   },
   {
@@ -480,7 +463,7 @@ export const MIXED: MixedUniv[] = [
     recNote: '성취도만 보고, 1학년 공통과목은 안 들어가요. 3학년 2학기까지 들어가요.',
     jungsi: {
       track: '수능우수자(자연)', group: '다', types: [{ kor: 20, math: 35, eng: 10, tam: 35, how: [20, 15] }], eng: [100, 95, 88, 79, 68, 55, 40, 23, 4],
-      hist: '3등급까지 만점, 4등급 −0.1', notes: [], page: 20, cuts: [{ unit: '신소재·화공시스템공학부', group: '다', cut: 90 }],
+      hist: '3등급까지 만점, 4등급 −0.1', notes: [], page: 20,
     },
   },
   {
@@ -488,7 +471,6 @@ export const MIXED: MixedUniv[] = [
     jungsi: {
       track: '수능전형(자연)', group: '가·나', types: [{ kor: 160, math: 240, eng: 160, tam: 240, how: [60, 180] }], eng: [160, 158, 155, 150, 145, 140, 135, 130, 125],
       hist: '등급 점수를 더해 줌', notes: [], page: 33,
-      cuts: [{ unit: '화공생명공학과', group: '가', cut: 87 }, { unit: '생명과학과', group: '나', cut: 80 }, { unit: '분자생물학과', group: '가', cut: 78 }],
     },
   },
   {
@@ -498,7 +480,6 @@ export const MIXED: MixedUniv[] = [
     jungsi: {
       track: '일반학생(자연)', group: '가·나·다', types: [{ kor: 200, math: 300, eng: 100, tam: 300, how: [100, 200] }], eng: [100, 97, 92, 87, 82, 77, 72, 67, 62],
       hist: '4등급까지 10점, 5등급 9.8점', notes: [], page: 44,
-      cuts: [{ unit: '생명공학부', group: '나', cut: 84 }, { unit: '화학과', group: '나', cut: 81 }, { unit: '생물학과', group: '나', cut: 80 }],
     },
   },
   {
@@ -509,7 +490,7 @@ export const MIXED: MixedUniv[] = [
     id: 'dankook', name: '단국대학교', file: '단국대학교(죽전)', csat: 90, rec: 10, how: 'review', scale: 'pct', looks: '진로적합성과 학교생활 성실성을 정성으로 봐요.',
     jungsi: {
       track: '일반학생(죽전 자연)', group: '모집요강 확인', types: [{ kor: 25, math: 35, eng: 20, tam: 20, how: [5, 15] }], eng: [100, 98, 95, 85, 70, 40, 15, 5, 0],
-      hist: '5점 만점 가산, 5등급 1점', notes: ['천안 바이오융합대학은 국 20, 수 40, 영 20, 탐구 1과목 20이에요.'], page: 33, cuts: [{ unit: '화학공학과(죽전)', group: '가', cut: 82 }],
+      hist: '5점 만점 가산, 5등급 1점', notes: ['천안 바이오융합대학은 국 20, 수 40, 영 20, 탐구 1과목 20이에요.'], page: 33,
     },
   },
   {
@@ -518,7 +499,7 @@ export const MIXED: MixedUniv[] = [
     recNote: '진로·융합선택은 석차등급과 성취도 중 좋은 쪽을 써요.',
     jungsi: {
       track: '일반학생Ⅱ(자유전공학부)', group: '나', types: [{ kor: 20, math: 35, eng: 20, tam: 25, how: 'best64' }], swap: ['kor', 'math'], eng: [100, 99, 96, 92, 80, 70, 60, 50, 0],
-      hist: '5등급까지 감점 없음', notes: [], page: 30, cuts: [{ unit: '자유전공학부(수원)', group: '나', cut: 79 }],
+      hist: '5등급까지 감점 없음', notes: [], page: 30,
     },
   },
   {
@@ -527,7 +508,7 @@ export const MIXED: MixedUniv[] = [
     recNote: '석차등급과 성취도를 반씩 봐요. 등급이 내려갈수록 점수가 크게 깎여요.',
     jungsi: {
       track: '일반(자연)', group: '가·나', types: [{ kor: 90, math: 120, tam: 90, how: [30, 60] }], eng: [0, 2, 5, 8, 11, 14, 18, 22, 26], engMinus: true,
-      hist: '등급에 따라 최대 −2', notes: [], page: 33, cuts: [{ unit: '생물과학과', group: '가', cut: 77 }, { unit: '미생물·분자생명과학과', group: '가', cut: 76 }],
+      hist: '등급에 따라 최대 −2', notes: [], page: 33,
     },
   },
 ];

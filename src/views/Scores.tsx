@@ -1,5 +1,6 @@
 import { GradesSection } from '../components/Grades';
-import { JungsiSection, SusiSection } from '../components/Admission';
+import { SusiSection } from '../components/Admission';
+import { JungsiSection } from '../components/Jungsi';
 import { UnivFinder } from '../components/UnivFinder';
 import { Seg } from '../components/ui';
 

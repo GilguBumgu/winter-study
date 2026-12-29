@@ -123,4 +123,14 @@ describe('12/29 기준 변경', () => {
     expect(r.blockDone['2026-12-27'].mock).toBe(true);
     expect(r.progress['jnb-master'].done[20]).toBe('2026-12-23');
   });
+
+  it('취소한 강좌(이것이 시작이다)는 저장된 상태에서도 빠진다', () => {
+    const s = createInitialState();
+    s.patches = s.patches!.filter((p) => p !== 'drop-ajg-start-1230');
+    s.courses.push({ id: 'ajg-start', subject: 'soc', teacher: '어준규&이기상', name: '시작이다', platform: 'mega', totalLectures: null, released: true });
+    s.progress['ajg-start'] = { done: {}, sitePercent: 7 };
+    const r = normalizeState(s)!;
+    expect(JSON.stringify([r.courses, r.progress, r.plan])).not.toContain('ajg-start');
+    expect(r.courses.some((c) => c.id === 'ajg-real-concept')).toBe(true);
+  });
 });

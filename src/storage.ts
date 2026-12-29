@@ -73,6 +73,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['day-10-24', ['kickoff-algebra', 'kickoff-calc1', 'kickoff-stat'], ['selective']],
   ['origin-first-1229', ['ksr-origin', 'ksr-frame-dokjak', 'ksr-frame-lit'], ['bothUntil', 'after', 'note']],
   ['clear-1229', [], []],
+  ['drop-ajg-start-1230', [], []],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -141,6 +142,13 @@ function migrate(s: AppState): AppState {
       for (const e of s.events) if (e.series === 'afterschool-w1') { e.start = AFTERSCHOOL[0].start; e.end = AFTERSCHOOL[0].end; }
     }
     if (id === 'origin-first-1229') rebase = true;
+    if (id === 'drop-ajg-start-1230') {
+      // 수강 취소한 강좌
+      s.courses = s.courses.filter((c) => c.id !== 'ajg-start');
+      delete s.progress['ajg-start'];
+      for (const days of [s.plan.days, s.baseline]) for (const v of Object.values(days)) delete v['ajg-start'];
+      delete s.plan.overflow['ajg-start'];
+    }
     if (id === 'clear-1229') {
       // 12/29까지의 계획·일정을 지운다(강의 체크·공부시간·시험 기록은 그대로)
       for (const days of [s.plan.days, s.baseline, s.blockMoves]) for (const d of Object.keys(days)) if (d < PERIOD.start) delete days[d];

@@ -106,11 +106,6 @@ export const COURSES: Course[] = [
 
   // ───────── 통합사회 ─────────
   {
-    id: 'ajg-start', subject: 'soc', teacher: '어준규&이기상', stage: '입문',
-    name: '2028 이것이 시작이다 (쇼츠 기출25)', platform: 'mega', totalLectures: null, released: true,
-    endDate: '2027-11-30', note: '강 수를 입력하면 강 번호 체크 가능.',
-  },
-  {
     id: 'ajg-real-concept', subject: 'soc', teacher: '어준규&이기상', stage: '개념',
     name: '2028 이것이 진짜 개념이다', platform: 'mega', totalLectures: 36, avgMinutes: 60, released: true,
     openDate: '2026-12-30', track: 'soc', order: 1, mode: 'spread',
@@ -128,7 +123,6 @@ export const INITIAL_SITE_PERCENT: Record<string, number> = {
   'jnb-master': 24,
   'kickoff-algebra': 3,
   'kickoff-calc1': 10,
-  'ajg-start': 7,
 };
 
 export const EXAMS: { date: ISODate; name: string; key?: boolean }[] = [

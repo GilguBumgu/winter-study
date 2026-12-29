@@ -41,9 +41,9 @@ export function JungsiSection() {
     if (!m) return { rows: [], none: [] };
     const none: (Univ | MixedUniv)[] = [];
     const rows = (tab === 'csat' ? UNIVS.map((u) => ({ u, mixed: null })) : MIXED.map((u) => ({ u, mixed: u }))).flatMap(({ u, mixed }) => {
-      const units = mixed?.csat === 0 ? [] : (CUTS[u.id]?.units ?? []).filter((x) => x.field === field);
+      const units = mixed?.csat === 0 ? [] : (CUTS[u.id]?.units ?? []).filter((x) => x.field === field && !x.unit.includes('다빈치'));
       const ps = units.flatMap((x) => evalUnit(u, mixed, x, m, grades) ?? []);
-      // 최근 해 자료가 있는 모집단위 가운데 가장 낮은 곳을 대표로
+      // 최근 해 자료가 있는 모집단위 가운데 가장 낮은 곳을 대표로(중앙대는 서울캠퍼스만)
       const y = Math.max(...ps.map((p) => p.last.year));
       const best = ps.filter((p) => p.last.year === y).sort((a, b) => b.last.gap - a.last.gap)[0];
       if (!best) none.push(u);

@@ -5,7 +5,7 @@
 // - 같은 코드로 '받은편지함'(inbox)도 지켜본다: 캘린더 AI·Claude가 보낸 일정·소식·진도를 반영
 import { useSyncExternalStore } from 'react';
 import { deepEqual, merge3 } from './merge';
-import { normalizeState } from '../storage';
+import { createInitialState, normalizeState } from '../storage';
 import { deviceId, deviceName } from './device';
 import { getFbConfig, packFb, setFbConfig, type FbConfig } from './fbconfig';
 import { applyInboxItem, parseInbox } from './inbox';
@@ -14,6 +14,8 @@ import type { AppState } from '../types';
 import type { InboxDoc } from './fb';
 
 export { deviceName };
+/** 기록을 지우고 새로 연 뒤 보여 줄 안내 */
+const CUT_KEY = 'winter-study:cut-msg';
 const CFG_KEY = 'winter-study:sync2';
 const BASE_KEY = 'winter-study:sync2-base';
 const PUSH_DELAY = 1000;
@@ -65,8 +67,9 @@ let iid: string | null = null;
 
 let snap: SyncSnap = {
   enabled: !!cfg, configured: !!getFbConfig(), code: cfg?.code ?? null, status: cfg ? 'syncing' : 'off',
-  lastSyncAt: null, error: null, device: deviceId(), remoteDevice: null, inboxId: null, pending: [],
+  lastSyncAt: null, error: cfg ? null : localStorage.getItem(CUT_KEY), device: deviceId(), remoteDevice: null, inboxId: null, pending: [],
 };
+localStorage.removeItem(CUT_KEY);
 const listeners = new Set<() => void>();
 const set = (p: Partial<SyncSnap>) => { snap = { ...snap, ...p }; listeners.forEach((l) => l()); };
 export function useSync(): SyncSnap {
@@ -142,6 +145,16 @@ function touchSoon() { window.clearTimeout(touchTimer); touchTimer = window.setT
 /** 다른 기기에서 끊었거나 코드가 바뀌었으면 이 기기의 동기화를 끈다. 이 기기 데이터는 남는다 */
 function cutOff(msg: string) { stopLocal(); set({ error: msg }); notify?.(msg); }
 const isMoved = (x: unknown) => !!x && typeof x === 'object' && (x as { moved?: boolean }).moved === true;
+/** 이 기기에 저장된 앱 정보를 지우고 처음 상태로 다시 연다(직접 넣은 배경 소리 파일은 남김) */
+function wipeLocal(msg: string) {
+  stopLocal();
+  applyState?.(createInitialState()); // 닫힐 때 옛 기록이 다시 저장되지 않게 먼저 바꾼다
+  for (const k of Object.keys(localStorage)) {
+    if (k.startsWith('winter-study:') && k !== 'winter-study:v1' && k !== 'winter-study:theme' && k !== 'winter-study:fb-emulator') localStorage.removeItem(k);
+  }
+  localStorage.setItem(CUT_KEY, msg);
+  location.reload();
+}
 const MOVED_MSG = '동기화 코드가 바뀌어서 이 기기의 연결이 끊겼어요. 새 코드로 다시 연결해 주세요.';
 
 /** 이 기기에 저장된 변경을 모두 올릴 때까지 기다린다 */
@@ -157,11 +170,11 @@ async function flush(): Promise<void> {
 }
 
 /** 모든 연결을 끊고 새 코드로 옮긴다. 옛 코드 자리는 비워서 더는 읽을 수 없게 한다. 돌려주는 값: 옛 자리를 비웠는지 */
-export async function rotateCode(): Promise<boolean> {
+export async function rotateCode(wipe = false): Promise<boolean> {
   if (!cfg || !sid || !getState || !applyState) throw new Error('동기화가 꺼져 있어요.');
   await flush();
   const fb = await fbmod();
-  const old = { sid, rev: cfg.rev };
+  const old = { sid, iid, rev: cfg.rev };
   const code = newCode(), now = Date.now();
   const next = structuredClone(getState());
   next.devices = { [snap.device]: { ...(next.devices?.[snap.device]?.name ? { name: next.devices[snap.device].name } : {}), joinedAt: now, lastSeen: now } };
@@ -176,8 +189,11 @@ export async function rotateCode(): Promise<boolean> {
   void watch();
   for (let i = 0; i < 5; i++) {
     try {
-      const x = await withTimeout(fb.pushSpace(need(), old.sid, old.rev, JSON.stringify({ moved: true }), snap.device));
-      if (x.ok) return true;
+      const x = await withTimeout(fb.pushSpace(need(), old.sid, old.rev, JSON.stringify(wipe ? { moved: true, wipe: true } : { moved: true }), snap.device));
+      if (x.ok) {
+        if (wipe && old.iid) await withTimeout(fb.clearInbox(need(), old.iid)).catch((e) => console.warn('inbox', e));
+        return true;
+      }
       old.rev = x.rev;
     } catch { /* 다시 */ }
   }
@@ -215,7 +231,11 @@ async function mergeIn(rev: number, data: string, device: string | null, fromCon
   if (!cfg || !getState) return;
   let parsed: unknown;
   try { parsed = JSON.parse(data); } catch { throw new Error('서버 데이터를 읽지 못했어요.'); }
-  if (isMoved(parsed)) { cutOff(MOVED_MSG); return; }
+  if (isMoved(parsed)) {
+    if ((parsed as { wipe?: boolean }).wipe === true) wipeLocal('다른 기기에서 연결을 끊고 이 기기의 기록을 지웠어요. 다시 쓰려면 새 QR로 연결해 주세요.');
+    else cutOff(MOVED_MSG);
+    return;
+  }
   const remote = normalizeState(parsed);
   if (!remote) throw new Error('서버 데이터 형식이 맞지 않아요.');
   const kick = remote.devices?.[snap.device]?.kicked;

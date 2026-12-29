@@ -1,7 +1,7 @@
 // Firestore 접근(필요할 때만 불러오는 모듈 — 첫 화면을 무겁게 하지 않음)
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
-  addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, onSnapshot, query, runTransaction, serverTimestamp,
+  addDoc, getDocs, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, onSnapshot, query, runTransaction, serverTimestamp,
   updateDoc, where, type Firestore, type Unsubscribe,
 } from 'firebase/firestore';
 import type { FbConfig } from './fbconfig';
@@ -76,6 +76,12 @@ export function watchRequests(cfg: FbConfig, iid: string, cb: (items: RequestDoc
     try { text = (JSON.parse(text) as { text?: string }).text ?? text; } catch { /* 글 그대로 */ }
     return { id: d.id, text, at: x.at ?? '', status: x.status ?? 'new', appliedAt: x.appliedAt, from: x.from };
   }).sort((a, b) => (a.at < b.at ? 1 : -1))), err);
+}
+
+/** 받은편지함을 비운다(코드를 바꾸며 옛 정보를 지울 때) */
+export async function clearInbox(cfg: FbConfig, iid: string) {
+  const s = await getDocs(collection(getDb(cfg), 'inbox', iid, 'items'));
+  await Promise.all(s.docs.map((d) => deleteDoc(d.ref)));
 }
 
 export async function deleteRequest(cfg: FbConfig, iid: string, id: string) {

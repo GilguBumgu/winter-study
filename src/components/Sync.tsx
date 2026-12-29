@@ -129,6 +129,7 @@ function Devices({ onRotated }: { onRotated: () => void }) {
   const { state, update, toast } = useStore();
   const [edit, setEdit] = useState<{ id: string; name: string } | null>(null);
   const [rot, setRot] = useState(false);
+  const [wipe, setWipe] = useState(false);
   const [pw, setPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const list = Object.entries(state.devices ?? {}).sort(([a, x], [b, y]) => (a === s.device ? -1 : b === s.device ? 1 : y.lastSeen - x.lastSeen));
@@ -141,7 +142,7 @@ function Devices({ onRotated }: { onRotated: () => void }) {
   const rotate = async () => {
     setBusy(true);
     try {
-      const closed = await rotateCode();
+      const closed = await rotateCode(wipe);
       setRot(false); onRotated();
       toast(closed ? '모두 끊고 새 코드로 바꿨어요. 쓸 기기만 새 QR로 다시 연결하세요.' : '새 코드로 바꿨지만 옛 코드 자리를 비우지 못했어요. 인터넷을 확인하고 한 번 더 바꿔 주세요.');
     } catch (e) { toast((e as Error).message); }
@@ -169,7 +170,7 @@ function Devices({ onRotated }: { onRotated: () => void }) {
       </div>
       <p className="tiny muted">이미 연결된 기기도 새 버전 앱을 한 번 열어야 여기에 나와요. 마지막 접속은 1시간 단위로 적어요.</p>
       <div className="row wrap" style={{ gap: 16 }}>
-        <button className="link-btn small" onClick={() => setRot(true)}>모두 끊고 코드 바꾸기</button>
+        <button className="link-btn small" onClick={() => { setWipe(false); setRot(true); }}>모두 끊고 코드 바꾸기</button>
         <button className="link-btn small" onClick={() => setPw(true)}>비밀번호 바꾸기</button>
       </div>
       {pw && <LockForm mode="set" onCancel={() => setPw(false)} onOk={() => { setPw(false); toast('비밀번호를 바꿨어요.'); }} />}
@@ -184,7 +185,12 @@ function Devices({ onRotated }: { onRotated: () => void }) {
       {rot && (
         <Sheet title="모두 끊고 코드를 바꿀까요?" onClose={() => setRot(false)}>
           <div className="stack" style={{ gap: 16 }}>
-            <p>이 기기만 남고 다른 기기는 전부 끊겨요. 기록은 그대로이고, 옛 코드와 QR은 못 쓰게 됩니다.</p>
+            <p>이 기기만 남고 다른 기기는 전부 끊겨요. 목록에 안 보이는 예전 기기도 포함돼요. 이 기기의 기록은 그대로이고, 옛 코드와 QR은 못 쓰게 됩니다.</p>
+            <label className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={wipe} onChange={(e) => setWipe(e.target.checked)} style={{ marginTop: 4 }} />
+              <span style={{ flex: 1 }}><span className="strong">끊긴 기기에 저장된 기록도 지우기</span><br />
+                <span className="small muted">그 기기에서 인터넷이 되는 상태로 앱을 여는 순간 지워지고, 되돌릴 수 없어요. 그 기기에만 있고 아직 올라오지 않은 기록도 함께 지워져요. 지금까지 보낸 수정 요청 목록도 지워요.</span></span>
+            </label>
             <p className="small muted">기기를 잃어버렸거나 코드가 다른 사람에게 알려졌을 때 쓰세요. 컴퓨터가 매일 하는 강의 진도 확인과 수정 요청 연결도 끊기니, 바꾼 뒤 '앱 수정 요청'에서 연결 정보를 다시 복사해 Claude에게 보내야 해요.</p>
             <div className="row wrap">
               <button className="btn" disabled={busy} onClick={() => void rotate()}>{busy ? '바꾸는 중…' : '모두 끊고 바꾸기'}</button>

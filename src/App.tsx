@@ -1,8 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { StoreProvider, useNow, useStore } from './store';
 import { Icon, type IconName } from './components/ui';
 import Today from './views/Today';
 import { InboxImport, SyncBadge } from './components/Sync';
+import { MARK_SUBJECTS, markSubject } from './lib/marksubject';
 import { LongSessionGuard, YtDock } from './components/Timer';
 
 const Curriculum = lazy(() => import('./views/Curriculum'));
@@ -10,6 +11,7 @@ const Achievement = lazy(() => import('./views/Achievement'));
 const Scores = lazy(() => import('./views/Scores'));
 const Planner = lazy(() => import('./views/Planner'));
 const StudyTime = lazy(() => import('./views/StudyTime'));
+const Mark = lazy(() => import('./views/Mark'));
 const Books = lazy(() => import('./views/Books'));
 const Settings = lazy(() => import('./views/Settings'));
 
@@ -17,6 +19,7 @@ const ROUTES: { id: string; label: string; short: string; icon: IconName }[] = [
   { id: 'today', label: '오늘', short: '오늘', icon: 'today' },
   { id: 'plan', label: '계획표', short: '계획', icon: 'plan' },
   { id: 'curriculum', label: '커리큘럼', short: '강좌', icon: 'curriculum' },
+  { id: 'mark', label: '채점 · 해설', short: '채점', icon: 'mark' },
   { id: 'achieve', label: '성취도', short: '성취도', icon: 'achieve' },
   { id: 'grades', label: '성적', short: '성적', icon: 'grades' },
   { id: 'time', label: '공부시간', short: '시간', icon: 'time' },
@@ -91,6 +94,7 @@ function Shell() {
     case 'grades': view = <Scores params={params} />; break;
     case 'plan': view = <Planner key={params.toString()} params={params} go={go} />; break;
     case 'time': view = <StudyTime />; break;
+    case 'mark': view = <Mark params={params} go={go} />; break;
     case 'books': view = <Books />; break;
     case 'inbox': view = <InboxImport params={params} go={go} />; break;
     case 'settings': view = <Settings go={go} params={params} />; break;
@@ -102,9 +106,14 @@ function Shell() {
       <nav className="sidebar" aria-label="주 메뉴">
         <div className="brand"><img className="brand-mark" src={`${import.meta.env.BASE_URL}icons/logo-mark.png`} alt="" width={40} height={40} /><div>Rime<span>12/30 – 2/28 · 3/24 학평</span></div></div>
         {ROUTES.map((r) => (
-          <button key={r.id} className="nav-item" aria-current={route === r.id ? 'page' : undefined} onClick={() => go(r.id)}>
-            <Icon name={r.icon} />{r.label}
-          </button>
+          <Fragment key={r.id}>
+            <button className="nav-item" aria-current={route === r.id ? 'page' : undefined} onClick={() => go(r.id)}>
+              <Icon name={r.icon} />{r.label}
+            </button>
+            {r.id === 'mark' && MARK_SUBJECTS.map((m) => (
+              <button key={m.value} className="nav-sub" aria-current={route === 'mark' && markSubject(params) === m.value ? 'page' : undefined} onClick={() => go(`mark?s=${m.value}`)}>{m.label}</button>
+            ))}
+          </Fragment>
         ))}
         <SyncBadge />
       </nav>

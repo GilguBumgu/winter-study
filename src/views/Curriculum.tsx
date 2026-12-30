@@ -8,8 +8,9 @@ import { baselineCounter, doneSet, expectedFinish, isPlannable } from '../lib/pl
 import { fmtMD, type ISODate } from '../lib/date';
 import { toggleLecture } from '../lib/actions';
 import { setDoneCount } from '../lib/progressUpdate';
-import { SUBJECTS, type Course } from '../types';
+import { SUBJECTS, type Course, type SubjectId } from '../types';
 
+const SUBJ_KEY = 'winter-study:subject';
 const PLATFORM = { mega: '메가스터디', mimac: '대성마이맥', none: '' } as const;
 
 export default function Curriculum({ go }: { go: (r: string) => void }) {
@@ -31,10 +32,16 @@ export default function Curriculum({ go }: { go: (r: string) => void }) {
 function CourseTree({ go }: { go: (r: string) => void }) {
   const { state } = useStore();
   const [showHidden, setShowHidden] = useState(false);
-  const hidden = state.courses.filter((c) => c.hidden);
+  const [subj, setSubj] = useState<SubjectId>(() => {
+    try { const v = localStorage.getItem(SUBJ_KEY); if (SUBJECTS.some((s) => s.id === v)) return v as SubjectId; } catch { /* 무시 */ }
+    return SUBJECTS[0].id;
+  });
+  const pick = (v: SubjectId) => { setSubj(v); setShowHidden(false); try { localStorage.setItem(SUBJ_KEY, v); } catch { /* 무시 */ } };
+  const hidden = state.courses.filter((c) => c.hidden && c.subject === subj);
   return (
     <>
-      {SUBJECTS.map((s) => {
+      <Seg label="과목" value={subj} onChange={pick} options={SUBJECTS.map((s) => ({ value: s.id, label: s.name }))} />
+      {SUBJECTS.filter((s) => s.id === subj).map((s) => {
         const courses = state.courses.filter((c) => c.subject === s.id && !c.hidden);
         if (s.id === 'eng') {
           return (

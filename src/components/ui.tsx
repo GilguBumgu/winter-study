@@ -7,7 +7,7 @@ const P = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLineca
 export type IconName =
   | 'today' | 'curriculum' | 'achieve' | 'grades' | 'star' | 'plan' | 'time' | 'book' | 'settings'
   | 'check' | 'play' | 'pause' | 'stop' | 'alert' | 'chev-l' | 'chev-r' | 'chev-d' | 'chev-u' | 'camera' | 'plus' | 'grip' | 'close'
-  | 'desk' | 'sound' | 'edit' | 'trash' | 'sun' | 'moon' | 'inbox';
+  | 'desk' | 'sound' | 'edit' | 'trash' | 'sun' | 'moon' | 'inbox' | 'mark';
 
 export function Icon({ name, title }: { name: IconName; title?: string }) {
   const paths: Record<IconName, ReactNode> = {
@@ -39,6 +39,7 @@ export function Icon({ name, title }: { name: IconName; title?: string }) {
     trash: <><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" {...P} /></>,
     sun: <><circle cx="12" cy="12" r="4" {...P} /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" {...P} /></>,
     moon: <path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" {...P} />,
+    mark: <><path d="M19 11.5V6a2.5 2.5 0 0 0-2.5-2.5h-9A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5H11M8.5 8h7M8.5 12h3.5" {...P} /><path d="M13.5 17.5l2.5 2.5 4.5-5.5" {...P} strokeWidth={2} /></>,
     inbox: <><path d="M3.5 13.5l2.5-8h12l2.5 8v5h-17z" {...P} /><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5" {...P} /></>,
   };
   return (

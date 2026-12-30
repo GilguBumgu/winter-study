@@ -1,6 +1,6 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 
 // 빌드할 때 서비스 워커(sw.js)와 미리 캐시할 파일 목록(asset-manifest.json)을 만든다.
 // 캐시 이름에 빌드 시각을 넣어서, 새로 배포하면 아이패드 앱도 새 파일로 갈아탄다.
@@ -22,7 +22,26 @@ function pwa(): Plugin {
   }
 }
 
+// 교재 PDF를 그릴 때 쓰는 pdf.js 부속 파일(한글 글꼴 표 등)을 pdfjs/ 아래로 같이 내보낸다. 필요할 때만 받음
+const PDFJS = new URL('./node_modules/pdfjs-dist/', import.meta.url)
+function pdfjsFiles(): Plugin {
+  const dirs = ['cmaps', 'standard_fonts', 'wasm']
+  return {
+    name: 'pdfjs-files',
+    generateBundle() {
+      for (const d of dirs) for (const f of readdirSync(new URL(`${d}/`, PDFJS))) this.emitFile({ type: 'asset', fileName: `pdfjs/${d}/${f}`, source: readFileSync(new URL(`${d}/${f}`, PDFJS)) })
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const m = req.url?.match(/\/pdfjs\/(cmaps|standard_fonts|wasm)\/([\w.-]+)$/)
+        if (!m) return next()
+        try { res.end(readFileSync(new URL(`${m[1]}/${m[2]}`, PDFJS))) } catch { next() }
+      })
+    },
+  }
+}
+
 export default defineConfig({
   base,
-  plugins: [react(), pwa()],
+  plugins: [react(), pwa(), pdfjsFiles()],
 })

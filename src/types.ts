@@ -1,3 +1,4 @@
+import type { MarkRec } from './lib/answers';
 import type { ISODate } from './lib/date';
 import type { Block } from './lib/schedule';
 
@@ -240,6 +241,10 @@ export interface AppState {
   wmStart?: Record<string, number>;
   /** 오늘 공부 마무리 기록(날짜별) */
   reviews?: Record<ISODate, DayReview>;
+  /** 교재 채점 기록 (교재 → 묶음 → 기록). 정답·해설 내용은 저장하지 않음 */
+  marks?: Record<string, Record<string, MarkRec>>;
+  /** 교재마다 채점을 시작할 묶음(그 앞은 이미 채점한 것으로 봄) */
+  markFrom?: Record<string, string>;
   /** 잠 기록 */
   sleeps?: SleepLog[];
   /** 잠 때문에 다시 짠 그날 시간표(있으면 요일 기본 시간표 대신) */

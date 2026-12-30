@@ -712,9 +712,10 @@ textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; 
 .q-side { grid-column: 3; }
 .q-full { grid-column: 1 / -1; padding-bottom: 8px; }
 .q .input { width: 120px; min-width: 0; }
-.picks { display: flex; gap: 4px; }
+.picks { display: flex; flex-wrap: wrap; gap: 4px; }
 .picks button { width: 44px; height: 44px; flex: none; border: 1px solid var(--input-line); border-radius: 50%; background: var(--canvas); font-variant-numeric: tabular-nums; }
 .picks.ox button { width: auto; padding: 0 16px; border-radius: 999px; font-size: 14px; }
+.picks .dunno { width: 52px; border-radius: 999px; font-size: 13px; }
 .picks button[aria-pressed='true'] { background: #0066cc; border-color: #0066cc; color: #fff; font-weight: 600; }
 .bad { color: var(--sun); font-weight: 600; }
 .mark-list { width: 100%; min-height: 56px; padding: 10px 20px; border-width: 0; background: none; text-align: left; display: flex; align-items: center; gap: 12px; }
@@ -727,4 +728,7 @@ textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; 
   .mark-head, .mark-foot { padding-left: 16px; padding-right: 16px; }
   .q { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 8px 12px 8px 16px; gap: 4px 6px; }
   .q.free .q-side:empty { display: none; }
+  .q.free:has(.q-side:empty) { grid-template-columns: 36px minmax(0, 1fr); padding-right: 8px; }
+  .picks:not(.ox) { gap: 2px; flex-wrap: nowrap; }
+  .picks:not(.ox) button { flex: 0 1 44px; min-width: 36px; padding: 0; }
 }

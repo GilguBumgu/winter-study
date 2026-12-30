@@ -3,7 +3,7 @@ import { useStore } from '../store';
 import { Icon, Seg, Sheet } from '../components/ui';
 import { PdfView } from '../components/PdfView';
 import { MARK_SUBJECTS, markSubject } from '../lib/marksubject';
-import { gradeGroup, isMarked, manualGroup, markPlan, targets, type Answer, type AnswerGroup, type MarkRec } from '../lib/answers';
+import { gradeGroup, isMarked, manualGroup, markPlan, targets, UNKNOWN, type Answer, type AnswerGroup, type MarkRec } from '../lib/answers';
 import { MAX_SHARE, dropShared, runBookSync, useBookSync, type SyncCtx } from '../lib/booksync';
 import { getFbConfig } from '../lib/fbconfig';
 import { useSync } from '../lib/sync';
@@ -12,7 +12,7 @@ import type { SubjectId } from '../types';
 
 type Go = (r: string) => void;
 const CIRCLED = '①②③④⑤';
-const show = (q: Answer, v: string) => (q.kind === 'choice' ? [...v].map((c) => CIRCLED[Number(c) - 1] ?? c).join('') : v);
+const show = (q: Answer, v: string) => (v === UNKNOWN ? '모름' : q.kind === 'choice' ? [...v].map((c) => CIRCLED[Number(c) - 1] ?? c).join('') : v);
 const subjectOf = (b: BookFile): SubjectId => b.subject ?? (b.id === 'jnb' ? 'sci' : 'math');
 const kindName = (g: AnswerGroup) => (g.kind === 'ex' ? '예제 밑 문제' : g.sub);
 const place = (g: AnswerGroup) => {
@@ -207,11 +207,13 @@ function Sheetlet({ book, g, rec, next, now, onGraded, onNext, openBook, startHe
     setDraft({}); setRetry(false); onGraded();
     box.current?.scrollIntoView({ block: 'start' });
   };
-  const self = (q: Answer, v: 'o' | 'x') => { const r = gradeGroup(g, { ...rec!.mine, [q.no]: v }, rec, rec!.at); save({ ...r, tries: rec!.tries }); onGraded(); };
+  const self = (q: Answer, v: string) => { const r = gradeGroup(g, { ...rec!.mine, [q.no]: v }, rec, rec!.at); save({ ...r, tries: rec!.tries }); onGraded(); };
 
   const wrong = items.filter((q) => rec?.wrong.includes(q.no)), right = rec ? items.filter((q) => q.no in rec.mine && !rec.wrong.includes(q.no)).length : 0;
+  const unknown = wrong.filter((q) => rec!.mine[q.no] === UNKNOWN).length;
   const left = rec ? items.filter((q) => !(q.no in rec.mine)).length : 0;
   const rows = only && !retry ? wrong : items;
+  const dunno = (q: Answer, v: string) => <button type="button" className="dunno" aria-label={`${q.no}번 모름`} aria-pressed={v === UNKNOWN} onClick={() => set(q, v === UNKNOWN ? '' : UNKNOWN)}>모름</button>;
   const shown = g.items.find((q) => q.no === sol);
 
   return (
@@ -227,7 +229,7 @@ function Sheetlet({ book, g, rec, next, now, onGraded, onNext, openBook, startHe
         </div>
         {rec && !retry && (
           <div className="mark-foot" role="status">
-            <p className="num" style={{ flex: '1 1 200px' }}><span className="strong">맞음 {right}</span> · <span className={wrong.length ? 'bad' : ''}>틀림 {wrong.length}</span>{left ? ` · 남음 ${left}` : ''}</p>
+            <p className="num" style={{ flex: '1 1 200px' }}><span className="strong">맞음 {right}</span> · <span className={wrong.length ? 'bad' : ''}>틀림 {wrong.length}</span>{unknown ? ` (모름 ${unknown})` : ''}{left ? ` · 남음 ${left}` : ''}</p>
             {wrong.length > 0 && <Seg label="보기" value={only ? 'wrong' : 'all'} onChange={(v) => setOnly(v === 'wrong')} options={[{ value: 'all', label: '전체' }, { value: 'wrong', label: '틀린 문제' }]} />}
           </div>
         )}
@@ -244,13 +246,13 @@ function Sheetlet({ book, g, rec, next, now, onGraded, onNext, openBook, startHe
                 <span className="q-no">{q.no}</span>
                 {q.kind === 'self'
                   ? rec
-                    ? <div className="picks ox" role="group" aria-label={`${q.no}번 직접 확인`}>{(['o', 'x'] as const).map((o) => <button key={o} type="button" aria-pressed={v === o} onClick={() => self(q, o)}>{o === 'o' ? '맞음' : '틀림'}</button>)}</div>
+                    ? <div className="picks ox" role="group" aria-label={`${q.no}번 직접 확인`}>{[['o', '맞음'], ['x', '틀림'], [UNKNOWN, '모름']].map(([o, t]) => <button key={o} type="button" aria-pressed={v === o} onClick={() => self(q, o)}>{t}</button>)}</div>
                     : <span className="small muted">서술 답 · 정답 보고 직접 확인</span>
                   : lock
                     ? <span>{bad ? <><span className="bad">틀림</span> <span className="muted">내 답</span> {show(q, v)} · <span className="muted">정답</span> <span className="strong">{show(q, q.ans)}</span></> : <><span className="strong">맞음</span> <span className="muted">{show(q, v)}</span></>}</span>
                     : q.kind === 'choice'
-                      ? <div className="picks" role="group" aria-label={`${q.no}번 답`}>{[...'12345'].map((c) => <button key={c} type="button" aria-pressed={v.includes(c)} aria-label={`${q.no}번 ${c}`} onClick={() => set(q, q.ans.length > 1 ? (v.includes(c) ? v.replace(c, '') : [...v + c].sort().join('')) : v === c ? '' : c)}>{c}</button>)}</div>
-                      : <input className="input num" inputMode="numeric" autoComplete="off" enterKeyHint="next" aria-label={`${q.no}번 답`} placeholder="숫자" value={v} onChange={(e) => set(q, e.target.value.replace(/[^\d−–-]/g, ''))} />}
+                      ? <div className="picks" role="group" aria-label={`${q.no}번 답`}>{[...'12345'].map((c) => <button key={c} type="button" aria-pressed={v.includes(c)} aria-label={`${q.no}번 ${c}`} onClick={() => set(q, q.ans.length > 1 ? (v.includes(c) ? v.replace(c, '') : [...v.replace(UNKNOWN, '') + c].sort().join('')) : v === c ? '' : c)}>{c}</button>)}{dunno(q, v)}</div>
+                      : <div className="picks"><input className="input num" inputMode="numeric" autoComplete="off" enterKeyHint="next" aria-label={`${q.no}번 답`} placeholder={v === UNKNOWN ? '모름' : '숫자'} value={v === UNKNOWN ? '' : v} onChange={(e) => set(q, e.target.value.replace(/[^\d−–-]/g, ''))} />{dunno(q, v)}</div>}
                 <span className="q-side">{(lock || (rec && q.kind === 'self')) && <button className={bad ? 'btn small' : 'link-btn small'} aria-label={`${q.no}번 해설`} onClick={() => setSol(q.no)}>해설</button>}</span>
                 {q.kind === 'self' && rec && q.segs[0]?.x1 > 0 && <div className="q-full" style={{ maxWidth: 520 }}><PdfView book={book.id} label={`${q.no}번 정답`} at={{ ...q.segs[0], y1: Math.min(q.segs[0].y1, q.segs[0].y0 + (book.id === 'jnb' ? 64 : 36)) }} /></div>}
               </div>

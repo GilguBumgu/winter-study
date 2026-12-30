@@ -88,6 +88,12 @@ describe('채점 순서', () => {
     const again = gradeGroup(g[2], { 1: '2', 2: '2' }, r, 't');
     expect([again.wrong, again.ever, again.tries]).toEqual([[], ['2'], 2]);
   });
+  it('모름은 틀림으로 세고 다 채점한 것으로 봄', () => {
+    const r = gradeGroup(g[2], { 1: '2', 2: '?' }, undefined, 't');
+    expect([r.wrong, r.mine['2'], isMarked(g[2], r)]).toEqual([['2'], '?', targets(g[2]).length === 2]);
+    const self = { ...g[2], items: [{ ...g[2].items[0], no: '9', kind: 'self' as const }] };
+    expect(gradeGroup(self, { 9: '?' }, undefined, 't').wrong).toEqual(['9']);
+  });
   it('과학은 소단원마다 개념편 → 문제편', () => {
     const mk = (part: string, n: number): AnswerGroup => ({ id: `${part}-${n}`, part, title: '', sub: '', kind: 'set', items: [{ id: '', no: '1', kind: 'choice', ans: '1', segs: [] }] });
     const s = [mk('개념편', 1), mk('개념편', 2), mk('문제편', 1), mk('문제편', 2)];

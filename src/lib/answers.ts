@@ -304,7 +304,10 @@ export function readIndex(raw: unknown, pages: number): { name?: string; groups:
   return groups.length ? { ...(str(r.name) ? { name: str(r.name) } : {}), groups } : null;
 }
 
-/** 채점 기록: 번호 → 내 답(직접 확인 문항은 o/x) */
+/** 몰라서 못 푼 문항의 답 칸 값. 틀림으로 센다 */
+export const UNKNOWN = '?';
+
+/** 채점 기록: 번호 → 내 답(직접 확인 문항은 o/x, 모름은 UNKNOWN) */
 export interface MarkRec { at: string; tries: number; mine: Record<string, string>; wrong: string[]; /** 한 번이라도 틀린 번호 */ ever?: string[]; /** 빈칸이 있어도 끝난 것으로 넘김 */ done?: boolean }
 
 export function gradeGroup(g: AnswerGroup, mine: Record<string, string>, prev: MarkRec | undefined, at: string): MarkRec {
@@ -312,7 +315,7 @@ export function gradeGroup(g: AnswerGroup, mine: Record<string, string>, prev: M
   for (const q of g.items) {
     const v = mine[q.no]?.trim();
     if (!v) continue;
-    const ok = q.kind === 'self' ? (v === 'o' ? true : v === 'x' ? false : null) : grade(q, v);
+    const ok = v === UNKNOWN ? false : q.kind === 'self' ? (v === 'o' ? true : v === 'x' ? false : null) : grade(q, v);
     if (ok === null) continue;
     kept[q.no] = v;
     if (!ok) wrong.push(q.no);

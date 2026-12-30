@@ -189,10 +189,12 @@ function plainMarks(pages: TextPage[]): Mark[] {
     // 한 줄에 여러 문항이 있는 답 표는 줄 순서대로
     hits.push(...found.sort((a, b) => a.col - b.col || (near(a.y, b.y, 3) ? 0 : a.y - b.y)));
   });
-  const out: Mark[] = [];
+  const out: Mark[] = [], used: Hit[] = [];
   let run: Hit[] = [];
   const flush = () => {
-    if (run.length >= 5) {
+    const step = run.filter((h, i) => i > 0 && h.n === run[i - 1].n + 1).length;
+    if (run.length >= 5 && step >= (run.length - 1) * 0.75) {
+      used.push(...run);
       const [a, b] = [run[0], run[run.length - 1]];
       out.push({ ...a, type: 'head', part: '자동 인식', title: `${a.no}–${b.no}번`, sub: `답지 ${a.p}쪽` }, ...run);
     }
@@ -205,6 +207,9 @@ function plainMarks(pages: TextPage[]): Mark[] {
     run.push(h);
   }
   flush();
+  // 문제집의 보기 번호를 정답으로 착각한 경우(번호가 띄엄띄엄이거나 한 번호에 몰림)는 통째로 버린다. 틀린 답으로 채점하는 것보다 낫다
+  const most = Math.max(0, ...[...CIRCLED].map((c) => used.filter((h) => h.raw === c).length));
+  if (used.length < 10 || used.length < hits.length * 0.6 || most > used.length * 0.5) return [];
   return out;
 }
 

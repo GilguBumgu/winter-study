@@ -37,11 +37,13 @@ describe('답지 읽기', () => {
     expect(b.segs[1].x0).toBeGreaterThan(b.segs[0].x1 - 1);
     expect(b.segs[1].y1).toBeLessThan(c.segs[0].y0 + 1);
   });
-  it('모르는 답지: 번호가 이어지는 곳만', () => {
-    const rows = Array.from({ length: 8 }, (_, i) => [T(`0${i + 1}`, 80, 100 + i * 40), T('③', 100, 100 + i * 40)]).flat();
-    const r = readAnswers([page(rows), page([T('3', 80, 100), T('①', 95, 100)])]);
+  it('모르는 답지: 번호가 이어지고 답이 고루 섞인 곳만', () => {
+    const rows = (f: (i: number) => string, n = 12) => Array.from({ length: n }, (_, i) => [T(`0${i + 1}`, 80, 100 + i * 40), T(f(i), 100, 100 + i * 40)]).flat();
+    const r = readAnswers([page(rows((i) => '①②③④⑤'[i % 5]))]);
     expect(r).toHaveLength(1);
-    expect(r[0].items.map((x) => x.no).join()).toBe('1,2,3,4,5,6,7,8');
+    expect(r[0].items.map((x) => x.no).join()).toBe('1,2,3,4,5,6,7,8,9,10,11,12');
+    // 문제집: 번호 옆이 늘 첫 보기 → 정답으로 읽지 않음
+    expect(readAnswers([page(rows(() => '①'))])).toEqual([]);
     expect(readAnswers([page([])])).toEqual([]);
   });
 });

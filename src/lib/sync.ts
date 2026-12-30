@@ -300,6 +300,8 @@ async function watch() {
       else if (d.rev === cfg.rev) done();
     }, fail));
     unsubs.push(fb.watchInbox(c, iid, (items) => { void handleInbox(items); }, (e) => console.warn('inbox', e)));
+    // 옛 버전으로 열려 있던 기기가 놓친 답지 목록 다시 반영
+    if ((getState?.().settings.inboxMode ?? 'auto') === 'auto') void fb.missedAnswers(c, iid).then(async (xs) => { for (const x of xs) await applyInboxDoc(x); }).catch((e) => console.warn('answers', e));
   } catch (e) { fail(e); }
 }
 

@@ -71,6 +71,12 @@ export function watchInbox(cfg: FbConfig, iid: string, cb: (items: InboxDoc[]) =
   return onSnapshot(q, (s) => cb(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<InboxDoc, 'id'>) }))), err);
 }
 
+/** 옛 버전 앱이 몰라서 실패로 표시한 답지 목록 */
+export async function missedAnswers(cfg: FbConfig, iid: string): Promise<InboxDoc[]> {
+  const s = await getDocs(query(collection(getDb(cfg), 'inbox', iid, 'items'), where('type', '==', 'answers')));
+  return s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<InboxDoc, 'id'>) })).filter((x) => x.status === 'error');
+}
+
 export async function markInbox(cfg: FbConfig, iid: string, id: string, status: string) {
   await updateDoc(doc(getDb(cfg), 'inbox', iid, 'items', id), { status, appliedAt: new Date().toISOString() });
 }

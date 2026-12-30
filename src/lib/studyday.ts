@@ -41,7 +41,9 @@ export function liveSegment(t: TimerState | null, now: number): Session | null {
 
 export function msOn(sessions: Session[], d: ISODate, timer: TimerState | null = null, now = Date.now()): number {
   const live = liveSegment(timer, now);
-  return [...sessions, ...(live ? [live] : [])].reduce((a, s) => a + sessionMsOn(s, d), 0);
+  // 다른 기기에서 닫힌 기록이 먼저 왔으면 같은 구간을 두 번 더하지 않는다
+  const past = live ? sessions.filter((s) => s.id !== `s${live.start}`) : sessions;
+  return [...past, ...(live ? [live] : [])].reduce((a, s) => a + sessionMsOn(s, d), 0);
 }
 
 /** 그날 최대 집중 시간: 15초 안에 다시 시작한 구간은 이어서 하나로 본다 */

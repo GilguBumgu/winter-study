@@ -101,13 +101,15 @@ export function useStore(): Store {
   return s;
 }
 
-/** 1초마다 다시 그리기(타이머·현재 시각 표시용) */
-export function useNow(active = true, ms = 1000): number {
+/** 1초마다 다시 그리기(타이머·현재 시각 표시용). anchor를 주면 그 시각부터 정확히 ms 단위로 넘어갈 때 맞춰 그린다(숫자가 두 칸씩 뛰지 않게) */
+export function useNow(active = true, ms = 1000, anchor = 0): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!active) return;
-    const t = window.setInterval(() => setNow(Date.now()), ms);
-    return () => window.clearInterval(t);
-  }, [active, ms]);
+    let t = 0;
+    const wait = () => { const past = (((Date.now() - anchor) % ms) + ms) % ms; t = window.setTimeout(() => { setNow(Date.now()); wait(); }, ms - past + 4); };
+    wait();
+    return () => window.clearTimeout(t);
+  }, [active, ms, anchor]);
   return now;
 }

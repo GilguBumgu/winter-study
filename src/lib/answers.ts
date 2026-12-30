@@ -16,8 +16,8 @@ export interface Answer {
   ans: string;
   segs: Seg[];
 }
-/** check 개념 확인 · ex 필수 예제(밑의 문제 = n-1) · end 단원 마무리 · set 그 밖의 한 묶음 */
-export type GroupKind = 'check' | 'ex' | 'end' | 'set';
+/** again 책에 다시 실린 문제(순서에서 뺌) · check 개념 확인 · ex 필수 예제(밑의 문제 = n-1) · end 단원 마무리 · set 그 밖의 한 묶음 */
+export type GroupKind = 'check' | 'ex' | 'end' | 'set' | 'again';
 export interface AnswerGroup { id: string; part: string; title: string; sub: string; kind: GroupKind; /** 교재 쪽 번호(답지에 적힌 경우) */ pages?: string; items: Answer[] }
 
 const CIRCLED = '①②③④⑤';
@@ -61,7 +61,7 @@ export function grade(a: Pick<Answer, 'kind' | 'ans'>, mine: string): boolean | 
   return /^-?\d+$/.test(t) && String(Number(t)) === a.ans;
 }
 
-const KIND_NAME: Record<GroupKind, string> = { check: '개념 Check', ex: '필수 예제', end: '단원 마무리', set: '' };
+const KIND_NAME: Record<GroupKind, string> = { check: '개념 Check', ex: '필수 예제', end: '단원 마무리', set: '', again: '' };
 
 /** 메가스터디 수능 수학 KICK 정답 및 해설 */
 function kickMarks(pages: TextPage[]): Mark[] {
@@ -262,7 +262,7 @@ export const targets = (g: AnswerGroup): Answer[] => {
 
 /** 채점 순서. 킥오프: 단원마다 예제 밑 문제 → 단원 마무리(개념 Check 제외), 본책이 끝나면 워크북. 과학: 소단원마다 개념편 → 문제편 */
 export function markQueue(key: string, groups: AnswerGroup[]): AnswerGroup[] {
-  if (key !== 'jnb') return groups.filter((g) => g.kind !== 'check');
+  if (key !== 'jnb') return groups.filter((g) => g.kind !== 'check' && g.kind !== 'again');
   const a = groups.filter((g) => g.part === '개념편'), b = groups.filter((g) => g.part === '문제편');
   return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter(Boolean);
 }
@@ -281,6 +281,27 @@ export function markPlan(key: string, groups: AnswerGroup[], recs: Record<string
 /** 번호를 못 읽은 답지: 이름·문항 수·답지 쪽만 정해 직접 O/X */
 export function manualGroup(id: string, title: string, count: number, page: number): AnswerGroup {
   return { id, part: '직접 만든 묶음', kind: 'set', title, sub: `답지 ${page}쪽`, items: Array.from({ length: count }, (_, i) => ({ id: `${id}.${i + 1}`, no: String(i + 1), kind: 'self' as const, ans: '', segs: [{ p: page, x0: 0, x1: 0, y0: 0, y1: 0 }] })) };
+}
+
+/** 따로 받은 목차가 쓸 수 있는 모양인지 보고 다듬는다. 아니면 null */
+export function readIndex(raw: unknown, pages: number): { name?: string; groups: AnswerGroup[] } | null {
+  const r = raw as { name?: unknown; groups?: unknown } | null;
+  if (!r || !Array.isArray(r.groups)) return null;
+  const n = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+  const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 80) : '');
+  const seg = (s: Seg) => !!s && [s.p, s.x0, s.x1, s.y0, s.y1].every(n) && s.p >= 1 && s.p <= pages && s.x1 > s.x0 && s.y1 > s.y0;
+  const ids = new Set<string>(), groups: AnswerGroup[] = [];
+  for (const g of r.groups as AnswerGroup[]) {
+    if (!g || !str(g.id) || ids.has(g.id) || !Array.isArray(g.items)) return null;
+    ids.add(g.id);
+    const nos = new Set(g.items.map((q) => q?.no));
+    if (!g.items.length || nos.size !== g.items.length) return null;
+    const kinds: AnswerKind[] = ['choice', 'number', 'self'];
+    if (!g.items.every((q) => str(q.no) && kinds.includes(q.kind) && typeof q.ans === 'string' && (q.kind !== 'choice' || /^[1-5]+$/.test(q.ans)) && Array.isArray(q.segs) && q.segs.length > 0 && q.segs.every(seg))) return null;
+    const kind: GroupKind = (['check', 'ex', 'end', 'set', 'again'] as const).find((k) => k === g.kind) ?? 'set';
+    groups.push({ id: g.id, part: str(g.part), title: str(g.title), sub: str(g.sub), kind, ...(g.pages ? { pages: str(g.pages) } : {}), items: g.items.map((q) => ({ id: `${g.id}.${q.no}`, no: q.no, kind: q.kind, ans: q.ans, segs: q.segs.map(({ p, x0, x1, y0, y1 }) => ({ p, x0, x1, y0, y1 })) })) });
+  }
+  return groups.length ? { ...(str(r.name) ? { name: str(r.name) } : {}), groups } : null;
 }
 
 /** 채점 기록: 번호 → 내 답(직접 확인 문항은 o/x) */

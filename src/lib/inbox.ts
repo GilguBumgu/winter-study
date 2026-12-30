@@ -84,6 +84,14 @@ export function applyInboxItem(d: AppState, it: InboxItem, today: ISODate): stri
       // Claude가 내 Firebase에 올려 둔 답지 PDF를 목록에 등록(파일은 채점 화면을 열 때 받음)
       const names: string[] = [];
       for (const f of (Array.isArray(p.files) ? p.files : []) as (Partial<MarkFile> & { id?: string })[]) {
+        // 이미 있는 답지에 목차만 붙이기
+        const had = f?.id ? d.markFiles?.[f.id] : undefined;
+        if (had && !f.root && typeof f.index === 'string' && f.index.length >= 32) {
+          had.index = f.index;
+          if (f.name) had.name = String(f.name).slice(0, 60);
+          names.push(had.name);
+          continue;
+        }
         if (!f?.id || !f.name || typeof f.root !== 'string' || f.root.length < 32 || !(Number(f.chunks) > 0) || !(Number(f.size) > 0)) continue;
         (d.markFiles ??= {})[f.id] = { name: String(f.name).slice(0, 60), file: String(f.file ?? f.name).slice(0, 120), size: Number(f.size), chunks: Number(f.chunks), root: f.root, subject: f.subject === 'sci' || f.subject === 'kor' ? f.subject : 'math', at: it.at ?? new Date().toISOString() };
         names.push(String(f.name));

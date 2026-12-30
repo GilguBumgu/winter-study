@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNow, useStore } from '../store';
 import { Bar, Icon, Sheet, shortName } from './ui';
-import { DICT_MAX_MIN, endAtLastSeen, fmtClock, markDict, pauseTimer, resumeTimer, startTimer, stopTimer, timerElapsedMs, toggleLecture } from '../lib/actions';
+import { DICT_MAX_MIN, endAtLastSeen, fmtClock, markDict, pauseTimer, resumeTimer, startTimer, stopTimer, timerAnchor, timerElapsedMs, toggleLecture } from '../lib/actions';
 import { addDays, fmtDuration, fmtMDW, hmToMin, minToHM, type ISODate } from '../lib/date';
 import { currentFocusMs, dayStartMs, maxFocusMs, msOn, sessionEnd, studyDay } from '../lib/studyday';
 import { doneSet } from '../lib/planner';
@@ -24,7 +24,7 @@ const nextLecture = (state: AppState, cid: string) => {
 export function TimerPanel() {
   const { state, update, today, toast } = useStore();
   const timer = state.timer;
-  const now = useNow(true, 1000);
+  const now = useNow(true, 1000, timerAnchor(state));
   const [desk, setDesk] = useState(false);
   const [lec, setLec] = useState<{ courseId: string; lecture: number } | null>(null);
   const [asked, setAsked] = useState<{ courseId: string; lecture: number } | null>(null);
@@ -271,7 +271,7 @@ export function YtDock() {
 /** 탁상모드: 큰 시계만. 탭 = 일시정지/재개, 길게 누르기 = 종료. 11초마다 위치를 조금씩 옮겨 번인 방지 */
 export function DeskMode({ onClose }: { onClose: () => void }) {
   const { state, update } = useStore();
-  const now = useNow(true, 1000);
+  const now = useNow(true, 1000, timerAnchor(state));
   const [off, setOff] = useState({ x: 0, y: 0 });
   const press = useRef<number | undefined>(undefined);
   const long = useRef(false);

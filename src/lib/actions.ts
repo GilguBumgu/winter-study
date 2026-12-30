@@ -29,12 +29,17 @@ export function timerElapsedMs(d: Pick<AppState, 'timer'>, now = Date.now()): nu
   return t.accumulatedMs + (t.runningSince ? Math.max(0, now - t.runningSince) : 0);
 }
 
+/** 화면 숫자가 넘어가는 기준 시각 */
+export const timerAnchor = (d: Pick<AppState, 'timer'>) => (d.timer?.runningSince ? d.timer.runningSince - d.timer.accumulatedMs : 0);
+
 /** 지금 구간을 at 시각에 닫고 세션으로 저장 */
 function closeSegment(d: AppState, at: number) {
   const t = d.timer;
   if (!t?.runningSince) return;
   const end = Math.max(t.runningSince, at);
   if (end - t.runningSince >= 1000) {
+    // 다른 기기에서 이미 닫은 같은 구간이면 바꿔 넣는다(두 번 세지 않게)
+    d.sessions = d.sessions.filter((s) => s.id !== `s${t.runningSince}`);
     d.sessions.push({
       id: `s${t.runningSince}`, subject: t.subject, date: studyDay(t.runningSince),
       start: t.runningSince, end, minutes: Math.round((end - t.runningSince) / 60000),

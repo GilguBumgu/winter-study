@@ -213,7 +213,7 @@ export interface NewsItem {
   read?: boolean;
 }
 
-export interface MarkFile { name: string; file: string; size: number; chunks: number; root: string; subject: SubjectId; at: string; /** 모든 기기에서 뺌(다른 기기도 따라 빼도록 표시만 남김) */ gone?: boolean }
+export interface MarkFile { name: string; file: string; size: number; chunks: number; root: string; subject: SubjectId; at: string; /** Claude가 읽어 둔 목차(정답·해설 자리)를 넣은 곳의 열쇠. 글자가 없는 스캔본용 */ index?: string; /** 모든 기기에서 뺌(다른 기기도 따라 빼도록 표시만 남김) */ gone?: boolean }
 
 export interface AppState {
   version: 1;

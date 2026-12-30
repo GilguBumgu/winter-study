@@ -123,10 +123,10 @@ function BookView({ book, subject, g, go, refresh }: { book: BookFile; subject: 
   const plan = useMemo(() => markPlan(book.id, book.groups, recs, state.markFrom?.[book.id]), [book, recs, state.markFrom]);
   // 채점을 마치면 차례가 넘어가지만, '다음'을 누를 때까지 결과 화면을 붙잡아 둔다
   const [hold, setHold] = useState<string | null>(null);
-  const [more, setMore] = useState(false), [old, setOld] = useState(false);
+  const [more, setMore] = useState(false), [old, setOld] = useState(false), [rep, setRep] = useState(false);
   const cur = book.groups.find((x) => x.id === (g ?? hold)) ?? plan.now;
   const upcoming = [plan.now, ...plan.next].filter((x): x is AnswerGroup => !!x && x.id !== cur?.id);
-  const checks = book.groups.filter((x) => x.kind === 'check' && x.id !== cur?.id);
+  const checks = book.groups.filter((x) => x.kind === 'check' && x.id !== cur?.id), again = book.groups.filter((x) => x.kind === 'again' && x.id !== cur?.id);
   const open = (x: AnswerGroup) => { setHold(null); go(url(subject, book.id, { g: x.id })); };
   const next = () => {
     if (cur && !isMarked(cur, recs?.[cur.id]) && recs?.[cur.id]) update((d) => { d.marks![book.id][cur.id].done = true; });
@@ -161,6 +161,12 @@ function BookView({ book, subject, g, go, refresh }: { book: BookFile; subject: 
           <h2>다음 순서</h2>
           <div className="card flush list">{upcoming.slice(0, more ? undefined : 3).map(row)}</div>
           {upcoming.length > 3 && <button className="link-btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setMore((v) => !v)}>{more ? '접기' : `남은 순서 ${upcoming.length}개 모두 보기`}</button>}
+        </section>
+      )}
+      {again.length > 0 && (
+        <section className="section" aria-label="책에 다시 실린 문제">
+          <button className="link-btn" style={{ alignSelf: 'flex-start' }} aria-expanded={rep} onClick={() => setRep((v) => !v)}>{rep ? '접기' : `지문별로 다시 풀기 ${again.length}개`}</button>
+          {rep && <div className="card flush list">{again.map(row)}</div>}
         </section>
       )}
       {(done.length > 0 || checks.length > 0) && (

@@ -5,7 +5,7 @@ import { DAY_TYPE_LABEL, dayType } from '../lib/schedule';
 import { diffDays, fmtLong, fmtMD, fmtMDW, minToHM, type ISODate } from '../lib/date';
 import { EXAMS, PERIOD } from '../data/seed';
 import { overdueItems } from '../lib/planner';
-import { fmtClock, setBlockDone, setLectures, startTimer, stopTimer, pauseTimer, resumeTimer, timerElapsedMs, toggleLecture } from '../lib/actions';
+import { fmtClock, setBlockDone, setLectures, startTimer, stopTimer, pauseTimer, resumeTimer, timerAnchor, timerElapsedMs, toggleLecture } from '../lib/actions';
 import { Check, Icon, Sheet, fmtUnits, shortName, unitName } from '../components/ui';
 import { SUBJECT_NAME, type AppState, type SubjectId } from '../types';
 import { msOn, dayStartMs, sessionMsOn } from '../lib/studyday';
@@ -24,7 +24,7 @@ const QUICK_LINKS = [
 
 export default function Today({ go }: { go: (r: string) => void }) {
   const { state, update, today } = useStore();
-  const now = useNow(true, 1000);
+  const now = useNow(true, 1000, timerAnchor(state));
   const blocks = useMemo(() => buildDay(state, today), [state, today]);
   // 학원 과제는 영어 숙제 → 영어 코칭 블록에 표시. 둘 다 없는 날은 시간표 아래 따로(단어 블록에는 단어만)
   const hwHost = ['enghw', 'coach'].find((k) => blocks.some((b) => b.key === k));

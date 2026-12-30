@@ -1,6 +1,6 @@
 import { syncJobs } from '../lib/booksync';
 import { describe, expect, it } from 'vitest';
-import { bookKey, classify, grade, gradeGroup, isMarked, layoutOf, markPlan, markQueue, readAnswers, targets, type AnswerGroup, type TextItem, type TextPage } from '../lib/answers';
+import { bookKey, classify, grade, gradeGroup, isMarked, layoutOf, markPlan, markQueue, readAnswers, readIndex, targets, type AnswerGroup, type TextItem, type TextPage } from '../lib/answers';
 
 // 실제 교재 내용이 아니라 모양만 흉내 낸 가짜 답지
 const T = (s: string, x: number, y: number, h = 9.5, w = s.length * h * 0.6): TextItem => ({ s, x, y, h, w });
@@ -106,5 +106,27 @@ describe('답지 연동', () => {
     expect(ids(syncJobs([b('a', 'r1')], { a: f('r1', true) }, 'math'))).toEqual([[], [], ['a'], []]);
     expect(ids(syncJobs([b('a', 'r1')], {}, 'math'))).toEqual([[], [], [], ['a']]);
     expect(ids(syncJobs([b('a')], { a: f('r1', true) }, 'math'))).toEqual([[], [], [], ['a']]);
+  });
+});
+
+describe('따로 받은 목차', () => {
+  const seg = { p: 2, x0: 10, x1: 200, y0: 50, y1: 90 };
+  const raw = (o: object = {}, g: object = {}) => ({ name: '가짜 교재', groups: [{ id: 'a', part: '', title: '가', sub: '', kind: 'set', items: [{ no: '1', kind: 'choice', ans: '3', segs: [seg], ...o }], ...g }] });
+  it('모양이 맞으면 읽고, 다시 실린 문제는 순서에서 뺌', () => {
+    const r = readIndex(raw(), 5)!;
+    expect([r.name, r.groups[0].items[0].id]).toEqual(['가짜 교재', 'a.1']);
+    expect(markQueue('f1', [...r.groups, { ...r.groups[0], id: 'b', kind: 'again' }]).map((x) => x.id)).toEqual(['a']);
+  });
+  it('정답·자리·번호가 이상하면 통째로 안 씀', () => {
+    expect(readIndex(raw({ ans: '6' }), 5)).toBeNull();
+    expect(readIndex(raw({ segs: [] }), 5)).toBeNull();
+    expect(readIndex(raw(), 1)).toBeNull();
+    expect(readIndex({ groups: [raw().groups[0], raw().groups[0]] }, 5)).toBeNull();
+    expect(readIndex(null, 5)).toBeNull();
+  });
+  it('열쇠가 다르면 받고 같으면 그대로', () => {
+    const b = { id: 'f1', name: '', file: '', size: 1, pages: 5, groups: [], at: '', root: 'r' }, f = { name: '', file: '', size: 1, chunks: 1, root: 'r', subject: 'kor' as const, at: '', index: 'k' };
+    expect(syncJobs([b], { f1: f }, 'kor').index).toHaveLength(1);
+    expect(syncJobs([{ ...b, index: 'k' }], { f1: f }, 'kor').index).toHaveLength(0);
   });
 });

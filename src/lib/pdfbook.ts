@@ -4,7 +4,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { SubjectId } from '../types';
 import { bookKey, bookName, layoutOf, readAnswers, type AnswerGroup, type Seg, type TextPage } from './answers';
 
-export interface BookFile { id: string; name: string; file: string; size: number; pages: number; groups: AnswerGroup[]; at: string; /** 처음 보는 답지라 추정으로 읽음 */ guess?: boolean; subject?: SubjectId; /** 올려 둔 곳의 열쇠. 있으면 다른 기기와 이어진 답지 */ root?: string; /** 올리는 중인 열쇠(멈췄다 이어 올리기) */ up?: string }
+export interface BookFile { id: string; name: string; file: string; size: number; pages: number; groups: AnswerGroup[]; at: string; /** 처음 보는 답지라 추정으로 읽음 */ guess?: boolean; subject?: SubjectId; /** 올려 둔 곳의 열쇠. 있으면 다른 기기와 이어진 답지 */ root?: string; /** 올리는 중인 열쇠(멈췄다 이어 올리기) */ up?: string; /** 넣어 둔 목차의 열쇠 */ index?: string }
 
 const DB = 'rime-books';
 let dbp: Promise<IDBDatabase> | null = null;
@@ -93,7 +93,7 @@ export async function importBook(file: File, onPage: (n: number, total: number) 
     const id = from?.id ?? bookKey(groups, layout, doc.numPages, file.size), old = await getBook(id);
     const b: BookFile = {
       id, name: from?.name ?? old?.name ?? bookName(layout, groups, file.name), file: file.name, size: file.size, pages: doc.numPages,
-      groups: groups.length ? groups : old?.groups ?? [], ...(from ? { root: from.root } : {}), at: old?.at ?? new Date().toISOString(), ...(groups.length && !layout ? { guess: true } : {}),
+      groups: groups.length ? groups : old?.groups ?? [], ...(!groups.length && old?.index ? { index: old.index } : {}), ...(from ? { root: from.root } : {}), at: old?.at ?? new Date().toISOString(), ...(groups.length && !layout ? { guess: true } : {}),
       // 규칙을 아는 교재는 과목이 정해져 있고, 나머지는 넣은 화면의 과목으로
       subject: id === 'jnb' ? 'sci' : id.startsWith('kick') ? 'math' : subject,
     };

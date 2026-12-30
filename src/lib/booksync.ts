@@ -5,6 +5,7 @@ import { deviceId } from './device';
 import { getFbConfig } from './fbconfig';
 import { currentState, syncOn } from './sync';
 import { getFile, importBook, listBooks, removeBook, saveBook, type BookFile } from './pdfbook';
+import { readIndex } from './answers';
 import type { AppState, MarkFile, SubjectId } from '../types';
 
 /** 조각 크기(바이트). base64로 약 96만 글자라 문서 한도(100만) 안 */
@@ -36,12 +37,13 @@ async function pool(n: number, f: (i: number) => Promise<void>, onDone: (k: numb
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, n) }, async () => { while (i < n) { await f(i++); onDone(++k); } }));
 }
 
-/** 이 기기가 할 일: 받기 · 올리기 · 이미 올라간 것과 잇기 · 다른 기기에서 뺀 것 빼기 */
+/** 이 기기가 할 일: 받기 · 올리기 · 이미 올라간 것과 잇기 · 목차 받기 · 다른 기기에서 뺀 것 빼기 */
 export function syncJobs(local: BookFile[], shared: Record<string, MarkFile>, subject: SubjectId) {
   const mine = new Set(local.map((b) => b.id));
   return {
     down: Object.entries(shared).filter(([id, f]) => !f.gone && !mine.has(id)).sort((a, b) => Number(b[1].subject === subject) - Number(a[1].subject === subject)),
     link: local.filter((b) => shared[b.id] && !shared[b.id].gone && b.root !== shared[b.id].root),
+    index: local.filter((b) => shared[b.id]?.index && !shared[b.id].gone && b.index !== shared[b.id].index),
     drop: local.filter((b) => shared[b.id]?.gone && b.root === shared[b.id].root),
     up: local.filter((b) => (!shared[b.id] || (shared[b.id].gone && b.root !== shared[b.id].root)) && b.size <= MAX_SHARE),
   };
@@ -76,9 +78,22 @@ export async function runBookSync(ctx: SyncCtx): Promise<void> {
     for (let guard = 0; guard < 60 && syncOn(); guard++) {
       again = false;
       const j = syncJobs(await listBooks(), files(), ctx.subject());
-      const link = j.link[0], drop = j.drop[0], down = j.down.find(([id]) => !failed.has(id)), up = j.up.find((b) => !failed.has(b.id));
+      const link = j.link[0], idx = j.index.find((b) => !failed.has(b.id)), drop = j.drop[0], down = j.down.find(([id]) => !failed.has(id)), up = j.up.find((b) => !failed.has(b.id));
       if (link) { await saveBook({ ...link, root: files()[link.id].root, up: undefined }); set({ rev: snap.rev + 1 }); continue; }
       if (drop) { await removeBook(drop.id); set({ rev: snap.rev + 1 }); continue; }
+      if (idx) {
+        const key = files()[idx.id].index!;
+        set({ busy: { id: idx.id, name: idx.name, text: '정답·해설 목차 받는 중' } });
+        try {
+          const s = await limit(fb.getPart(cfg, await partId(key, 0)));
+          const r = s ? readIndex(JSON.parse(new TextDecoder().decode(fromB64(s))), idx.pages) : null;
+          if (!r) throw new Error('목차 읽기 실패');
+          await saveBook({ ...idx, groups: r.groups, name: r.name ?? idx.name, index: key, guess: undefined });
+          set({ rev: snap.rev + 1 });
+        } catch (e) { console.error('목차 실패', e); failed.add(idx.id); set({ errors: { ...snap.errors, [idx.id]: why(e) } }); }
+        set({ busy: null });
+        continue;
+      }
       const id = down?.[0] ?? up?.id;
       if (!id) break;
       const name = down?.[1].name ?? up!.name, say = (text: string) => set({ busy: { id, name, text } });
@@ -102,7 +117,7 @@ export async function runBookSync(ctx: SyncCtx): Promise<void> {
           if (!b.up) await saveBook({ ...b, up: root });
           say('다른 기기로 올리는 중');
           await pool(chunks, async (i) => limit(fb.putPart(cfg, await partId(root, i), await toB64(blob.slice(i * PART, (i + 1) * PART)), deviceId())), (k) => say(`다른 기기로 올리는 중 ${Math.round((k / chunks) * 100)}%`));
-          ctx.update((d) => { (d.markFiles ??= {})[b.id] = { name: b.name, file: b.file, size: blob.size, chunks, root, subject: b.subject ?? 'math', at: new Date().toISOString() }; });
+          ctx.update((d) => { (d.markFiles ??= {})[b.id] = { ...(files()[b.id]?.index ? { index: files()[b.id].index } : {}), name: b.name, file: b.file, size: blob.size, chunks, root, subject: b.subject ?? 'math', at: new Date().toISOString() }; });
           for (let w = 0; w < 50 && files()[b.id]?.root !== root; w++) await new Promise((r) => setTimeout(r, 40));
           await saveBook({ ...b, root, up: undefined });
         }

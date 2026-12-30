@@ -147,3 +147,15 @@ describe('저장소가 비었거나 깨졌을 때', () => {
     expect(localStorage.getItem('winter-study:v1:broken')).toBe('{깨진');
   });
 });
+
+describe('두 기기에서 같은 타이머', () => {
+  it('다른 기기가 먼저 닫은 구간은 한 번만 센다', () => {
+    const t0 = at('2027-01-05T10:00:00+09:00'), m = 60_000;
+    startTimer(st, 'math', t0);
+    st.sessions.push({ id: `s${t0}`, subject: 'math', date: '2027-01-05', start: t0, end: t0 + 10 * m, minutes: 10 });
+    expect(msOn(st.sessions, '2027-01-05', st.timer, t0 + 12 * m) / m).toBe(12);
+    stopTimer(st, t0 + 20 * m);
+    expect(st.sessions).toHaveLength(1);
+    expect(msOn(st.sessions, '2027-01-05') / m).toBe(20);
+  });
+});

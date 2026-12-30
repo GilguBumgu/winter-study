@@ -1,7 +1,7 @@
 // Firestore 접근(필요할 때만 불러오는 모듈 — 첫 화면을 무겁게 하지 않음)
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import {
-  addDoc, getDocs, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getFirestore, onSnapshot, query, runTransaction, serverTimestamp,
+  addDoc, getDocs, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocFromServer, getFirestore, onSnapshot, query, runTransaction, serverTimestamp, setDoc,
   updateDoc, where, type Firestore, type Unsubscribe,
 } from 'firebase/firestore';
 import type { FbConfig } from './fbconfig';
@@ -42,6 +42,22 @@ export async function pushSpace(cfg: FbConfig, sid: string, base: number, data: 
     tx.set(ref, { rev: rev + 1, data, device, updatedAt: serverTimestamp() });
     return { ok: true as const, rev: rev + 1 };
   });
+}
+
+/** 답지 PDF 조각 하나를 올린다. 이미 있으면(올리다 멈춘 것) 그대로 둔다 */
+export async function putPart(cfg: FbConfig, sid: string, data: string, device: string) {
+  const ref = doc(getDb(cfg), 'spaces', sid), cur = await getDocFromServer(ref);
+  if (cur.exists() && (cur.data() as SpaceDoc).data) return;
+  await setDoc(ref, { rev: (cur.exists() ? (cur.data() as SpaceDoc).rev : 0) + 1, data, device, updatedAt: serverTimestamp() });
+}
+export async function getPart(cfg: FbConfig, sid: string): Promise<string | null> {
+  const s = await getDocFromServer(doc(getDb(cfg), 'spaces', sid));
+  return s.exists() ? (s.data() as SpaceDoc).data || null : null;
+}
+/** 지우기는 규칙이 막고 있어서 내용을 비운다 */
+export async function clearPart(cfg: FbConfig, sid: string, device: string) {
+  const ref = doc(getDb(cfg), 'spaces', sid), cur = await getDocFromServer(ref);
+  if (cur.exists() && (cur.data() as SpaceDoc).data) await setDoc(ref, { rev: (cur.data() as SpaceDoc).rev + 1, data: '', device, updatedAt: serverTimestamp() });
 }
 
 export function watchSpace(cfg: FbConfig, sid: string, cb: (d: SpaceDoc | null) => void, err: (e: Error) => void): Unsubscribe {

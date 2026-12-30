@@ -96,6 +96,10 @@ export function attachStore(get: () => AppState, apply: (s: AppState) => void, t
 function applyRemote(s: AppState) { lastApplied = s; saveBase(JSON.stringify(s)); applyState?.(s); }
 
 let pushTimer: number | undefined;
+/** 지금 앱 상태와 동기화 여부(화면 밖에서 도는 답지 연동용) */
+export const currentState = () => getState?.() ?? null;
+export const syncOn = () => !!cfg;
+
 export function onLocalChange(s: AppState) {
   if (!cfg || s === lastApplied) return;
   window.clearTimeout(pushTimer);
@@ -152,6 +156,7 @@ function wipeLocal(msg: string) {
   for (const k of Object.keys(localStorage)) {
     if (k.startsWith('winter-study:') && k !== 'winter-study:v1' && k !== 'winter-study:theme' && k !== 'winter-study:fb-emulator') localStorage.removeItem(k);
   }
+  try { indexedDB.deleteDatabase('rime-books'); } catch { /* 없음 */ }
   localStorage.setItem(CUT_KEY, msg);
   location.reload();
 }

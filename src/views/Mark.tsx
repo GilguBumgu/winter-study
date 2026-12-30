@@ -4,7 +4,10 @@ import { Icon, Seg, Sheet } from '../components/ui';
 import { PdfView } from '../components/PdfView';
 import { MARK_SUBJECTS, markSubject } from '../lib/marksubject';
 import { gradeGroup, isMarked, manualGroup, markPlan, targets, type Answer, type AnswerGroup, type MarkRec } from '../lib/answers';
-import { importBook, listBooks, removeBook, saveBook, type BookFile } from '../lib/pdfbook';
+import { MAX_SHARE, dropShared, runBookSync, useBookSync, type SyncCtx } from '../lib/booksync';
+import { getFbConfig } from '../lib/fbconfig';
+import { useSync } from '../lib/sync';
+import { importBook, listBooks, saveBook, type BookFile } from '../lib/pdfbook';
 import type { SubjectId } from '../types';
 
 type Go = (r: string) => void;
@@ -23,7 +26,14 @@ export default function Mark({ params, go }: { params: URLSearchParams; go: Go }
   const subject = markSubject(params);
   const [books, setBooks] = useState<BookFile[] | null>(null), [fail, setFail] = useState(false);
   const refresh = useCallback(() => listBooks().then(setBooks, (e) => { console.error(e); setFail(true); setBooks([]); }), []);
-  useEffect(() => { void refresh(); }, [refresh]);
+  const { state, update } = useStore(), sync = useSync(), bs = useBookSync();
+  useEffect(() => { void refresh(); }, [refresh, bs.rev]);
+  // 연결된 기기와 답지 맞추기: 없는 건 받고, 여기만 있는 건 올린다
+  const live = useRef(subject);
+  live.current = subject;
+  const ctx = useMemo(() => ({ update, subject: () => live.current }), [update]);
+  const roots = JSON.stringify(Object.values(state.markFiles ?? {}).map((f) => [f.root, f.gone])), ready = sync.enabled && sync.status === 'ok';
+  useEffect(() => { if (ready) void runBookSync(ctx); }, [ready, roots, ctx]);
   const mine = (books ?? []).filter((b) => subjectOf(b) === subject);
   const book = mine.find((b) => b.id === params.get('b')) ?? mine[0];
   const page = Number(params.get('p')) || 0;
@@ -37,16 +47,19 @@ export default function Mark({ params, go }: { params: URLSearchParams; go: Go }
       {book && page > 0
         ? <Reader book={book} page={page} onPage={(p) => go(url(subject, book.id, { p, ...(params.get('g') ? { g: params.get('g')! } : {}) }))} onBack={() => go(url(subject, book.id, params.get('g') ? { g: params.get('g')! } : {}))} />
         : book && <BookView key={book.id} book={book} subject={subject} g={params.get('g')} go={go} refresh={refresh} />}
-      {books && !page && <Files subject={subject} books={mine} refresh={refresh} onAdded={(b) => go(url(subjectOf(b), b.id))} />}
+      {books && !page && <Files subject={subject} books={mine} ctx={ctx} onAdded={(b) => { void refresh().then(() => runBookSync(ctx)); go(url(subjectOf(b), b.id)); }} refresh={refresh} />}
     </div>
   );
 }
 
 /* ───── 답지 넣기 · 관리 ───── */
-function Files({ subject, books, refresh, onAdded }: { subject: SubjectId; books: BookFile[]; refresh: () => Promise<void>; onAdded: (b: BookFile) => void }) {
-  const { toast } = useStore();
+function Files({ subject, books, refresh, onAdded, ctx }: { subject: SubjectId; books: BookFile[]; ctx: SyncCtx; refresh: () => Promise<void>; onAdded: (b: BookFile) => void }) {
+  const { state, toast } = useStore(), sync = useSync(), bs = useBookSync();
+  const coming = Object.entries(state.markFiles ?? {}).filter(([id, f]) => !f.gone && f.subject === subject && !books.some((b) => b.id === id));
+  const link = (id: string, size = 0) => (bs.busy?.id === id ? bs.busy.text : bs.errors[id] ? `연동 실패 · ${bs.errors[id]}` : !sync.enabled ? '이 기기에만 있음' : state.markFiles?.[id] && !state.markFiles[id].gone ? '모든 기기에 연동됨' : size > MAX_SHARE ? '150MB 초과 · 이 기기에만 있음' : '연동 대기');
   const input = useRef<HTMLInputElement>(null), stop = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState<string | null>(null), [err, setErr] = useState<string[]>([]), [del, setDel] = useState<string | null>(null);
+  const ready = sync.enabled && sync.status === 'ok';
   useEffect(() => () => stop.current?.abort(), []);
 
   const add = async (files: File[]) => {
@@ -68,7 +81,7 @@ function Files({ subject, books, refresh, onAdded }: { subject: SubjectId; books
     }
     setBusy(null); setErr(bad);
     await refresh();
-    if (done.length) { toast(`답지 ${done.length}개 넣음`); if (!books.length || done.length === 1) onAdded(done[0]); }
+    if (done.length) { toast(`답지 ${done.length}개 넣음`); onAdded(done[0]); }
   };
 
   return (
@@ -80,13 +93,18 @@ function Files({ subject, books, refresh, onAdded }: { subject: SubjectId; books
             <div style={{ flex: '1 1 200px', minWidth: 0 }}>
               <p className="strong">{b.name}</p>
               <p className="small muted num">{b.pages}쪽 · {Math.max(1, Math.round(b.size / 1048576))}MB · {b.groups.reduce((s, g) => s + g.items.length, 0).toLocaleString('ko-KR')}문항</p>
+              <p className={`small num ${bs.errors[b.id] && bs.busy?.id !== b.id ? 'bad' : 'muted'}`} role="status">{link(b.id, b.size)}</p>
             </div>
             {del === b.id
-              ? <><button className="btn small quiet" onClick={() => setDel(null)}>취소</button><button className="btn small" onClick={() => void removeBook(b.id).then(refresh).then(() => { setDel(null); toast('답지 뺌 · 채점 기록은 유지'); })}>이 기기에서 빼기</button></>
+              ? <><button className="btn small quiet" onClick={() => setDel(null)}>취소</button><button className="btn small" onClick={() => void dropShared(b.id, ctx).then(refresh).then(() => { setDel(null); toast('답지 뺌 · 채점 기록은 유지'); })}>{state.markFiles?.[b.id] && !state.markFiles[b.id].gone ? '모든 기기에서 빼기' : '빼기'}</button></>
               : <button className="icon-btn" aria-label={`${b.name} 답지 빼기`} onClick={() => setDel(b.id)}><Icon name="trash" /></button>}
           </div>
         ))}
-        <p className="small muted">파일은 이 기기에만 저장 · 기기마다 한 번씩 넣기 · 용량 큰 PDF 가능</p>
+        {coming.map(([id, f]) => (
+          <div key={id}><p className="strong">{f.name}</p><p className={`small num ${bs.errors[id] && bs.busy?.id !== id ? 'bad' : 'muted'}`} role="status">{bs.busy?.id === id ? bs.busy.text : bs.errors[id] ? link(id) : sync.enabled ? '받기 대기' : '동기화 꺼짐 · 켜면 받음'}</p></div>
+        ))}
+        {ready && Object.keys(bs.errors).length > 0 && <button className="link-btn small" style={{ alignSelf: 'flex-start' }} onClick={() => void runBookSync(ctx)}>연동 다시 시도</button>}
+        <p className="small muted">{sync.enabled ? '한 기기에 넣으면 연결된 기기에 자동 연동 · 내 Firebase에만 보관' : '동기화 꺼짐 · 설정에서 켜면 다른 기기에 자동 연동'}</p>
         {err.map((e) => <p key={e} className="small bad">{e}</p>)}
         <div className="row wrap">
           <button className="btn small" disabled={!!busy} onClick={() => input.current?.click()}><Icon name="plus" />답지 PDF 넣기</button>
@@ -131,6 +149,7 @@ function BookView({ book, subject, g, go, refresh }: { book: BookFile; subject: 
   return (
     <>
       {book.guess && <p className="small muted">처음 보는 답지 · 번호와 정답 자동 추정 · 첫 채점은 해설과 대조 필요</p>}
+      {book.guess && <AskRule book={book} />}
       {cur
         ? <Sheetlet key={cur.id} book={book} g={cur} rec={recs?.[cur.id]} next={upcoming[0]} now={cur.id === plan.now?.id && !recs?.[cur.id]} onGraded={() => { if (!g) setHold(cur.id); }} onNext={next}
             openBook={() => go(url(subject, book.id, { g: cur.id, p: cur.items[0]?.segs[0]?.p ?? 1 }))}
@@ -305,6 +324,7 @@ function NoIndex({ book, refresh }: { book: BookFile; refresh: () => Promise<voi
     <section className="card stack" aria-label="직접 묶음 만들기">
       <h2>{book.name}</h2>
       <p className="small muted">번호 자동 인식 안 됨 (스캔본 등) · 묶음을 만들어 답지 보며 맞음/틀림 기록</p>
+      <AskRule book={book} />
       <div className="row wrap">
         <input className="input" style={{ flex: '1 1 160px', minWidth: 0 }} aria-label="묶음 이름" placeholder="묶음 이름" value={t} onChange={(e) => setT(e.target.value)} />
         <input className="input narrow num" inputMode="numeric" aria-label="문항 수" placeholder="문항 수" value={n} onChange={(e) => setN(e.target.value.replace(/\D/g, ''))} />
@@ -313,4 +333,19 @@ function NoIndex({ book, refresh }: { book: BookFile; refresh: () => Promise<voi
       </div>
     </section>
   );
+}
+
+/** 처음 보는 답지를 Claude가 받아 읽고 인식 규칙을 만들 수 있게 요청을 보낸다 */
+function AskRule({ book }: { book: BookFile }) {
+  const { state, toast } = useStore(), sync = useSync();
+  const f = state.markFiles?.[book.id], cfg = getFbConfig(), [sent, setSent] = useState(false);
+  if (!f || f.gone || !cfg || !sync.inboxId) return null;
+  const send = async () => {
+    try {
+      const { sendRequest } = await import('../lib/fb');
+      await sendRequest(cfg, sync.inboxId!, `답지 인식 규칙 요청 · ${f.name} · ${JSON.stringify({ id: book.id, root: f.root, chunks: f.chunks, size: f.size })}`, sync.device);
+      setSent(true); toast('요청 보냄');
+    } catch (e) { console.error(e); toast('보내기 실패 · 인터넷 확인'); }
+  };
+  return <button className="btn small quiet" style={{ alignSelf: 'flex-start' }} disabled={sent} onClick={() => void send()}>{sent ? '요청 보냄' : 'Claude에게 자동 채점 요청'}</button>;
 }

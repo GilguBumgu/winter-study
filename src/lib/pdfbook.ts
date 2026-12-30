@@ -4,7 +4,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { SubjectId } from '../types';
 import { bookKey, bookName, layoutOf, readAnswers, type AnswerGroup, type Seg, type TextPage } from './answers';
 
-export interface BookFile { id: string; name: string; file: string; size: number; pages: number; groups: AnswerGroup[]; at: string; /** 처음 보는 답지라 추정으로 읽음 */ guess?: boolean; subject?: SubjectId }
+export interface BookFile { id: string; name: string; file: string; size: number; pages: number; groups: AnswerGroup[]; at: string; /** 처음 보는 답지라 추정으로 읽음 */ guess?: boolean; subject?: SubjectId; /** 올려 둔 곳의 열쇠. 있으면 다른 기기와 이어진 답지 */ root?: string; /** 올리는 중인 열쇠(멈췄다 이어 올리기) */ up?: string }
 
 const DB = 'rime-books';
 let dbp: Promise<IDBDatabase> | null = null;
@@ -28,6 +28,7 @@ async function run<T>(stores: string[], mode: IDBTransactionMode, f: (t: IDBTran
 export const listBooks = () => run<BookFile[]>(['meta'], 'readonly', (t) => t.objectStore('meta').getAll()).then((x) => x.sort((a, b) => a.at.localeCompare(b.at)));
 export const getBook = (id: string) => run<BookFile | undefined>(['meta'], 'readonly', (t) => t.objectStore('meta').get(id));
 export const saveBook = (b: BookFile) => run(['meta'], 'readwrite', (t) => t.objectStore('meta').put(b));
+export const getFile = (id: string) => run<Blob | undefined>(['file'], 'readonly', (t) => t.objectStore('file').get(id));
 export async function removeBook(id: string) {
   await closeDoc(id);
   await run(['meta', 'file'], 'readwrite', (t) => { t.objectStore('file').delete(id); return t.objectStore('meta').delete(id); });
@@ -60,7 +61,7 @@ async function closeDoc(id?: string) {
 function docOf(id: string): Promise<PDFDocumentProxy> {
   if (current?.id === id) return current.doc;
   void closeDoc();
-  const doc = run<Blob | undefined>(['file'], 'readonly', (t) => t.objectStore('file').get(id)).then((b) => { if (!b) throw new Error('파일 없음'); return load(b); });
+  const doc = getFile(id).then((b) => { if (!b) throw new Error('파일 없음'); return load(b); });
   current = { id, doc };
   doc.catch(() => { if (current?.doc === doc) current = null; });
   return doc;
@@ -85,14 +86,14 @@ async function readText(doc: PDFDocumentProxy, onPage: (n: number, total: number
   return out;
 }
 
-export async function importBook(file: File, onPage: (n: number, total: number) => void, subject: SubjectId, signal?: AbortSignal): Promise<BookFile> {
+export async function importBook(file: File, onPage: (n: number, total: number) => void, subject: SubjectId, signal?: AbortSignal, from?: { id: string; name: string; root: string }): Promise<BookFile> {
   const doc = await load(file);
   try {
     const pages = await readText(doc, onPage, signal), groups = readAnswers(pages), layout = layoutOf(pages);
-    const id = bookKey(groups, layout, doc.numPages, file.size), old = await getBook(id);
+    const id = from?.id ?? bookKey(groups, layout, doc.numPages, file.size), old = await getBook(id);
     const b: BookFile = {
-      id, name: old?.name ?? bookName(layout, groups, file.name), file: file.name, size: file.size, pages: doc.numPages,
-      groups: groups.length ? groups : old?.groups ?? [], at: old?.at ?? new Date().toISOString(), ...(groups.length && !layout ? { guess: true } : {}),
+      id, name: from?.name ?? old?.name ?? bookName(layout, groups, file.name), file: file.name, size: file.size, pages: doc.numPages,
+      groups: groups.length ? groups : old?.groups ?? [], ...(from ? { root: from.root } : {}), at: old?.at ?? new Date().toISOString(), ...(groups.length && !layout ? { guess: true } : {}),
       // 규칙을 아는 교재는 과목이 정해져 있고, 나머지는 넣은 화면의 과목으로
       subject: id === 'jnb' ? 'sci' : id.startsWith('kick') ? 'math' : subject,
     };

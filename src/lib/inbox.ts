@@ -3,7 +3,7 @@
 import { applyUpdate, diffUpdate, isProgressUpdate } from './progressUpdate';
 import { rebuildPlan } from './planner';
 import type { ISODate } from './date';
-import type { AppState, CalEvent, NewsItem } from '../types';
+import type { AppState, CalEvent, MarkFile, NewsItem } from '../types';
 
 export type InboxType = 'calendar' | 'news' | 'todo' | 'progress';
 export interface InboxItem { id: string; type: InboxType | string; payload: unknown; from?: string; at?: string }
@@ -79,6 +79,18 @@ export function applyInboxItem(d: AppState, it: InboxItem, today: ISODate): stri
       const i = d.news.findIndex((x) => x.id === n.id);
       if (i >= 0) d.news[i] = { ...n, read: d.news[i].read }; else d.news.push(n);
       return `소식: ${n.title}`;
+    }
+    case 'answers': {
+      // Claude가 내 Firebase에 올려 둔 답지 PDF를 목록에 등록(파일은 채점 화면을 열 때 받음)
+      const names: string[] = [];
+      for (const f of (Array.isArray(p.files) ? p.files : []) as (Partial<MarkFile> & { id?: string })[]) {
+        if (!f?.id || !f.name || typeof f.root !== 'string' || f.root.length < 32 || !(Number(f.chunks) > 0) || !(Number(f.size) > 0)) continue;
+        (d.markFiles ??= {})[f.id] = { name: String(f.name).slice(0, 60), file: String(f.file ?? f.name).slice(0, 120), size: Number(f.size), chunks: Number(f.chunks), root: f.root, subject: f.subject === 'sci' || f.subject === 'kor' ? f.subject : 'math', at: it.at ?? new Date().toISOString() };
+        names.push(String(f.name));
+      }
+      if (!names.length) throw new Error('답지 목록 없음');
+      summary = `답지 ${names.length}개 연결: ${names.join(', ')}`;
+      break;
     }
     case 'todo': {
       if (!p.text) throw new Error('할 일 내용(text) 없음');

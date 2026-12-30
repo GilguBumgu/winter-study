@@ -1,3 +1,4 @@
+import { syncJobs } from '../lib/booksync';
 import { describe, expect, it } from 'vitest';
 import { bookKey, classify, grade, gradeGroup, isMarked, layoutOf, markPlan, markQueue, readAnswers, targets, type AnswerGroup, type TextItem, type TextPage } from '../lib/answers';
 
@@ -89,5 +90,19 @@ describe('채점 순서', () => {
     const mk = (part: string, n: number): AnswerGroup => ({ id: `${part}-${n}`, part, title: '', sub: '', kind: 'set', items: [{ id: '', no: '1', kind: 'choice', ans: '1', segs: [] }] });
     const s = [mk('개념편', 1), mk('개념편', 2), mk('문제편', 1), mk('문제편', 2)];
     expect(markQueue('jnb', s).map((x) => x.id)).toEqual(['개념편-1', '문제편-1', '개념편-2', '문제편-2']);
+  });
+});
+
+describe('답지 연동', () => {
+  const b = (id: string, root?: string, size = 1) => ({ id, name: id, file: '', size, pages: 1, groups: [], at: '', ...(root ? { root } : {}) });
+  const f = (root: string, gone = false, subject: 'math' | 'sci' = 'math') => ({ name: '', file: '', size: 1, chunks: 1, root, subject, at: '', ...(gone ? { gone } : {}) });
+  const ids = (j: ReturnType<typeof syncJobs>) => [j.down.map((x) => x[0]), j.link.map((x) => x.id), j.drop.map((x) => x.id), j.up.map((x) => x.id)];
+  it('없는 건 받고(지금 과목 먼저), 여기만 있는 건 올리고, 이미 있으면 잇기만', () => {
+    expect(ids(syncJobs([b('a'), b('c')], { b: f('r1'), d: f('r2', false, 'sci'), c: f('r3') }, 'sci'))).toEqual([['d', 'b'], ['c'], [], ['a']]);
+  });
+  it('다른 기기에서 뺀 답지만 빼고, 목록이 비었다고 지우지는 않음', () => {
+    expect(ids(syncJobs([b('a', 'r1')], { a: f('r1', true) }, 'math'))).toEqual([[], [], ['a'], []]);
+    expect(ids(syncJobs([b('a', 'r1')], {}, 'math'))).toEqual([[], [], [], ['a']]);
+    expect(ids(syncJobs([b('a')], { a: f('r1', true) }, 'math'))).toEqual([[], [], [], ['a']]);
   });
 });

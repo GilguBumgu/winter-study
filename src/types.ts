@@ -213,6 +213,8 @@ export interface NewsItem {
   read?: boolean;
 }
 
+export interface MarkFile { name: string; file: string; size: number; chunks: number; root: string; subject: SubjectId; at: string; /** 모든 기기에서 뺌(다른 기기도 따라 빼도록 표시만 남김) */ gone?: boolean }
+
 export interface AppState {
   version: 1;
   createdAt: string;
@@ -243,6 +245,8 @@ export interface AppState {
   reviews?: Record<ISODate, DayReview>;
   /** 교재 채점 기록 (교재 → 묶음 → 기록). 정답·해설 내용은 저장하지 않음 */
   marks?: Record<string, Record<string, MarkRec>>;
+  /** 기기끼리 이어 쓰는 답지 PDF 목록. 파일은 내 Firebase에 조각으로 있고, 여기엔 찾는 열쇠만 */
+  markFiles?: Record<string, MarkFile>;
   /** 교재마다 채점을 시작할 묶음(그 앞은 이미 채점한 것으로 봄) */
   markFrom?: Record<string, string>;
   /** 잠 기록 */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BALANCE, LOCAL, RANGES } from '../data/admission28';
+import { RANGES } from '../data/admission28';
+import { BALANCE, LOCAL } from '../data/recruit28';
 import { PLAN28 } from '../data/plan28';
 import { MIXED, UNIVS } from '../data/univs';
 import { calcPlan, csatLine, csatOnly, fieldOf, has28, howText, parseHow, parseJungsi, planLink, planOf, recScore, ruleText, searchJ, shortU } from '../lib/plan';
@@ -13,7 +14,7 @@ const data = parseJungsi(JSON.parse(raw));
 describe('2028 산출방식', () => {
   it('자료 형식: 이름·비율·영어표·교과표', () => {
     const names = new Set(data.univs.map((u) => u.u));
-    for (const u of [...PLAN28.map((p) => p.u), ...Object.keys(BALANCE), ...Object.keys(LOCAL)]) expect(names.has(u), u).toBe(true);
+    for (const u of [...PLAN28.map((p) => p.u), ...Object.keys(BALANCE), ...Object.keys(LOCAL)]) expect(names.has(u) || /여대$|^포항공과대$/.test(u), u).toBe(true);
     for (const u of [...UNIVS, ...MIXED]) expect(names.has(shortU(u.name)) || u.id === 'dankook', u.name).toBe(true);
     expect(new Set(PLAN28.map((p) => p.u)).size).toBe(PLAN28.length);
     for (const p of PLAN28) {

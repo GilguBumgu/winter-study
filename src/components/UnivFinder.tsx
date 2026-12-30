@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { Icon, Seg, Sheet } from './ui';
 import { CSAT_OPT, Calendar28, JungsiFind, PlanCard, UnivFacts, UnivJungsi, useJungsi } from './UnivInfo';
+import { UnivNotes, useInfoIndex } from './UnivNotes';
 import { latestMock } from '../lib/admission';
 import { csatOnly, has28, ruleName } from '../lib/plan';
 import { RATE27, SRC_JONG, veritas } from '../data/ipsi27';
@@ -139,7 +140,8 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
   const [csat, setCsat] = useState(false);
   const [u, setU] = useState<string | null>(null);
   const [group, setGroup] = useState<Group>('all');
-  const [tab, setTab] = useState<'plan' | 'jungsi' | 'susi' | 'info'>('plan');
+  const [tab, setTab] = useState<'plan' | 'jungsi' | 'susi' | 'info' | 'note'>('plan');
+  const notes = useInfoIndex();
   const j = useJungsi();
   const { state } = useStore();
   const mock = latestMock(state.mocks ?? []);
@@ -151,7 +153,8 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
       <section className="section" aria-label={`${u} 입결`}>
         <button className="link-btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { setU(null); setText(''); }}><Icon name="chev-l" />대학 목록</button>
         <h2>{u}</h2>
-        <Seg value={tab} onChange={setTab} label="대학 자료" options={[{ value: 'plan', label: '산출방식' }, { value: 'jungsi', label: '정시 결과' }, { value: 'susi', label: '수시 결과' }, { value: 'info', label: '학교 정보' }]} />
+        <Seg value={tab} onChange={setTab} label="대학 자료" options={[{ value: 'plan', label: '산출방식' }, { value: 'note', label: '상세 조사' }, { value: 'jungsi', label: '정시 결과' }, { value: 'susi', label: '수시 결과' }, { value: 'info', label: '학교 정보' }]} />
+        {tab === 'note' && <UnivNotes u={u} />}
         {tab === 'plan' && <div className="card"><PlanCard u={u} m={mock} /></div>}
         {(tab === 'jungsi' || tab === 'info') && (j.err ? <div className="card row wrap"><p>자료 불러오기 실패 · 인터넷 확인</p><button className="btn small" onClick={j.load}>다시 불러오기</button></div>
           : !j.data ? <div className="card" aria-busy="true"><p className="muted">자료 불러오는 중</p></div>
@@ -189,7 +192,7 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
         <label className="field">대학 이름<input className="input" type="search" value={text} onChange={(e) => setText(e.target.value)} /></label>
         <label className="field">지역<select className="input" value={region} onChange={(e) => setRegion(e.target.value)}><option value="">전국</option>{data.regions.map((r) => <option key={r}>{r}</option>)}</select></label>
       </div>
-      <p className="small muted">{csat ? `${list.length}곳 · 2028 정시가 수능 100% 또는 수능 + 출결만 · 원문 미확보 대학은 빠짐` : `${list.length}곳 중 2028 산출방식 확인 ${list.filter((x) => has28(x.u)).length}곳 · 나머지는 원문 미확보`}</p>
+      <p className="small muted">{csat ? `${list.length}곳 · 2028 정시가 수능 100% 또는 수능 + 출결만 · 원문 미확보 대학은 빠짐` : `${list.length}곳 중 2028 산출방식 확인 ${list.filter((x) => has28(x.u)).length}곳 · 상세 조사 ${list.filter((x) => notes[x.u]).length}곳`}</p>
       {list.length ? (
         <div className="card flush univ-list">
           {list.map((x) => (

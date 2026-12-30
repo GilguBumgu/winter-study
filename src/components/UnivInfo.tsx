@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { Seg, Sheet } from './ui';
-import { BALANCE, KCUE_URL, LOCAL, SCHEDULE28, TOTAL28, TYPE28 } from '../data/admission28';
+import { KCUE_URL, SCHEDULE28, TOTAL28, TYPE28 } from '../data/admission28';
+import { BALANCE, DOCTOR28, ESSAY28, LOCAL, RECRUIT28 } from '../data/recruit28';
 import { MIXED, UNIVS, type RecordRule } from '../data/univs';
 import { latestMock, minText } from '../lib/admission';
 import { TIERS, simpleMean, tierOf, type Tier } from '../lib/jungsi';
@@ -236,16 +237,24 @@ export function UnivJungsi({ u, data, m }: { u: string; data: JData; m: MockScor
   );
 }
 export function UnivFacts({ u, data }: { u: string; data: JData }) {
-  const x = data.univs.find((a) => a.u === u), b = BALANCE[u], l = LOCAL[u];
+  const x = data.univs.find((a) => a.u === u), b = BALANCE[u], l = LOCAL[u], r = RECRUIT28[u], e = ESSAY28[u], dr = DOCTOR28[u];
+  const susi = r && r[0] + r[1] + r[2] + r[3] + r[4], jeong = r && r[5] + r[6] + r[7] + r[8] + r[9];
   if (!x) return <p className="muted">학교 정보 없음</p>;
   return (
     <div className="card">
       <ul className="univ-subj" style={{ margin: 0 }}>
         {INFO.map(([k, unit], i) => <li key={k}><span>{k}</span><span className="num strong">{x.info[i] == null ? '–' : `${num(x.info[i]!)}${unit}`}</span></li>)}
+        {r && <>
+          <li><span>2028 모집 합계</span><span className="num strong">{num(r[15])}명</span></li>
+          <li><span>2028 수시</span><span className="num strong">{num(susi)}명<span className="small muted" style={{ display: 'block', fontWeight: 400 }}>교과 {num(r[0])} · 종합 {num(r[1])}{r[3] ? ` · 실기 ${num(r[3])}` : ''}</span></span></li>
+          <li><span>2028 정시</span><span className="num strong">{num(jeong)}명<span className="small muted" style={{ display: 'block', fontWeight: 400 }}>수능 {num(r[5])}{r[8] ? ` · 실기 ${num(r[8])}` : ''}</span></span></li>
+        </>}
+        {e && <li><span>2028 논술 모집</span><span className="num strong">{num(e[0])}명<span className="small muted"> 작년 {num(e[1])}</span></span></li>}
+        {dr && <li><span>2028 지역의사 모집</span><span className="num strong">{dr[2]}명</span></li>}
         {b && <li><span>2028 지역균형 모집</span><span className="num strong">{b[0]}명<span className="small muted"> 작년 {b[1]}</span></span></li>}
-        {l && <li><span>2028 지역인재 모집(부울경)</span><span className="num strong">{num(l[0] + l[1])}명<span className="small muted"> 작년 {num(l[2])}</span></span></li>}
+        {l && <li><span>2028 지역인재 모집</span><span className="num strong">{num(l[0] + l[1])}명<span className="small muted"> 작년 {num(l[2])}</span></span></li>}
       </ul>
-      <p className="small muted" style={{ marginTop: 12 }}>등록금·취업률 등은 2025년 대학 공시</p>
+      <p className="small muted" style={{ marginTop: 12 }}>등록금·취업률 등은 2025년 대학 공시 · 모집인원은 대교협 발표(정원 외 포함)</p>
     </div>
   );
 }
@@ -253,8 +262,10 @@ export function UnivFacts({ u, data }: { u: string; data: JData }) {
 /* ---------- 2028 일정 · 모집인원 ---------- */
 export function Calendar28() {
   const { today } = useStore();
+  const { data } = useJungsi();
+  const home = new Set(data?.univs.filter((x) => x.region === '부산·울산·경남').map((x) => x.u));
   const next = SCHEDULE28.find((x) => x.to >= today);
-  const bal = Object.entries(BALANCE).sort((a, b) => b[1][0] - a[1][0]), loc = Object.entries(LOCAL).sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1]);
+  const bal = Object.entries(BALANCE).filter(([u]) => !/여대$/.test(u)).sort((a, b) => b[1][0] - a[1][0]), loc = Object.entries(LOCAL).filter(([u]) => home.has(u)).sort((a, b) => b[1][0] + b[1][1] - a[1][0] - a[1][1]);
   return (
     <>
       <section className="section" aria-label="2028 대입 일정">

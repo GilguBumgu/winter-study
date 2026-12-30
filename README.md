@@ -27,6 +27,7 @@ npm test           # 타이머·외부 연결 테스트(Vitest, 한국 시간대
 | `src/lib/planner.ts` | 강의 자동 배치, 일요일 보충, 우선순위 재배치, 3/24 범위 보호 |
 | `src/lib/stats.ts` | 진도율·계획 대비·주간 달성률·연속 달성일·학평 준비율 |
 | `src/lib/progressUpdate.ts` | 진도 JSON 붙여넣기 업데이트 |
+| `public/univinfo/*.json` | 대학별 상세 조사. 매일 예약 작업이 추가. 고친 뒤 `node scripts/univinfo.mjs index` |
 | `pwa/sw.js` | 오프라인용 서비스 워커(빌드 때 캐시 이름에 빌드 시각을 넣어 `dist/sw.js`로 생성) |
 
 ## 진도 업데이트 JSON

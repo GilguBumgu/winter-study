@@ -639,6 +639,12 @@ textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; 
 .univ-subj li > :last-child { min-width: 76px; text-align: right; }
 
 /* ───── 대학 찾기 ───── */
+.info-list { margin: 8px 0 0; font-size: 15px; }
+.info-list > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 0; border-top: 1px solid var(--divider); }
+.info-list dt { font-weight: 600; font-size: 14px; }
+.info-list dd { margin: 0; overflow-wrap: anywhere; word-break: keep-all; }
+@media (min-width: 700px) { .info-list > div { grid-template-columns: 180px minmax(0, 1fr); gap: 16px; } }
+.info-table > summary { padding: 16px 20px; font-weight: 600; }
 .find-form { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .find-form .wide { grid-column: 1 / -1; }
 @media (min-width: 900px) { .find-form { grid-template-columns: 1.6fr 1fr 1fr 1fr; } .find-form .wide { grid-column: auto; } }

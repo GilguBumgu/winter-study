@@ -89,6 +89,8 @@ export interface GenerateOptions {
   exclude?: Set<string>;
   /** 내 일정: 겹친 블록의 강은 다른 날로 */
   events?: CalEvent[];
+  /** 잠 기록으로 다시 짠 날: 남은 칸에만 넣는다 */
+  dayFix?: AppState['dayFix'];
 }
 
 export interface GenerateResult {
@@ -251,8 +253,9 @@ export function generatePlan(
     const type = dayType(d);
     // 일정 때문에 그 트랙 블록이 통째로 빠진 날은 그 트랙을 건너뜀
     let alive: Set<string> | null = null;
-    if (!opt.baselineMode && busyRanges(opt.events, d).length) {
-      const bs = dayBlocks(d, s, undefined, opt.events);
+    const fix = opt.baselineMode ? undefined : opt.dayFix?.[d];
+    if (fix || (!opt.baselineMode && busyRanges(opt.events, d).length)) {
+      const bs = fix ?? dayBlocks(d, s, undefined, opt.events);
       alive = new Set(bs.map((b) => b.kind === 'catchup' ? 'catchup' : b.track ?? '').filter(Boolean));
     }
     for (const track of TRACKS) {
@@ -336,7 +339,7 @@ export function rebuildPlan(state: AppState, from: ISODate, today: ISODate = fro
     // '내일부터' 재배치일 때 오늘 잡힌 강은 오늘에 그대로 둔다(중복 방지)
     if (d >= today) for (const [cid, ns] of Object.entries(v)) for (const n of ns) exclude.add(`${cid}#${n}`);
   }
-  const res = generatePlan(state.courses, state, state.settings, { from, baseline: state.baseline, baselineInitial: state.baselineInitial, exclude, events: state.events });
+  const res = generatePlan(state.courses, state, state.settings, { from, baseline: state.baseline, baselineInitial: state.baselineInitial, exclude, events: state.events, dayFix: state.dayFix });
   return {
     generatedAt: new Date().toISOString(),
     from,

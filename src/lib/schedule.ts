@@ -191,15 +191,18 @@ const SUN_FILL: typeof FILL = [
   { label: '오답 다시 풀기', sub: '이번 주 정리한 문제만', subject: 'math', max: 90 },
 ];
 
-function fillEvening(d: ISODate, settings: Settings, blocks: Block[], moves?: Record<string, number>): Block[] {
+/** redo: 잠 기록 뒤 다시 채울 때. from부터, all이면 저녁 전 빈틈도 */
+export function fillEvening(d: ISODate, settings: Settings, blocks: Block[], moves?: Record<string, number>, redo?: { from: number; all: boolean }): Block[] {
   const type = dayType(d);
   if (d < '2026-12-30' || type === 'holiday' || type === 'exam' || !blocks.length) return blocks;
   const out = [...blocks];
   const end = endOf(settings);
   const dinner = blocks.find((b) => b.key === 'dinner');
   let at = dinner ? dinner.end : type === 'sun' ? hmToMin('20:00') : blocks[0].start;
-  const rest = type === 'sun' ? [...SUN_FILL] : [...FILL];
-  let i = 0;
+  const used = new Set(blocks.filter((b) => b.key.startsWith('fill')).map((b) => b.label));
+  const rest = (type === 'sun' ? SUN_FILL : FILL).filter((f) => !used.has(f.label));
+  if (redo) at = redo.all ? redo.from : Math.max(at, redo.from);
+  let i = 1 + Math.max(-1, ...blocks.filter((b) => b.key.startsWith('fill')).map((b) => Number(b.key.slice(4))));
   const fill = (to: number) => {
     while (to - at >= 15) {
       const room = to - at;

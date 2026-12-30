@@ -1,0 +1,208 @@
+// 잠 기록: 잔 시간에 있던 일정을 깬 뒤로 밀고, 그날 안 들어가는 것은 내일부터 다시 배치한다
+import { addDays, fromISO, hmToMin, weekday, type ISODate } from './date';
+import { buildDay, type DayBlock, type LecItem } from './day';
+import { doneSet, expectedFinish, rebuildPlan } from './planner';
+import { fillEvening, type Block } from './schedule';
+import { busyRanges } from './events';
+import { pauseTimer } from './actions';
+import type { AppState, SleepLog } from '../types';
+
+const DAY_EDGE = 5 * 60; // 새벽 5시 전은 전날 공부에 붙는다
+
+/** '몇 시부터 몇 시까지' → 그날 0시 기준 분. 자정을 넘기면 1440 이상, 전날 밤부터면 음수 */
+export function rangeOf(from: string, to: string): { start: number; end: number } {
+  let start = hmToMin(from), end = hmToMin(to);
+  if (end < DAY_EDGE) end += 1440;
+  if (start < DAY_EDGE && start + 1440 < end) start += 1440;
+  if (start >= end) start -= 1440;
+  return { start, end };
+}
+/** '몇 시간 잤는지 + 깬 시각' → 깬 시각에서 거꾸로 */
+export function rangeBack(minutes: number, wake: string): { start: number; end: number } {
+  let end = hmToMin(wake);
+  if (end < DAY_EDGE) end += 1440;
+  return { start: end - minutes, end };
+}
+/** 지금 시각(공부일 0시 기준 분, 자정 뒤는 1440 이상) */
+export const minuteNow = (day: ISODate, now: number) => Math.floor((now - fromISO(day).getTime()) / 60000);
+
+/** 자리가 모자랄 때 남기는 순서(작을수록 먼저). 매일 시험·숙제 → 수학 → 과학 → 사회 → 국어 → 워크북 */
+const KEEP: Record<string, number> = { vocab: 0, enghw: 0, math1: 1, sci: 2, catchup: 2, soc: 3, kor: 4, mathwb: 5, review: 8 };
+const keep = (b: Block) => KEEP[b.key] ?? (b.key.startsWith('note') ? 3 : 6);
+/** 다시 넣을 곳이 없어 할 일로 남기는 것 */
+const asTodo = (k: string) => k === 'vocab' || k === 'enghw' || k === 'runner' || k.startsWith('note');
+const isFill = (b: Block) => b.key.startsWith('fill');
+
+export interface SleepDraft {
+  /** 오늘 안에서 시각이 바뀐 일정 */
+  shifted: { label: string; from: number; to: number; minutes: number }[];
+  /** 오늘 못 넣어 다른 날로 간 강 */
+  moved: (LecItem & { to: ISODate | null })[];
+  /** 할 일로 남긴 일정 */
+  todos: { label: string; due: ISODate }[];
+  /** 옮길 수 없는 일정(코칭·내 일정)과 겹침 */
+  missed: string[];
+  /** 줄어든 저녁 복습 시간(분) */
+  lessReview: number;
+  finish: { courseId: string; before: string; after: string }[];
+  timerStopped: boolean;
+}
+
+/** 큐를 순서대로 놓는다. 끝나는 시각을 넘기면 null */
+function place(queue: Block[], meals: Block[], fixed: { start: number; end: number }[], from: number, dayEnd: number, floor: boolean): Block[] | null {
+  const taken = [...fixed];
+  const free = (at: number, len: number) => {
+    let st = at;
+    for (let g = 0; g < 40; g++) {
+      const hit = taken.find((a) => st < a.end && st + len > a.start);
+      if (!hit) break;
+      st = hit.end;
+    }
+    return st;
+  };
+  const out: Block[] = [], waiting = [...meals];
+  let cursor = from;
+  const put = (b: Block, st: number) => { const x = { ...b, start: st, end: st + b.minutes }; out.push(x); taken.push(x); cursor = x.end; };
+  const eat = () => { const m = waiting.shift()!; put(m, free(Math.max(cursor, floor ? m.start : m.start - 60), m.minutes)); };
+  for (const b of queue) {
+    const at = () => free(floor ? Math.max(cursor, b.start) : cursor, b.minutes);
+    while (waiting.length && (at() >= waiting[0].start || at() + b.minutes > waiting[0].start + (waiting[0].key === 'lunch' ? 105 : 90))) eat();
+    const st = at();
+    if (st + b.minutes > dayEnd) return null;
+    put(b, st);
+  }
+  while (waiting.length) eat();
+  return out;
+}
+
+const text = (f: ReturnType<typeof expectedFinish>) => (f === 'done' ? '완강' : f === 'overflow' ? '3/24 이후' : f ?? '–');
+
+/** draft를 직접 고친다. 화면 미리보기는 복사본에 돌려서 같은 결과를 보여 준다 */
+export function applySleep(d: AppState, day: ISODate, range: { start: number; end: number }, now: number): SleepDraft {
+  const { start: a, end: e } = range;
+  const old = buildDay(d, day);
+  const before = { ...d, plan: structuredClone(d.plan) };
+  const id = `z${now}`;
+  const log: SleepLog = {
+    id, date: day, start: a, end: e, events: busyRanges(d.events, day).map((r) => r.ev.id),
+    before: { blocks: d.dayFix?.[day] ?? null, moves: d.blockMoves[day] ?? null, plan: structuredClone(d.plan.days[day] ?? null) },
+  };
+  const n0 = minuteNow(day, now);
+  // 깨고 한참 뒤에 적었으면 지나간 시간에는 넣지 않는다
+  const from = n0 > e + 15 ? Math.ceil(n0 / 5) * 5 : e;
+  const dayEnd = hmToMin(d.settings.endTime || '00:00') || 1440;
+  const done = (b: DayBlock) => (b.lectures.length ? b.lectures.every((x) => doneSet(d, x.courseId).has(x.n)) : !!d.blockDone[day]?.[b.key]);
+
+  const stay: Block[] = [], queue: Block[] = [], meals: Block[] = [], early: Block[] = [], missed: string[] = [];
+  const bare = (b: DayBlock): Block => { const { lectures: _l, fallback: _f, ...x } = b; void _l; void _f; return x; };
+  for (const b of old) {
+    const x = bare(b);
+    const lost = Math.max(0, Math.min(b.end, e) - Math.max(b.start, a));
+    if (b.end <= a || (!lost && b.start < from)) { stay.push(x); continue; } // 이미 지나간 칸
+    if (b.kind === 'coach' || b.kind === 'event') {
+      if (!lost || b.key.startsWith('ev-sleep-')) stay.push(x);
+      else if (lost > b.minutes / 2) missed.push(b.label);
+      else { const y = b.start < a ? { ...x, end: a } : { ...x, start: e }; stay.push({ ...y, minutes: y.end - y.start }); }
+      continue;
+    }
+    if (b.kind === 'meal') {
+      if (!lost) { meals.push(x); continue; }
+      if (a - b.start >= 30) stay.push({ ...x, end: a, minutes: a - b.start });
+      else if (b.end - e >= 30) stay.push({ ...x, start: e, minutes: b.end - e });
+      else if (from < (b.key === 'lunch' ? 17 : 21) * 60) meals.push({ ...x, minutes: Math.min(60, b.minutes) });
+      continue;
+    }
+    if (isFill(b)) { if (b.start < a) stay.push({ ...x, end: a, minutes: a - b.start }); continue; }
+    if (done(b)) { early.push(x); continue; }
+    const left = b.minutes - Math.max(0, a - b.start) - (lost ? Math.max(0, Math.min(b.end, from) - Math.max(b.start, e)) : 0);
+    if (left < 10) stay.push(b.start < a ? { ...x, end: a, minutes: a - b.start } : { ...x, start: e, minutes: b.end - e });
+    else queue.push({ ...x, minutes: left });
+  }
+
+  // 그대로 밀기 → 식사 1시간·과학 90분·사회 55분으로 줄여 당겨 붙이기 → 중요도 낮은 것부터 다른 날로
+  const tight = (b: Block): Block => {
+    const max = b.kind === 'meal' ? 60 : b.key === 'sci' ? 90 : b.key === 'soc' ? 55 : b.minutes;
+    return { ...b, minutes: Math.min(b.minutes, max) };
+  };
+  const out: Block[] = [];
+  let laid = place(queue, meals, stay, from, dayEnd, true);
+  if (!laid) {
+    const m = meals.map(tight);
+    let q = queue.map(tight);
+    laid = place(q, m, stay, from, dayEnd, false);
+    while (!laid && q.length) {
+      const last = q.reduce((w, b) => (keep(b) >= keep(w) ? b : w));
+      out.push(last); q = q.filter((b) => b !== last);
+      laid = place(q, m, stay, from, dayEnd, false);
+    }
+    laid ??= [];
+    // 뺀 것 중에 빈틈에 들어가는 것은 다시 넣는다
+    const extra: Block[] = [];
+    for (const b of [...out].sort((x, y) => keep(x) - keep(y))) {
+      const more: Block[] = [...q, b].sort((x, y) => x.start - y.start);
+      const again: Block[] | null = place(more, m, [...stay, ...extra], from, dayEnd, false);
+      const tail: Block[] | null = again ? null : place([b], [], [...stay, ...laid, ...extra], from, dayEnd, false);
+      if (again) { laid = again; q = more; }
+      else if (tail) extra.push(...tail);
+      else continue;
+      out.splice(out.indexOf(b), 1);
+    }
+    laid = [...laid, ...extra];
+  }
+  const hit = (b: Block, xs: Block[]) => xs.some((x) => b.start < x.end && b.end > x.start);
+  const sleepRow: Block = { key: `ev-sleep-${id}`, label: '잠', sub: durText(e - a), subject: null, kind: 'event', minutes: e - a, start: Math.max(0, a), end: e };
+  const base = [...stay, ...laid, sleepRow];
+  const blocks = fillEvening(day, d.settings, [...base, ...early.filter((b) => !hit(b, base))].sort((x, y) => x.start - y.start), undefined, { from, all: out.length > 0 });
+
+  // 오늘 못 넣은 강은 오늘 계획에서 빼고 내일부터 다시 배치(일요일 보충 포함)
+  const gone: LecItem[] = [];
+  for (const b of out) for (const it of old.find((x) => x.key === b.key)!.lectures) if (!doneSet(d, it.courseId).has(it.n)) gone.push(it);
+  const plan = d.plan.days[day];
+  for (const it of gone) { plan[it.courseId] = plan[it.courseId].filter((n) => n !== it.n); if (!plan[it.courseId].length) delete plan[it.courseId]; }
+  const tmr = addDays(day, 1), sunday = addDays(day, 7 - weekday(day));
+  const todos = out.filter((b) => asTodo(b.key)).map((b) => ({ label: b.label, due: b.key === 'vocab' || b.key === 'enghw' ? tmr : sunday, key: b.key }));
+  for (const t of todos) d.todos.push({ id: `${id}-${t.key}`, text: `${t.label} 못 한 것`, due: t.due, done: false });
+
+  (d.dayFix ??= {})[day] = blocks;
+  for (const k of Object.keys(d.dayFix)) if (k < addDays(day, -7)) delete d.dayFix[k]; // 동기화 용량 관리
+  delete d.blockMoves[day];
+  for (const l of d.sleeps ?? []) if (l.date < day) delete l.before;
+  d.sleeps = [...(d.sleeps ?? []), log];
+  if (gone.length) d.plan = rebuildPlan(d, tmr, day);
+
+  // 켜 둔 타이머는 잠든 시각에서 멈춘다
+  const at = fromISO(day).getTime() + a * 60000;
+  const timerStopped = !!d.timer?.runningSince && d.timer.runningSince < at && at < now;
+  if (timerStopped) { pauseTimer(d, at); d.timer = null; }
+
+  const firstDay = (it: LecItem) => Object.keys(d.plan.days).filter((k) => k >= tmr && d.plan.days[k][it.courseId]?.includes(it.n)).sort()[0] ?? null;
+  const fills = (bs: Block[]) => bs.filter((b) => isFill(b)).reduce((s, b) => s + b.minutes, 0);
+  const was = new Map(old.map((b) => [b.key, b.start]));
+  return {
+    shifted: laid.filter((b) => was.get(b.key) !== b.start).sort((x, y) => x.start - y.start).map((b) => ({ label: b.label, from: was.get(b.key)!, to: b.start, minutes: b.minutes })),
+    moved: gone.map((it) => ({ ...it, to: firstDay(it) })),
+    todos: todos.map(({ label, due }) => ({ label, due })),
+    missed, lessReview: Math.max(0, fills(old) - fills(blocks)), timerStopped,
+    finish: gone.length ? d.courses.filter((c) => gone.some((g) => g.courseId === c.id) && !c.hidden && !c.skip && c.totalLectures).flatMap((c) => {
+      const x = text(expectedFinish(before, c.id)), y = text(expectedFinish(d, c.id));
+      return x === y ? [] : [{ courseId: c.id, before: x, after: y }];
+    }) : [],
+  };
+}
+
+/** 저장 전 미리보기 */
+export const previewSleep = (s: AppState, day: ISODate, r: { start: number; end: number }, now: number) => applySleep(structuredClone(s), day, r, now);
+
+/** 그날 마지막 기록만 취소할 수 있다(기록 전 시간표로 되돌림) */
+export function undoSleep(d: AppState, day: ISODate) {
+  const log = d.sleeps?.filter((l) => l.date === day).at(-1);
+  if (!log?.before) return;
+  if (log.before.blocks) (d.dayFix ??= {})[day] = log.before.blocks; else delete d.dayFix?.[day];
+  if (log.before.moves) d.blockMoves[day] = log.before.moves; else delete d.blockMoves[day];
+  if (log.before.plan) d.plan.days[day] = log.before.plan; else delete d.plan.days[day];
+  d.todos = d.todos.filter((t) => !t.id.startsWith(`${log.id}-`));
+  d.sleeps = d.sleeps!.filter((l) => l.id !== log.id);
+  d.plan = rebuildPlan(d, addDays(day, 1), day);
+}
+
+export const durText = (m: number) => [Math.floor(m / 60) ? `${Math.floor(m / 60)}시간` : '', m % 60 ? `${m % 60}분` : ''].filter(Boolean).join(' ') || '0분';

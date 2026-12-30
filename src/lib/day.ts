@@ -2,6 +2,7 @@
 import { dayBlocks, splitLectures, type Block } from './schedule';
 import type { AppState, Course } from '../types';
 import type { ISODate } from './date';
+import { busyRanges } from './events';
 
 export interface LecItem { courseId: string; n: number }
 
@@ -70,9 +71,23 @@ function beforeWorkbook(state: AppState, date: ISODate): boolean {
   return !Object.entries(state.plan.days).some(([d, v]) => d <= date && Object.keys(v).some((id) => ids.has(id)));
 }
 
+/** 잠 기록으로 다시 짠 시간표 + 그 뒤에 바뀐 것(직접 옮긴 시간, 새로 넣거나 지운 내 일정) */
+function fixedBlocks(state: AppState, date: ISODate, fix: Block[]): Block[] {
+  const evs = busyRanges(state.events, date);
+  const has = new Set(evs.map((r) => r.ev.id));
+  const idOf = (k: string) => k.replace(/^ev-/, '').replace(/-\d+$/, '');
+  const seen = new Set((state.sleeps ?? []).filter((l) => l.date === date).flatMap((l) => l.events ?? []));
+  const added = evs.filter((r) => !seen.has(r.ev.id)).map((r): Block => ({ key: `ev-${r.ev.id}-9`, label: r.ev.title, sub: r.ev.calendar ? `내 일정 · ${r.ev.calendar}` : '내 일정', subject: null, kind: 'event', minutes: r.end - r.start, start: r.start, end: r.end }));
+  return [...fix
+    .filter((b) => b.kind !== 'event' || b.key.startsWith('ev-sleep-') || has.has(idOf(b.key)))
+    .map((b) => { const m = state.blockMoves[date]?.[b.key]; return typeof m === 'number' ? { ...b, start: m, end: m + b.minutes, moved: true } : b; })
+    .filter((b) => b.kind === 'event' || !added.some((r) => b.start < r.end && b.end > r.start)), ...added].sort((x, y) => x.start - y.start);
+}
+
 export function buildDay(state: AppState, date: ISODate): DayBlock[] {
   const plan = state.plan.days[date] ?? {};
-  const blocks = dayBlocks(date, state.settings, state.blockMoves[date], state.events, { mathMinutes: mathMinutesFor(state, plan), noWorkbook: beforeWorkbook(state, date), korMinutes: originMinutes(state, plan) });
+  const fix = state.dayFix?.[date];
+  const blocks = fix ? fixedBlocks(state, date, fix) : dayBlocks(date, state.settings, state.blockMoves[date], state.events, { mathMinutes: mathMinutesFor(state, plan), noWorkbook: beforeWorkbook(state, date), korMinutes: originMinutes(state, plan) });
   const byId = new Map(state.courses.map((c) => [c.id, c]));
   const items: LecItem[] = [];
   for (const [cid, ns] of Object.entries(plan)) for (const n of ns) items.push({ courseId: cid, n });
@@ -96,7 +111,8 @@ export function buildDay(state: AppState, date: ISODate): DayBlock[] {
       if (track === 'kor-ydj' && mine.length && mine.every((it) => byId.get(it.courseId)?.track === 'kor-ksr')) bs[0].label = '김승리';
     }
   }
-  const rest = items.filter((it) => !used.has(it));
+  // 다시 짠 날: 미리 끝내서 칸이 없어진 강은 따로 붙이지 않는다
+  const rest = items.filter((it) => !used.has(it) && !(fix && state.progress[it.courseId]?.done[it.n]));
   if (rest.length) {
     if (catchup) catchup.lectures = rest;
     else {

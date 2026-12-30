@@ -13,6 +13,7 @@ import { TodoSection, NewsSection } from '../components/Todos';
 import { DictButton, ManualEntry, WordsTimerButton } from '../components/Timer';
 import { deviceId } from '../lib/device';
 import { AcademyHomework, AcademyWords, WordMasterBlock } from '../components/Academy';
+import { SleepCard } from '../components/Sleep';
 import { WrapupSection } from '../components/Wrapup';
 
 /** 공부 사이트 바로가기. 앱 안에 끼워 넣으면 아이패드에서 로그인이 유지되지 않을 수 있어 새 창으로 연다 */
@@ -161,6 +162,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
             <button className="link-btn" onClick={() => go('plan?view=day')}>시간 옮기기</button>
           </div>
         </div>
+        {blocks.length > 0 && <SleepCard />}
         {manual && <Sheet title="공부시간 직접 입력" onClose={() => setManual(false)}><ManualEntry onDone={() => setManual(false)} /></Sheet>}
         {blocks.length === 0 ? (
           <div className="card"><p className="muted">{today < PERIOD.start ? '12/30(수) 계획 시작' : `${fmtMDW(today)} · 계획 기간(12/30–3/24) 밖`}</p></div>

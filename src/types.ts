@@ -1,4 +1,5 @@
 import type { ISODate } from './lib/date';
+import type { Block } from './lib/schedule';
 
 export type SubjectId = 'kor' | 'math' | 'eng' | 'sci' | 'soc';
 export type TrackId = 'math' | 'mathwb' | 'sci' | 'soc' | 'kor-ksr' | 'kor-ydj';
@@ -239,6 +240,10 @@ export interface AppState {
   wmStart?: Record<string, number>;
   /** 오늘 공부 마무리 기록(날짜별) */
   reviews?: Record<ISODate, DayReview>;
+  /** 잠 기록 */
+  sleeps?: SleepLog[];
+  /** 잠 때문에 다시 짠 그날 시간표(있으면 요일 기본 시간표 대신) */
+  dayFix?: Record<ISODate, Block[]>;
   /** 내신(과목별) */
   grades?: SchoolGrade[];
   /** 모의고사 */
@@ -252,6 +257,19 @@ export interface AppState {
   /** 기기 관리 칸 비밀번호(되돌릴 수 없는 값) */
   deviceLock?: { salt: string; hash: string };
   settings: Settings;
+}
+
+export interface SleepLog {
+  id: string;
+  /** 공부일 */
+  date: ISODate;
+  /** 그날 0시 기준 분. 전날 밤부터면 음수, 자정을 넘기면 1440 이상 */
+  start: number;
+  end: number;
+  /** 기록할 때 이미 있던 내 일정(그 뒤에 생긴 일정과 구분) */
+  events?: string[];
+  /** 취소할 때 되돌릴 값(지난 날은 지움) */
+  before?: { blocks: Block[] | null; moves: Record<string, number> | null; plan: Record<string, number[]> | null };
 }
 
 export interface DeviceInfo {

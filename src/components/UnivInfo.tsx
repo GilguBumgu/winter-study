@@ -2,12 +2,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { Seg, Sheet } from './ui';
+import { ULogo } from './ULogo';
 import { KCUE_URL, SCHEDULE28, TOTAL28, TYPE28 } from '../data/admission28';
 import { BALANCE, DOCTOR28, ESSAY28, LOCAL, RECRUIT28 } from '../data/recruit28';
 import { MIXED, UNIVS, type RecordRule } from '../data/univs';
 import { latestMock, minText } from '../lib/admission';
 import { TIERS, simpleMean, tierOf, type Tier } from '../lib/jungsi';
-import { INFO, JY, csatOnly, cutOf, howText, loadJungsi, mineFor, myTotal, planLink, ruleText, planOf, recScore, searchJ, type JData, type JHit, type JLine, type JQuery } from '../lib/plan';
+import { INFO, JY, csatOnly, cutOf, howText, loadJungsi, mineFor, myTotal, planLink, ruleText, planOf, recScore, searchJ, trackOf, fieldOf, humOf, humPlan, type Track, type JData, type JHit, type JLine, type JQuery } from '../lib/plan';
 import type { MockScore } from '../types';
 
 const f1 = (n: number | null | undefined) => (n == null ? '–' : n.toFixed(1));
@@ -70,6 +71,7 @@ export function JungsiFind() {
         <div className="card flush univ-list">
           {list.slice(0, max).map((h) => (
             <button key={h.l.key} className="univ-row hit" onClick={() => setOpen(h)}>
+              <ULogo u={h.l.u} />
               <span className="univ-main">
                 <span className="strong">{h.l.u} {h.l.h}</span>
                 <span className="small muted">{[h.l.group && `${h.l.group}군`, h.l.track, h.l.region].filter(Boolean).join(' · ')}</span>
@@ -117,24 +119,27 @@ function LineSheet({ h, m, onClose }: { h: JHit; m: MockScore | undefined; onClo
     <Sheet title={`${l.u} ${l.h}`} onClose={onClose}>
       <div className="stack" style={{ gap: 22 }}>
         <div>
-          <p className="small muted">{[l.group && `${l.group}군`, l.track, l.region].filter(Boolean).join(' · ')}</p>
+          <div className="row" style={{ gap: 12 }}><ULogo u={l.u} size={40} /><p className="small muted">{[l.group && `${l.group}군`, l.track, l.region].filter(Boolean).join(' · ')}</p></div>
           {gap != null && <><p className="display num jt-big" style={{ marginTop: 8 }}>{gapText(gap)}</p><p className="small">{LABEL[tier!]} · 내 점수 {f1(mine)}, {cut!.year}학년도 {cut!.half ? '50% 지점' : '합격선'} {f1(cut!.cut)}</p></>}
           {l.elig === 1 && <p className="small muted">지역인재: 부산·울산·경남 고교 출신</p>}
           {l.elig === 2 && <p className="small muted">별도 지원 자격 필요</p>}
         </div>
         <div><h3>3년 결과</h3><YearTable l={l} /><p className="small muted">50%·70%는 등록자 백분위, 영어는 등급</p></div>
-        <PlanCard u={l.u} m={m} />
+        <PlanCard u={l.u} m={m} h={l.h} />
       </div>
     </Sheet>
   );
 }
 
 /* ---------- 2028 산출방식 ---------- */
-export function PlanCard({ u, m }: { u: string; m: MockScore | undefined }) {
+const TRACK: Record<Track, string> = { sci: '자연', hum: '인문', biz: '상경' };
+export function PlanCard({ u, m, h }: { u: string; m: MockScore | undefined; h?: string }) {
   const { state } = useStore();
   const grades = state.grades ?? [];
   const { plan, own, same } = planOf(u);
-  const c = myTotal(u, m);
+  const [t, setT] = useState<Track>(h ? trackOf(u, h) : 'sci');
+  const hum = humOf(u), hp = humPlan(u, t), c = myTotal(u, m, t);
+  const common = hum && !hum.how; // 전 계열 공통
   if (!plan && !own) return (
     <div className="stack" style={{ gap: 8 }}>
       <h3>2028 산출방식</h3>
@@ -145,14 +150,17 @@ export function PlanCard({ u, m }: { u: string; m: MockScore | undefined }) {
   const rec = plan?.rec, rs = rec ? recScore(rec, grades) : null;
   const susi = plan ? undefined : own && UNIVS.find((x) => x.id === own.id)?.susi;
   const mixRec = plan ? undefined : own && MIXED.find((x) => x.id === own.id)?.record;
-  const eng = plan ? plan.eng : own!.rule.eng, minus = plan ? plan.engMinus : own!.rule.engMinus;
+  const eng = hp ? hp.eng : plan ? plan.eng : own!.rule.eng, minus = plan ? plan.engMinus : own!.rule.engMinus;
+  const note = hp ? [t === 'biz' && hum!.biz && `${hum!.biz.who} 기준`, hp.note].filter(Boolean).join(' · ') : common ? [hum.note, plan?.note].filter(Boolean).join(' · ') : plan?.note;
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div>
         <h3>{plan?.y27 ? '2027 산출방식' : '2028 산출방식'}</h3>
         {plan?.y27 && <p className="small">2028 원문 미공개 · 2027 정시 모집요강 기준 · 공개 뒤 교체</p>}
-        <p className="small muted">{same ? `${same} 본교 시행계획 기준 · ` : ''}{plan ? `자연계열 정시 · ${UNIT[plan.unit]} · ${plan.extra ?? '수능 100%'}` : `${own!.rule.track} · ${own!.rule.group}군`}</p>
-        {(plan ? howText(plan.how) : ruleText(own!.rule)).map((t) => <p key={t} style={{ marginTop: 6 }}>{t}</p>)}
+        <p className="small muted">{same ? `${same} 본교 시행계획 기준 · ` : ''}{plan ? `${common ? '전 계열 공통' : `${TRACK[t]}계열`} 정시 · ${UNIT[plan.unit]} · ${plan.extra ?? '수능 100%'}` : hp ? `${TRACK[t]}계열 정시` : `${own!.rule.track}${common ? ' · 전 계열 공통' : ''} · ${own!.rule.group}군`}</p>
+        {!common && hum && <div style={{ marginTop: 10 }}><Seg value={t} onChange={setT} label="계열별 반영 비율" options={(['sci', 'hum', ...(hum.biz ? ['biz'] : [])] as Track[]).map((v) => ({ value: v, label: TRACK[v] }))} /></div>}
+        {h && fieldOf(h) === 'art' && <p className="small">예체능은 실기와 반영 비율이 따로 있음 · 원문 확인</p>}
+        {(hp ? howText(hp.how) : plan ? howText(plan.how) : ruleText(own!.rule)).map((t) => <p key={t} style={{ marginTop: 6 }}>{t}</p>)}
       </div>
       {c ? (
         <div className="table-wrap"><table className="table">
@@ -171,8 +179,8 @@ export function PlanCard({ u, m }: { u: string; m: MockScore | undefined }) {
           <div className="table-wrap"><table className="table tight eng-table"><thead><tr>{eng.map((_, i) => <th key={i} className="r">{i + 1}</th>)}</tr></thead><tbody><tr>{eng.map((v, i) => <td key={i} className={`r num${m?.scores.eng?.grade === i + 1 ? ' strong' : ''}`}>{minus && v ? `−${v}` : v}</td>)}</tr></tbody></table></div>
         </div>
       )}
-      {plan?.note && <p className="small muted">{plan.note}</p>}
-      {!plan && own?.rule.notes.map((n) => <p key={n} className="small muted">{n}</p>)}
+      {note && <p className="small muted">{note}</p>}
+      {!plan && !hp && own?.rule.notes.map((n) => <p key={n} className="small muted">{n}</p>)}
       {rec && (
         <div>
           <p className="small strong">교과 등급별 점수(100점 환산)</p>
@@ -213,11 +221,10 @@ function RecTables({ rule, title, note }: { rule: RecordRule; title: string; not
 /* ---------- 대학별: 정시 결과 · 학교 정보 ---------- */
 export function UnivJungsi({ u, data, m }: { u: string; data: JData; m: MockScore | undefined }) {
   const [open, setOpen] = useState<JHit | null>(null);
-  const mine = mineFor(u, m);
   const list = useMemo(() => data.lines.filter((l) => l.u === u && l.elig < 2).map((l): JHit => {
-    const cut = cutOf(l), gap = cut && mine != null ? mine - cut.cut : null;
+    const cut = cutOf(l), mine = mineFor(u, m, trackOf(u, l.h)), gap = cut && mine != null ? mine - cut.cut : null;
     return { l, cut, mine, gap, tier: gap == null ? null : tierOf(gap) };
-  }).sort((a, b) => (b.cut?.cut ?? -1) - (a.cut?.cut ?? -1)), [data, u, mine]);
+  }).sort((a, b) => (b.cut?.cut ?? -1) - (a.cut?.cut ?? -1)), [data, u, m]);
   if (!list.length) return <p className="muted">정시 공개 자료 없음</p>;
   return (
     <>

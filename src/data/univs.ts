@@ -122,7 +122,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '수능(일반)', group: '가·나·다', types: [{ kor: 25, math: 35, eng: 10, tam: 30, how: 'half' }],
-      eng: [100, 98, 96, 90, 80, 60, 40, 20, 0], hist: '4등급까지 만점, 5등급 −1', notes: [], page: 34,
+      eng: [100, 98, 96, 90, 80, 60, 40, 20, 0], hist: '4등급까지 만점, 5등급 −1', notes: [], page: 33,
     },
   },
   {
@@ -190,7 +190,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '수능위주 일반', group: '가·나', types: [{ kor: 30, math: 40, tam: 30, how: [10, 20] }],
-      eng: [0, 0, 2, 4, 8, 12, 18, 24, 30], engMinus: true, hist: '4등급까지 만점, 5등급 −2', notes: ['영어는 2등급까지 감점 없음.'], page: 62,
+      eng: [0, 0, 2, 4, 8, 12, 18, 24, 30], engMinus: true, hist: '4등급까지 만점, 5등급 −2', notes: ['영어는 2등급까지 감점 없음.'], page: 64,
     },
   },
   {
@@ -229,7 +229,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '일반학생(수능형)', group: '가·나·다', types: [{ kor: 20, math: 40, eng: 15, tam: 25, how: [10, 15] }],
-      eng: [200, 198, 196, 194, 170, 150, 120, 100, 0], hist: '3등급까지 만점, 4등급 −0.2', notes: [], page: 23,
+      eng: [200, 198, 196, 194, 170, 150, 120, 100, 0], hist: '3등급까지 만점, 4등급 −0.2', notes: [], page: 24,
     },
   },
   {
@@ -271,7 +271,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '일반학생(자연계)', group: '가·다', types: [{ kor: 30, math: 40, eng: 10, tam: 20, how: 'one' }],
-      eng: [100, 98, 95, 90, 85, 80, 75, 70, 0], hist: '4등급까지 만점, 5등급부터 0.2씩 감점', notes: [], page: 38,
+      eng: [100, 98, 95, 90, 85, 80, 75, 70, 0], hist: '4등급까지 만점, 5등급부터 0.2씩 감점', notes: [], page: 40,
     },
   },
   {
@@ -372,7 +372,7 @@ export const UNIVS: Univ[] = [
     },
     jungsi: {
       track: '수능(일반전형)', group: '나', types: [{ kor: 20, math: 30, eng: 20, tam: 30, how: [10, 20] }],
-      eng: [200, 196, 192, 188, 184, 180, 176, 172, 168], hist: '응시 필수', notes: [], page: 16,
+      eng: [200, 196, 192, 188, 184, 180, 176, 172, 168], hist: '응시 필수', notes: [], page: 17,
     },
   },
 ];
@@ -388,7 +388,7 @@ export const MIXED: MixedUniv[] = [
     recNote: '1단계는 수능 등급만으로 3배수 선발, 2단계 교과역량평가.',
     jungsi: {
       track: '일반전형', group: '나', types: [{ kor: 100, math: 120, tam: 80, how: [30, 50] }], eng: [0, 0.5, 2, 4, 6, 8, 10, 12, 14], engMinus: true,
-      hist: '1단계에서 등급 점수로 반영', notes: ['자연과학대학·공과대학·농업생명과학대학 기준.'], page: 15,
+      hist: '1단계에서 등급 점수로 반영', notes: ['자연과학대학·공과대학·농업생명과학대학 기준.'], page: 28,
     },
   },
   {
@@ -396,14 +396,14 @@ export const MIXED: MixedUniv[] = [
     looks: '교과학습발달상황과 출결을 바탕으로 서류평가(100점 만점).',
     jungsi: {
       track: '일반전형 유형Ⅱ(자연)', group: '가', types: [{ kor: 200, math: 300, eng: 100, tam: 300, how: [100, 200] }], eng: [100, 95, 87.5, 75, 60, 40, 25, 12.5, 5],
-      hist: '4등급까지 만점, 5등급 −0.2', notes: [], page: 24,
+      hist: '4등급까지 만점, 5등급 −0.2', notes: [], page: 29,
     },
   },
   {
     id: 'korea', name: '고려대학교', csat: 80, rec: 20, how: 'score', scale: 'pct', need: '2028년 2월 졸업 예정자만',
     record: { scope: 'all', max: 100, parts: [{ label: '전 교과 전 과목', kinds: { common: 'rankOrAch', general: 'rankOrAch', career: 'rankOrAch', fusion: 'rankOrAch' }, weight: 100, table: [100, 95, 83, 67, 55] }] },
     recNote: '석차등급이 없는 과목은 성취도 반영. 3학년 2학기까지 반영.', cutNote: '합격선은 작년 일반전형 기준.',
-    jungsi: { ...J('korea'), track: '교과우수전형', page: 25 },
+    jungsi: { ...J('korea'), track: '교과우수전형', page: 27 },
   },
   {
     id: 'sogang', name: '서강대학교', csat: 80, rec: 10, extra: '출결 10', how: 'score', scale: 'std', need: '졸업 예정자 중 학교장 추천',
@@ -417,13 +417,13 @@ export const MIXED: MixedUniv[] = [
   {
     id: 'skku', name: '성균관대학교', csat: 0, rec: 100, how: 'review', scale: 'std', min: { n: 3, sum: 6, five: true },
     looks: '수능은 최저 기준으로만 사용, 학생부 서류평가 100% 선발.',
-    jungsi: { track: '융합인재(정시)', group: '다', types: J('skku').types, hist: '필수 응시', notes: [], page: 29 },
+    jungsi: { track: '융합인재(정시)', group: '다', types: J('skku').types, hist: '필수 응시', notes: [], page: 35 },
   },
   {
     id: 'hanyang', name: '한양대학교', csat: 90, rec: 10, how: 'review', scale: 'std', looks: '학생부종합평가.',
     jungsi: {
       track: '일반전형(자연)', group: '가·나·다', types: [{ name: 'A', kor: 30, math: 35, eng: 10, tam: 25, how: 'half' }, { name: 'B', kor: 35, math: 40, eng: 10, tam: 15, how: 'half' }], swap: ['kor', 'math'],
-      eng: [100, 98, 94, 88, 80, 70, 58, 44, 28], hist: '1등급 만점, 등급마다 −0.1', notes: ['국어와 수학 중 잘 본 쪽을 더 크게 반영.', '영어 점수는 2027 모집요강 기준. 2028 표는 모집요강에서 공개.'], page: 27,
+      eng: [100, 98, 94, 88, 80, 70, 58, 44, 28], hist: '1등급 만점, 등급마다 −0.1', notes: ['국어와 수학 중 잘 본 쪽을 더 크게 반영.', '영어 점수는 2027 모집요강 기준. 2028 표는 모집요강에서 공개.'], page: 29,
     },
   },
   {
@@ -437,7 +437,7 @@ export const MIXED: MixedUniv[] = [
     recNote: '석차등급이 있는 전 교과 전 과목 반영. 등급별 점수표는 모집요강에서 공개.',
     jungsi: {
       track: '일반전형(자연)', group: '가·나·다', types: [{ kor: 30, math: 40, tam: 30, how: 'half' }], eng: [0, 2, 8, 16, 28, 40, 56, 72, 80], engMinus: true,
-      hist: '1등급 만점, 등급마다 −2', notes: ['통합과학 표준점수에 3% 가산(아래 계산 미포함).'], page: 20,
+      hist: '1등급 만점, 등급마다 −2', notes: ['통합과학 표준점수에 3% 가산(아래 계산 미포함).'], page: 22,
     },
   },
   {
@@ -454,7 +454,7 @@ export const MIXED: MixedUniv[] = [
     id: 'dongguk', name: '동국대학교', csat: 80, rec: 20, how: 'review', scale: 'std', looks: '학습역량 30%, 진로·탐구역량 50%, 성실성(출결) 20%. 지원 학과 관련 과목 이수 중요.',
     jungsi: {
       track: '일반전형(자연)', group: '가·나·다', types: [{ kor: 25, math: 35, eng: 15, tam: 25, how: [10, 15] }], eng: [200, 199, 197, 190, 180, 140, 90, 20, 0],
-      hist: '4등급까지 만점, 5등급 −2', notes: ['영어 3등급까지 감점 아주 작음.'], page: 37,
+      hist: '4등급까지 만점, 5등급 −2', notes: ['영어 3등급까지 감점 아주 작음.'], page: 39,
     },
   },
   {
@@ -463,14 +463,14 @@ export const MIXED: MixedUniv[] = [
     recNote: '성취도만 반영, 1학년 공통과목 제외. 3학년 2학기까지 반영.',
     jungsi: {
       track: '수능우수자(자연)', group: '다', types: [{ kor: 20, math: 35, eng: 15, tam: 30, how: [10, 20] }], eng: [100, 95, 88, 79, 68, 55, 40, 23, 4],
-      hist: '3등급까지 만점, 4등급 −0.1', notes: [], page: 20,
+      hist: '3등급까지 만점, 4등급 −0.1', notes: [], page: 21,
     },
   },
   {
     id: 'pusan', name: '부산대학교', csat: 80, rec: 20, how: 'review', scale: 'std', looks: '학업충실도평가로 교과 이수 노력과 성취 수준, 출결 평가.',
     jungsi: {
       track: '수능전형(자연)', group: '가·나', types: [{ kor: 160, math: 240, eng: 160, tam: 240, how: [60, 180] }], eng: [160, 158, 155, 150, 145, 140, 135, 130, 125],
-      hist: '등급 점수를 더해 줌', notes: [], page: 33,
+      hist: '등급 점수를 더해 줌', notes: [], page: 31,
     },
   },
   {
@@ -484,13 +484,13 @@ export const MIXED: MixedUniv[] = [
   },
   {
     id: 'sejong', name: '세종대학교', csat: 90, rec: 10, how: 'review', scale: 'std', looks: '학생부 교과를 정성 평가.', cutNote: '신설 전형, 작년 일반학생 합격선 표시.',
-    jungsi: { ...J('sejong'), track: '일반학생(융합형)', types: [{ kor: 20, math: 35, eng: 20, tam: 25, how: [10, 15] }], page: 22 },
+    jungsi: { ...J('sejong'), track: '일반학생(융합형)', types: [{ kor: 20, math: 35, eng: 20, tam: 25, how: [10, 15] }], page: 24 },
   },
   {
     id: 'dankook', name: '단국대학교', file: '단국대학교(죽전)', csat: 90, rec: 10, how: 'review', scale: 'pct', looks: '진로적합성과 학교생활 성실성을 정성 평가.',
     jungsi: {
       track: '일반학생(죽전 자연)', group: '모집요강 확인', types: [{ kor: 25, math: 35, eng: 20, tam: 20, how: [5, 15] }], eng: [100, 98, 95, 85, 70, 40, 15, 5, 0],
-      hist: '5점 만점 가산, 5등급 1점', notes: ['천안 바이오융합대학은 국 20, 수 40, 영 20, 탐구 1과목 20.'], page: 33,
+      hist: '5점 만점 가산, 5등급 1점', notes: ['천안 바이오융합대학은 국 20, 수 40, 영 20, 탐구 1과목 20.'], page: 35,
     },
   },
   {
@@ -499,7 +499,7 @@ export const MIXED: MixedUniv[] = [
     recNote: '진로·융합선택은 석차등급과 성취도 중 좋은 쪽 반영.',
     jungsi: {
       track: '일반학생Ⅱ(자유전공학부)', group: '나', types: [{ kor: 20, math: 35, eng: 20, tam: 25, how: 'best64' }], swap: ['kor', 'math'], eng: [100, 99, 96, 92, 80, 70, 60, 50, 0],
-      hist: '5등급까지 감점 없음', notes: [], page: 30,
+      hist: '5등급까지 감점 없음', notes: [], page: 32,
     },
   },
   {
@@ -508,7 +508,7 @@ export const MIXED: MixedUniv[] = [
     recNote: '석차등급과 성취도를 반씩 반영. 등급이 낮을수록 감점 큼.',
     jungsi: {
       track: '일반(자연)', group: '가·나', types: [{ kor: 90, math: 120, tam: 90, how: [30, 60] }], eng: [0, 2, 5, 8, 11, 14, 18, 22, 26], engMinus: true,
-      hist: '등급에 따라 최대 −2', notes: [], page: 33,
+      hist: '등급에 따라 최대 −2', notes: [], page: 38,
     },
   },
 ];

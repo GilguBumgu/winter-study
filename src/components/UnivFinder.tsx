@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import { Icon, Seg, Sheet } from './ui';
 import { CSAT_OPT, Calendar28, JungsiFind, PlanCard, UnivFacts, UnivJungsi, useJungsi } from './UnivInfo';
+import { ULogo } from './ULogo';
 import { UnivNotes, useInfoIndex } from './UnivNotes';
 import { latestMock } from '../lib/admission';
 import { csatOnly, has28, ruleName } from '../lib/plan';
@@ -71,7 +72,7 @@ const Notes = () => (
       <p>판정(9등급 기준): 0.4 이상 여유 안정, 0.1 부족까지 적정, 0.4까지 소신, 0.9까지 상향. 수능 최저·면접·서류 미반영.</p>
       <p>종합전형은 서류 중심, 판정은 참고용. 교과도 대학별 반영 과목 다름(예: 동국대 상위 10과목).</p>
       <p>모집 3명 이하는 대부분 등급 비공개. 한국외대 교과는 환산점수만 공개. 여대 제외.</p>
-      <p>경남 김해 기준: 지역인재는 부산·울산·경남 대학만 표시, 다른 지역 제외. 지역균형은 학교장추천 전형이라 전국 지원 가능.</p>
+      <p>지역인재는 부산·울산·경남 대학만 표시, 다른 지역 제외. 지역균형은 학교장추천 전형이라 전국 지원 가능.</p>
       <p>출처: 대전가오고 이종필 교사의 2027 수시 상담 노트(대학어디가 발표 자료), 동국대·인천대·가톨릭대·경희대 공식 입시결과.</p>
     </div>
   </details>
@@ -110,6 +111,7 @@ function Cond({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (
         <div className="card flush univ-list">
           {list.slice(0, max).map((h) => (
             <button key={h.key} className="univ-row hit" onClick={() => onOpen(h.dept)}>
+              <ULogo u={h.dept.u} />
               <span className="univ-main">
                 <span className="strong">{h.dept.u} {h.dept.h}</span>
                 <span className="small muted">{h.line.name} · {h.dept.region}</span>
@@ -152,7 +154,7 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
     return (
       <section className="section" aria-label={`${u} 입결`}>
         <button className="link-btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { setU(null); setText(''); }}><Icon name="chev-l" />대학 목록</button>
-        <h2>{u}</h2>
+        <h2 className="row" style={{ gap: 12 }}><ULogo u={u} size={40} />{u}</h2>
         <Seg value={tab} onChange={setTab} label="대학 자료" options={[{ value: 'plan', label: '산출방식' }, { value: 'note', label: '상세 조사' }, { value: 'jungsi', label: '정시 결과' }, { value: 'susi', label: '수시 결과' }, { value: 'info', label: '학교 정보' }]} />
         {tab === 'note' && <UnivNotes u={u} />}
         {tab === 'plan' && <div className="card"><PlanCard u={u} m={mock} /></div>}
@@ -197,6 +199,7 @@ function ByUniv({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen:
         <div className="card flush univ-list">
           {list.map((x) => (
             <button key={x.u} className="univ-row" style={{ minHeight: 56 }} onClick={() => { setU(x.u); setText(''); }}>
+              <ULogo u={x.u} />
               <span className="univ-main"><span className="strong">{x.u}</span><span className="small muted num">{x.region} · 수시 {x.s}개 · 정시 {x.n}개</span></span>
               <span className="small muted">{ruleName(x.u)}</span>
             </button>
@@ -228,7 +231,7 @@ function Favs({ data, my5, onOpen }: { data: Ipsi; my5: number | null; onOpen: (
               const c = l && repCut(l), y = l?.years[2], t = l && trend(l);
               return (
                 <tr key={`${f.id}${i}`}>
-                  {i === 0 && <td className="lead" rowSpan={n} style={{ verticalAlign: 'top' }}>{d ? <button className="link-btn" style={{ textAlign: 'left' }} onClick={() => onOpen(d)}><span>{f.u}<br />{f.h}</span></button>
+                  {i === 0 && <td className="lead" rowSpan={n} style={{ verticalAlign: 'top' }}>{d ? <button className="link-btn" style={{ textAlign: 'left' }} onClick={() => onOpen(d)}><span className="row" style={{ gap: 8 }}><ULogo u={f.u} size={26} /><span>{f.u}<br />{f.h}</span></span></button>
                     : <span>{f.u} {f.h} <button className="link-btn small" onClick={() => update((s) => { s.favDepts = (s.favDepts ?? []).filter((x) => x.id !== f.id); })}>빼기</button></span>}</td>}
                   {!l || !y ? <td colSpan={my5 != null ? 9 : 8} className="muted">2026학년도 자료 없음</td> : <>
                     <td>{l.type}<span className="small muted" style={{ display: 'block' }}>{l.name}</span></td>
@@ -262,7 +265,7 @@ function DeptSheet({ d, my5, onClose }: { d: Dept; my5: number | null; onClose: 
     <Sheet title={`${d.u} ${d.h}`} onClose={onClose}>
       <div className="stack" style={{ gap: 18 }}>
         <div className="row wrap">
-          <span className="small muted">{d.region} · {d.hy === '통합' ? '자유전공' : d.hy}</span><span className="spacer" />
+          <ULogo u={d.u} size={40} /><span className="small muted">{d.region} · {d.hy === '통합' ? '자유전공' : d.hy}</span><span className="spacer" />
           <button className={`btn small ${on ? 'active quiet star-on' : 'quiet'}`} aria-pressed={on} onClick={toggle}><Icon name="star" />{on ? '담음' : '관심 학과에 담기'}</button>
         </div>
         {now.length ? now.map((l) => <LineBlock key={l.type + l.name} l={l} my5={my5} />) : <p className="muted">2026학년도 모집 없음</p>}

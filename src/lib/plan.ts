@@ -1,6 +1,7 @@
 // 2028 산출방식으로 내 점수 계산 + 전국 정시 입결(어디가 3개년) 검색
 import { kindOf } from './ipsi';
 import { CUTS } from '../data/jungsi';
+import { HUM28, type HumPart } from '../data/hum28';
 import { MORE, PLAN28, type Plan28, type Rec28 } from '../data/plan28';
 import { MIXED, UNIVS, planUrl, type JungsiRule, type RecordRule } from '../data/univs';
 import type { MockScore, SchoolGrade } from '../types';
@@ -111,7 +112,27 @@ export function csatLine(l: JLine): boolean {
   if (csatOnly(l.u) !== true || fieldOf(l.h) === 'art' || /군사|국가안보|국방|사관/.test(l.h)) return false;
   return !MORE[l.u]?.test(l.h);
 }
-export function myTotal(u: string, m: MockScore | undefined): PCalc | null {
+/* ---------- 계열별 반영 비율 ---------- */
+export type Track = 'sci' | 'hum' | 'biz';
+/** 인문·상경 비율. how가 없으면 전 계열 공통 */
+export const humOf = (u: string) => HUM28[u] ?? HUM28[SAME[u] ?? ''] ?? null;
+const BIZ = /경영|경제|회계|무역|통상|금융|물류|세무|보험|경상|상경|비즈니스/;
+/** 학과에 맞는 반영 비율 계열(학과 이름으로 어림) */
+export function trackOf(u: string, h: string): Track {
+  const f = fieldOf(h), hum = humOf(u);
+  if (!hum || (f !== 'hum' && !(f === 'free' && /인문|사회|경영|상경/.test(h) && !/자연|공학/.test(h)))) return 'sci';
+  return hum.biz && (hum.biz.re ?? BIZ).test(h) ? 'biz' : 'hum';
+}
+/** 자연계열과 다른 인문·상경 비율만. 공통이거나 자료가 없으면 null */
+export function humPlan(u: string, t: Track): (Pick<Plan28, 'how' | 'eng' | 'engMax' | 'engMinus' | 'engBase'> & Pick<HumPart, 'note'>) | null {
+  const hum = humOf(u), x = t === 'biz' ? hum?.biz ?? hum : hum;
+  if (t === 'sci' || !x?.how) return null;
+  const { plan, own } = planOf(u), eng = x.eng ?? (plan ? plan.eng : own?.rule.eng);
+  return { how: x.how, eng, note: x.note, ...(plan ? { engMinus: plan.engMinus, ...(x.eng ? {} : { engMax: plan.engMax, engBase: plan.engBase }) } : { engMinus: own?.rule.engMinus }) };
+}
+export function myTotal(u: string, m: MockScore | undefined, t: Track = 'sci'): PCalc | null {
+  const h = humPlan(u, t);
+  if (h) return calcPlan(h, m);
   const p = planOf(u);
   if (p.plan) return calcPlan(p.plan, m);
   if (!p.own || !m) return null;
@@ -179,9 +200,14 @@ export function fieldOf(h: string): 'drug' | 'pharm' | 'bio' | 'med' | 'art' | '
 export interface JQuery { field: string; region: string; group: string; elig: 'mine' | '1' | 'all'; text: string; sort: 'high' | 'low' | 'rate'; csat?: boolean }
 export interface JHit { l: JLine; cut: JCut | null; mine: number | null; gap: number | null; tier: Tier | null }
 /** 공개 방식이 확인된 대학은 그 방식대로, 나머지는 국·수·탐 평균 */
-export function mineFor(u: string, m: MockScore | undefined): number | null {
+export function mineFor(u: string, m: MockScore | undefined, t: Track = 'sci'): number | null {
   if (!m) return null;
   const own = planOf(u).own, set = own && CUTS[own.id];
+  if (own && set && (set.basis === 'ratio' || set.basis === 'ratioE')) {
+    // 반영 비율로 평균을 내는 대학은 인문·상경 학과에 그 계열 비율을 쓴다
+    const h = humPlan(u, t);
+    if (h) return calcPlan(set.basis === 'ratio' ? { how: h.how.replace(/영[\d.]+/g, '').replace(/ +/g, ' ') } : h, m)?.total ?? simpleMean(m);
+  }
   return own && set ? myValue(own.rule, m, set.basis) : simpleMean(m);
 }
 export function searchJ(d: JData, q: JQuery, m: MockScore | undefined): JHit[] {
@@ -192,8 +218,9 @@ export function searchJ(d: JData, q: JQuery, m: MockScore | undefined): JHit[] {
     && (q.field === 'all' || (q.field === 'rec' ? ['drug', 'bio'].includes(fieldOf(l.h)) : fieldOf(l.h) === q.field)) && words.every((w) => `${l.u} ${l.h} ${l.track}`.includes(w)))
     .map((l): JHit => {
       const cut = cutOf(l);
-      if (!memo.has(l.u)) memo.set(l.u, mineFor(l.u, m));
-      const mine = memo.get(l.u)!;
+      const t = trackOf(l.u, l.h), k = `${l.u}|${t}`;
+      if (!memo.has(k)) memo.set(k, mineFor(l.u, m, t));
+      const mine = memo.get(k)!;
       const gap = cut && mine != null ? mine - cut.cut : null;
       return { l, cut, mine, gap, tier: gap == null ? null : tierOf(gap) };
     });

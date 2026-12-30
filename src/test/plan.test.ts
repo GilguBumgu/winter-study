@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { RANGES } from '../data/admission28';
 import { BALANCE, LOCAL } from '../data/recruit28';
 import { PLAN28 } from '../data/plan28';
+import { HUM28 } from '../data/hum28';
+import { LOGOS, logoOf } from '../data/logos';
 import { MIXED, UNIVS } from '../data/univs';
-import { calcPlan, csatLine, csatOnly, fieldOf, has28, howText, parseHow, parseJungsi, planLink, planOf, recScore, ruleText, searchJ, shortU } from '../lib/plan';
+import { calcPlan, csatLine, csatOnly, fieldOf, has28, howText, humOf, humPlan, mineFor, myTotal, parseHow, parseJungsi, planLink, planOf, recScore, ruleText, searchJ, shortU, trackOf } from '../lib/plan';
 import type { MockScore, SchoolGrade } from '../types';
 import raw from '../../public/ipsi/jungsi.json?raw';
 import { templateFor } from '../lib/schedule';
@@ -96,5 +98,34 @@ describe('일요일·출제 범위', () => {
   it('시험 7개, 날짜순, 8월부터 전 범위', () => {
     expect(RANGES.map((r) => r.date)).toEqual([...RANGES.map((r) => r.date)].sort());
     expect(RANGES.filter((r) => r.full).map((r) => r.name)).toEqual(['8월 모평', '10월 학평', '2028 수능']);
+  });
+});
+
+describe('계열별 반영 비율·로고', () => {
+  const names = new Set(data.univs.map((u) => u.u));
+  it('산출방식이 있는 대학은 모두 인문 비율도 있고, 만점이면 100점', () => {
+    for (const u of Object.keys(HUM28)) expect(names.has(u), u).toBe(true);
+    for (const u of data.univs) if (planOf(u.u).plan || planOf(u.u).own) expect(humOf(u.u), u.u).not.toBeNull();
+    const top = mock(100, 100, 100, 100, 1);
+    for (const u of Object.keys(HUM28)) for (const t of ['hum', 'biz'] as const) {
+      const h = humPlan(u, t); if (!h) continue;
+      for (const x of h.how.split('|')) { const sum = parseHow(x).reduce((n, s) => n + s.w.reduce((a, b) => a + b, 0), 0); expect([95, 99, 100, 900, 300, 400, 500, 560, 690, 700, 800, 1000].some((v) => Math.abs(v - sum) < 0.2), `${u} ${t} ${sum}`).toBe(true); }
+      if (h.eng) { expect(h.eng.length, u).toBe(9); for (let i = 1; i < 9; i++) expect(h.engMinus ? h.eng[i] >= h.eng[i - 1] : h.eng[i] <= h.eng[i - 1], u).toBe(true); }
+      if (!h.engMax && !(h.eng && Math.max(...h.eng) !== h.eng[0] && !h.engMinus)) expect(myTotal(u, top, t)!.total, u).toBeCloseTo(100);
+    }
+  });
+  it('학과 이름으로 계열을 고르고 그 비율로 계산', () => {
+    expect(trackOf('부산대', '국어국문학과')).toBe('hum'); expect(trackOf('부산대', '생명과학과')).toBe('sci'); expect(trackOf('숭실대', '경영학부')).toBe('biz'); expect(trackOf('부산대', '경영학과')).toBe('hum');
+    expect(trackOf('서울시립대', '행정학과')).toBe('hum'); expect(trackOf('서울시립대', '세무학과')).toBe('biz');
+    const m = mock(90, 60, 80, 70);
+    expect(myTotal('부산대', m, 'hum')!.total).toBeGreaterThan(myTotal('부산대', m)!.total);
+    expect(mineFor('동국대', m, 'hum')!).toBeGreaterThan(mineFor('동국대', m)!);
+    expect(mineFor('가천대', m, 'hum')).toBe(mineFor('가천대', m));
+    expect(planOf('국립순천대').plan!.how).toBe('수33.3 영33.3 국탐:33.3');
+  });
+  it('로고 파일이 실제로 있고, 대부분의 대학에 로고가 있다', () => {
+    const files = Object.keys(import.meta.glob('/public/univs/*.webp'));
+    for (const [u, id] of Object.entries(LOGOS)) expect(files, u).toContain(`/public/univs/${id}.webp`);
+    expect([...names].filter((u) => !logoOf(u)).length).toBeLessThan(12);
   });
 });

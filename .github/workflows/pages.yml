@@ -20,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # 대학 자료 업데이트 시각을 git 기록에서 읽음
       - uses: actions/setup-node@v4
         with:
           node-version: 22

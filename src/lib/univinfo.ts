@@ -23,3 +23,18 @@ export function loadInfoIndex(): Promise<InfoIndex> {
   idx ??= get<InfoIndex>('index').then((x) => x ?? {}).catch((e) => { idx = null; throw e; });
   return idx;
 }
+
+/** 대학 자료 업데이트 기록(빌드할 때 scripts/univ-updates.mjs가 만듦). 최근 것부터 */
+export interface UnivUpdate { at: string; t: string; u: string[] }
+export async function loadUpdates(): Promise<UnivUpdate[]> {
+  const r = await fetch(`${import.meta.env.BASE_URL}univ-updates.json`, { cache: 'no-cache' });
+  if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) throw new Error(String(r.status));
+  return r.json() as Promise<UnivUpdate[]>;
+}
+/** 오늘 오전 8:12 / 어제 오후 6:20 / 12월 29일 오전 1:41 */
+export function whenText(at: string, now = new Date()): string {
+  const d = new Date(at), h = d.getHours(), day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const ago = Math.round((day(now) - day(d)) / 86400000);
+  const date = ago === 0 ? '오늘' : ago === 1 ? '어제' : `${d.getFullYear() === now.getFullYear() ? '' : `${d.getFullYear()}년 `}${d.getMonth() + 1}월 ${d.getDate()}일`;
+  return `${date} ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+}

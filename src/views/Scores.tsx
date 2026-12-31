@@ -2,6 +2,7 @@ import { GradesSection } from '../components/Grades';
 import { SusiSection } from '../components/Admission';
 import { JungsiSection } from '../components/Jungsi';
 import { UnivFinder } from '../components/UnivFinder';
+import { UnivUpdated } from '../components/UnivUpdated';
 import { Seg } from '../components/ui';
 
 /** 성적 탭: 성적 분석(내신·모의고사·대학 기준 계산) + 대학 찾기(3개년 입결) */
@@ -17,6 +18,7 @@ export default function Scores({ params }: { params: URLSearchParams }) {
       </div>
       <Seg value={tab} label="성적 화면" onChange={(v) => { window.location.hash = v === 'find' ? '/grades?v=find' : '/grades'; }}
         options={[{ value: 'mine', label: '성적 분석' }, { value: 'find', label: '대학 찾기' }]} />
+      <UnivUpdated />
       {tab === 'mine' ? <><GradesSection /><SusiSection /><JungsiSection /></> : <UnivFinder />}
     </div>
   );

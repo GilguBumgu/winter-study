@@ -33,6 +33,16 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // 매일 바뀌는 대학 상세 조사·업데이트 시각: 네트워크 우선, 끊기면 캐시
+  if (url.pathname.startsWith(`${B}univinfo/`) || url.pathname === `${B}univ-updates.json`) {
+    e.respondWith(
+      fetch(req)
+        .then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); } return res; })
+        .catch(async () => (await caches.match(req)) ?? Response.error()),
+    );
+    return;
+  }
+
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)

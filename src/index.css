@@ -641,6 +641,9 @@ textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; 
 .univ-subj li > :last-child { min-width: 76px; text-align: right; }
 
 /* ───── 대학 찾기 ───── */
+.univ-updated > .card { margin-top: 8px; }
+.univ-updated .info-list { margin: 0; }
+.univ-updated .info-list > div:first-child { border-top: 0; }
 .info-list { margin: 8px 0 0; font-size: 15px; }
 .info-list > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 0; border-top: 1px solid var(--divider); }
 .info-list dt { font-weight: 600; font-size: 14px; }

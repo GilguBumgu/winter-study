@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { readFileSync, readdirSync } from 'node:fs'
+import { univUpdates } from './scripts/univ-updates.mjs'
 
 // 빌드할 때 서비스 워커(sw.js)와 미리 캐시할 파일 목록(asset-manifest.json)을 만든다.
 // 캐시 이름에 빌드 시각을 넣어서, 새로 배포하면 아이패드 앱도 새 파일로 갈아탄다.
@@ -41,7 +42,21 @@ function pdfjsFiles(): Plugin {
   }
 }
 
+// 대학 자료를 고친 기록(성적 화면의 '대학 자료 업데이트')
+function univLog(): Plugin {
+  return {
+    name: 'univ-updates',
+    generateBundle() { this.emitFile({ type: 'asset', fileName: 'univ-updates.json', source: JSON.stringify(univUpdates()) }) },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!req.url?.split('?')[0].endsWith('/univ-updates.json')) return next()
+        res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(univUpdates()))
+      })
+    },
+  }
+}
+
 export default defineConfig({
   base,
-  plugins: [react(), pwa(), pdfjsFiles()],
+  plugins: [react(), pwa(), pdfjsFiles(), univLog()],
 })

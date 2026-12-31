@@ -383,6 +383,9 @@ details summary { list-style-position: inside; }
 .blk-time { color: var(--ink-56); padding-top: 2px; display: flex; flex-direction: column; }
 .blk.now .blk-time { color: var(--blue); font-weight: 600; }
 .blk-body { min-width: 0; }
+.checklist .blk { grid-template-columns: 1fr auto; }
+.checklist .blk-time { grid-column: 1 / -1; }
+.checklist .blk-time:empty { display: none; }
 .blk-actions { display: flex; align-items: center; gap: 4px; }
 .lec { white-space: nowrap; }
 .seg { align-self: flex-start; }

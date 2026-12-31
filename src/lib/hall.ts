@@ -1,0 +1,117 @@
+// 관리형 독서실 시간표: 공부 덩어리를 교시 안에 넣는다(교시 중에는 드나들 수 없고, 쉬는 시간에는 걸치지 않게)
+import type { Block } from './schedule';
+
+export interface Slot { name: string; start: number; end: number; /** 퇴실 전 자율학습·집: 강의보다 가벼운 것 먼저 */ late?: boolean }
+/** 월~토. 1교시는 쓰지 않음. 22:30 퇴실 뒤 30분은 이동 */
+export const PERIODS: Slot[] = [
+  { name: '2교시', start: 600, end: 720 },
+  { name: '3교시', start: 800, end: 900 },
+  { name: '4교시', start: 920, end: 1020 },
+  { name: '5교시', start: 1100, end: 1200 },
+  { name: '6교시', start: 1220, end: 1320 },
+  { name: '자율학습', start: 1320, end: 1350, late: true },
+  { name: '집', start: 1380, end: 1440, late: true },
+];
+export const HALL_MEALS = [{ key: 'lunch', label: '점심', start: 720, end: 800 }, { key: 'dinner', label: '저녁', start: 1020, end: 1100 }];
+
+/** 시간이 정해지기 전의 공부 덩어리. want분을 원하지만 min분까지 줄일 수 있다 */
+export type HallItem = Omit<Block, 'start' | 'end' | 'minutes'> & { want: number; min: number };
+const SHORT = 20; // 이보다 짧은 자투리에는 새 덩어리를 두지 않는다
+
+/** 이미 찬 시간을 빼고 남은 교시 */
+export function openSlots(slots: Slot[], taken: { start: number; end: number }[]): Slot[] {
+  let out = slots;
+  for (const t of taken) out = out.flatMap((s) => (t.end <= s.start || t.start >= s.end ? [s] : [{ ...s, end: t.start }, { ...s, start: t.end }].filter((x) => x.end > x.start)));
+  return out.filter((s) => s.end - s.start >= SHORT);
+}
+
+/** 이어지는 조각 이름: math1 → math1~2 → math1~3 */
+export const partKey = (key: string, n: number) => (n ? `${key.split('~')[0]}~${Number(key.split('~')[1] ?? 1) + n}` : key);
+
+const cache = new Map<string, Block[] | null>();
+/** 전부 들어가면 블록 목록, 안 들어가면 null. 수학은 맨 앞에서 끝날 때까지 이어서, 나머지는 한 교시 안에 통째로 */
+export function packHall(items: HallItem[], slots: Slot[]): Block[] | null {
+  const id = JSON.stringify([items, slots]);
+  const hit = cache.get(id);
+  if (hit !== undefined) return hit && hit.map((b) => ({ ...b }));
+  const res = pack(items, slots);
+  if (cache.size > 400) cache.clear();
+  cache.set(id, res);
+  return res && res.map((b) => ({ ...b }));
+}
+
+function pack(items: HallItem[], slots: Slot[]): Block[] | null {
+  const free = slots.map((s) => ({ ...s, at: s.start }));
+  const out: Block[] = [];
+  const put = (it: HallItem, s: (typeof free)[number], minutes: number, key = it.key) => {
+    const { want: _w, min: _m, ...b } = it; void _w; void _m;
+    out.push({ ...b, key, minutes, start: s.at, end: s.at + minutes, period: s.name });
+    s.at += minutes;
+  };
+  const math = items.filter((x) => x.track === 'math'), rest = items.filter((x) => x.track !== 'math');
+  for (const it of math) {
+    let left = it.want, n = 0;
+    for (const s of free) {
+      const cap = s.end - s.at;
+      if (left <= 0 || cap < SHORT) continue;
+      const m = Math.min(left, cap);
+      put(n ? { ...it, sub: '이어서 · 본책 문제' } : it, s, m, partKey(it.key, n++));
+      left -= m;
+      if (left < SHORT) left = 0;
+    }
+    if (left > 0) return null;
+  }
+  const room = free.map((s) => s.end - s.at);
+  const at: number[] = [];
+  const min = room.map(() => 0), want = room.map(() => 0);
+  let best: { cost: number; at: number[] } | null = null;
+  const lateCost = (it: HallItem) => (it.key === 'vocab' || it.key === 'enghw' ? 8 : it.kind === 'track' && it.key !== 'mathwb' ? 40 : 0);
+  const go = (i: number, cost: number) => {
+    if (best && cost >= best.cost) return;
+    if (i === rest.length) { best = { cost, at: [...at] }; return; }
+    const it = rest[i];
+    for (let s = 0; s < room.length; s++) {
+      if (min[s] + it.min > room[s]) continue;
+      const over = (w: number) => Math.max(0, w - room[s]);
+      let c = over(want[s] + it.want) - over(want[s]) + s * 0.1 + (free[s].late ? lateCost(it) : 0);
+      for (let j = 0; j < i; j++) if (at[j] > s) c += 1; // 원래 순서를 되도록 지킨다
+      min[s] += it.min; want[s] += it.want; at.push(s);
+      go(i + 1, cost + c);
+      at.pop(); min[s] -= it.min; want[s] -= it.want;
+    }
+  };
+  go(0, 0);
+  if (!best) return null;
+  const pick = (best as { at: number[] }).at;
+  free.forEach((s, k) => {
+    const mine = rest.filter((_, i) => pick[i] === k);
+    if (!mine.length) return;
+    const cap = room[k], sum = mine.reduce((a, x) => a + x.want, 0);
+    const len = mine.map((x) => x.want);
+    if (sum > cap) {
+      const give = mine.reduce((a, x) => a + x.want - x.min, 0);
+      mine.forEach((x, i) => { len[i] = Math.max(x.min, Math.ceil((x.want - ((x.want - x.min) * (sum - cap)) / give) / 5) * 5); });
+      for (let extra = len.reduce((a, b) => a + b, 0) - cap; extra > 0; extra--) len[len.findIndex((v, i) => v > mine[i].min)]--;
+    } else if (cap - sum < 30) len[len.indexOf(Math.max(...len))] += cap - sum; // 자투리는 가장 긴 것에
+    mine.forEach((x, i) => put(x, s, len[i]));
+  });
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/** 꼭 해야 하는 것만 남았는데도 통째로 안 들어갈 때: 같은 비율로 줄여 순서대로 나눠 넣는다 */
+export function pourHall(items: HallItem[], slots: Slot[]): Block[] {
+  const cap = slots.reduce((a, s) => a + s.end - s.start, 0), sum = items.reduce((a, x) => a + x.want, 0);
+  const rate = Math.min(1, cap / Math.max(1, sum)), out: Block[] = [];
+  const free = slots.map((s) => ({ ...s, at: s.start }));
+  for (const it of items) {
+    const { want, min: _m, ...b } = it; void _m;
+    let left = Math.floor(want * rate), n = 0;
+    for (const s of free) {
+      const m = Math.min(left, s.end - s.at);
+      if (m <= 0) continue;
+      out.push({ ...b, split: true, key: partKey(it.key, n), ...(n ? { sub: '이어서' } : {}), minutes: m, start: s.at, end: s.at + m, period: s.name });
+      n++; s.at += m; left -= m;
+    }
+  }
+  return out;
+}

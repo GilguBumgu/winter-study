@@ -1,6 +1,6 @@
 // 강의 배치(계획 생성)와 자동 재배치
 import { addDays, diffDays, eachDay, weekday, type ISODate } from './date';
-import { dayBlocks, dayType, isFullDay, templateFor, type DayType } from './schedule';
+import { dayBlocks, dayType, isFullDay, isHallDay, templateFor, type DayType } from './schedule';
 import { busyRanges } from './events';
 import { INITIAL_DONE, PERIOD } from '../data/seed';
 import type { AppState, CalEvent, Course, Plan, PlanDays, Settings, TrackId } from '../types';
@@ -196,7 +196,9 @@ export function generatePlan(
     if (!slot) return 0;
     // 워크북을 시작하기 전 종일 공부하는 날은 워크북 시간까지 써서 2시간쯤, 방과후 등 일정이 있는 날은 원래 국어 시간만큼
     const roomy = isFullDay(dayType(d)) && !finishedBefore('kickoff-algebra', d) && !(!opt.baselineMode && busyRanges(opt.events, d).length);
-    const cap = roomy ? 125 : slot.minutes * 1.4;
+    // 독서실은 한 교시(100분) 안에 끝나게. 오후만 쓰는 날은 75분
+    const out = !opt.baselineMode && busyRanges(opt.events, d).length > 0;
+    const cap = isHallDay(d, s) && isFullDay(dayType(d)) ? (out ? 75 : roomy ? 100 : slot.minutes * 1.4) : roomy ? 125 : slot.minutes * 1.4;
     const len = (n: number) => (c.lecMinutes?.[n - 1] ?? c.avgMinutes ?? 60) / (s.speed || 1);
     let used = 0, got = 0;
     while (q[i]?.courseId === c.id) {
@@ -275,7 +277,8 @@ export function generatePlan(
         continue;
       }
       if (track.startsWith('kor') && !(opt.baselineMode && d < PERIOD.vacationStart) && type !== 'febschool' && takeShared(track, d)) continue;
-      if (!spreadEligible(track, d)) continue;
+      // 유대종을 다 들은 뒤에는 그 국어 시간도 김승리로
+      if (!spreadEligible(track, d) && !(track === 'kor-ksr' && !queues['kor-ydj'].length && spreadEligible('kor-ydj', d))) continue;
       if (opt.baselineMode && d < PERIOD.vacationStart) continue;
       const spreadLeft = queues[track].filter((i) => byId.get(i.courseId)!.mode === 'spread').length;
       let got = 0;

@@ -3,6 +3,7 @@ import { createInitialState, normalizeState } from '../storage';
 import { AFTERSCHOOL } from '../data/seed';
 import { rebuildPlan } from '../lib/planner';
 import { buildDay } from '../lib/day';
+import { isHallDay } from '../lib/schedule';
 import { eachDay, weekday } from '../lib/date';
 import type { AppState } from '../types';
 
@@ -20,7 +21,7 @@ const check = (s: AppState) => {
     for (let i = 1; i < bs.length; i++) expect(bs[i].start, `${d} ${bs[i - 1].label}/${bs[i].label}`).toBeGreaterThanOrEqual(bs[i - 1].end);
     const study = bs.filter((b) => !['meal', 'event', 'coach'].includes(b.kind));
     expect(Math.max(...study.map((b) => b.end)), d).toBeLessThanOrEqual(24 * 60);
-    for (const k of ['vocab', 'math1', 'kor', 'sci', 'soc']) expect(bs.some((b) => b.key === k), `${d} ${k}`).toBe(true);
+    for (const k of ['vocab', 'math1', 'kor', 'sci', ...(bs.some((b) => b.key === 'enghw') ? [] : ['soc'])]) expect(bs.some((b) => b.key === k), `${d} ${k}`).toBe(true);
   }
 };
 
@@ -31,7 +32,7 @@ describe('1주차 방과후', () => {
     const before = old();
     const s = normalizeState(structuredClone(before))!;
     expect(s.events.filter((e) => e.series === 'afterschool-w1')).toHaveLength(5);
-    const noKor = (v: Record<string, number[]>) => Object.fromEntries(Object.entries(v).filter(([id]) => !/^(ksr|ydj)/.test(id))); // 국어는 그날 여유 시간에 따라 달라짐
+    const noKor = (v: Record<string, number[]>) => Object.fromEntries(Object.entries(v).filter(([id]) => !/^(ksr|ydj|ajg)/.test(id))); // 국어·사회는 그날 여유 시간에 따라 달라짐
     for (const d of DAYS) expect(noKor(s.plan.days[d]), d).toEqual(noKor(before.plan.days[d]));
     s.events = [];
     expect(normalizeState(s)!.events).toHaveLength(0); // 지우면 되살아나지 않음
@@ -90,14 +91,14 @@ describe('12/29 기준 변경', () => {
     expect(s.settings.startTime).toBe('10:00');
     for (const d of eachDay('2026-12-30', '2027-02-02')) {
       const bs = buildDay(s, d);
-      expect(bs[0].start, d).toBe(600);
+      expect(bs[0].start, d).toBe(s.events.some((e) => e.date === d) ? 645 : 600);
       expect(bs.at(-1)!.end, d).toBeLessThanOrEqual(1440);
-      expect(bs.at(-1)!.end, d).toBeGreaterThan(1425); // 밤 12시까지 채워져 있다
+      if (weekday(d)) expect(bs.at(-1)!.end, d).toBeGreaterThan(1425); // 밤 12시까지 채워져 있다
       const evening = bs.filter((b) => b.start >= 1200);
-      for (let i = 1; i < evening.length; i++) expect(evening[i].start - evening[i - 1].end, `${d} ${evening[i].label}`).toBeLessThan(15);
+      for (let i = 1; i < evening.length; i++) expect(evening[i].start - evening[i - 1].end, `${d} ${evening[i].label}`).toBeLessThanOrEqual(isHallDay(d, s.settings) ? 30 : 14); // 독서실은 쉬는 시간 20분, 귀가 30분
       const coach = bs.find((b) => b.key === 'coach');
       if (coach && weekday(d)) expect(bs.filter((b) => b.kind === 'track').every((b) => b.end <= coach.start), d).toBe(true);
-      expect(bs.filter((b) => b.kind === 'meal').length, d).toBe(weekday(d) ? 2 : 1);
+      expect(bs.filter((b) => b.kind === 'meal').length, d).toBe(weekday(d) ? 2 : 0);
     }
   });
 

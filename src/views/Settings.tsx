@@ -140,6 +140,8 @@ export default function Settings({ go, params }: { go: (r: string) => void; para
             <label className="field">IDEA 확통 순열과 조합 끝 강<input className="input num" type="number" value={s.ideaStatPermUpTo} onChange={(e) => setNum('ideaStatPermUpTo', e.target.value, 1, 27)} /></label>
             <label className="field">하루 목표 시간<input className="input num" type="number" value={s.dailyTargetHours} onChange={(e) => setNum('dailyTargetHours', e.target.value, 1, 16)} /></label>
             <label className="field">국어·통사 배분 목표일<input className="input" type="date" value={s.spreadTarget} onChange={(e) => setStr('spreadTarget', e.target.value)} /></label>
+            <label className="field">독서실 시작일<input className="input" type="date" value={s.hallFrom ?? ''} onChange={(e) => setStr('hallFrom', e.target.value)} /></label>
+            <label className="field">독서실 마지막 날 (비우면 계속)<input className="input" type="date" value={s.hallTo ?? ''} onChange={(e) => setStr('hallTo', e.target.value)} /></label>
             <label className="field">자리 비움 자동 정지(초)<input className="input num" type="number" value={s.idlePauseSec} onChange={(e) => setNum('idlePauseSec', e.target.value, 0, 600)} /></label>
             <label className="field">장시간 타이머 알림(시간)<input className="input num" type="number" value={s.longSessionWarnHours} onChange={(e) => setNum('longSessionWarnHours', e.target.value, 1, 16)} /></label>
             <label className="field">화면 테마

@@ -188,6 +188,7 @@ export const DEFAULT_SETTINGS: Settings = {
   longSessionWarnHours: 9,
   theme: 'system',
   spreadTarget: '2027-02-28',
+  hallFrom: '2027-01-02',
 };
 
 export const PERIOD = {

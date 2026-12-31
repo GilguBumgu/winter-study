@@ -1,5 +1,5 @@
 // 하루 블록에 '오늘 할 강의 번호'를 붙이는 계산
-import { dayBlocks, splitLectures, type Block } from './schedule';
+import { dayBlocks, isListDay, splitLectures, type Block } from './schedule';
 import type { AppState, Course } from '../types';
 import type { ISODate } from './date';
 import { busyRanges } from './events';
@@ -84,10 +84,18 @@ function fixedBlocks(state: AppState, date: ISODate, fix: Block[]): Block[] {
     .filter((b) => b.kind === 'event' || !added.some((r) => b.start < r.end && b.end > r.start)), ...added].sort((x, y) => x.start - y.start);
 }
 
+/** 그날 강이 배정된 칸 */
+function mustKeys(state: AppState, plan: Record<string, number[]>): string[] {
+  return Object.keys(plan).filter((id) => plan[id].length).map((id) => {
+    const t = state.courses.find((c) => c.id === id)?.track;
+    return t === 'math' ? 'math1' : t?.startsWith('kor') ? 'kor' : t ?? '';
+  });
+}
+
 export function buildDay(state: AppState, date: ISODate): DayBlock[] {
   const plan = state.plan.days[date] ?? {};
   const fix = state.dayFix?.[date];
-  const blocks = fix ? fixedBlocks(state, date, fix) : dayBlocks(date, state.settings, state.blockMoves[date], state.events, { mathMinutes: mathMinutesFor(state, plan), noWorkbook: beforeWorkbook(state, date), korMinutes: originMinutes(state, plan) });
+  const blocks = fix ? fixedBlocks(state, date, fix) : dayBlocks(date, state.settings, state.blockMoves[date], state.events, { mathMinutes: mathMinutesFor(state, plan), noWorkbook: beforeWorkbook(state, date), korMinutes: originMinutes(state, plan), must: mustKeys(state, plan) });
   const byId = new Map(state.courses.map((c) => [c.id, c]));
   const items: LecItem[] = [];
   for (const [cid, ns] of Object.entries(plan)) for (const n of ns) items.push({ courseId: cid, n });
@@ -101,7 +109,7 @@ export function buildDay(state: AppState, date: ISODate): DayBlock[] {
   for (const b of out) if (b.kind === 'track' && b.track) trackBlocks.set(b.track, [...(trackBlocks.get(b.track) ?? []), b]);
   for (const [track, bs] of trackBlocks) {
     // 두 국어 시간을 같이 쓰는 강좌(Origin)는 그날 있는 국어 블록으로
-    const mine = items.filter((it) => { const c = byId.get(it.courseId); return c?.track === track || (!!c?.bothUntil && track.startsWith('kor')); });
+    const mine = items.filter((it) => { const c = byId.get(it.courseId); return c?.track === track || (track.startsWith('kor') && (!!c?.bothUntil || (c?.track === 'kor-ksr' && !trackBlocks.has('kor-ksr')))); });
     mine.forEach((it) => used.add(it));
     if (bs.length > 1 && bs.every((b) => b.split)) {
       const parts = splitLectures(mine, [...bs].sort((a, b) => a.start - b.start));
@@ -124,8 +132,10 @@ export function buildDay(state: AppState, date: ISODate): DayBlock[] {
   for (const b of out) if (b.key === 'math1' && b.lectures.some((it) => byId.get(it.courseId)?.setMinutes)) {
     b.label = '수학 킥오프'; b.sub = '소단원 하나 끝까지 · 강의 → 본책 문제';
   }
-  for (const b of out) if (!b.lectures.length) b.fallback = fallbackText(state, b);
-  return out;
+  for (const b of out) if (b.key.startsWith('math1~') && !b.lectures.length) b.sub = '이어서 · 본책 문제';
+  for (const b of out) if (!b.lectures.length && !b.key.includes('~')) b.fallback = fallbackText(state, b);
+  // 목록만 있는 날에는 밀린 강의가 있을 때만 그 줄을 보여 준다
+  return isListDay(date) ? out.filter((b) => b.kind !== 'catchup' || b.lectures.length) : out;
 }
 
 export function groupByCourse(items: LecItem[]): { courseId: string; ns: number[] }[] {

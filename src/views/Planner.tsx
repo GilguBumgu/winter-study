@@ -6,7 +6,7 @@ import { EXAMS, SCHOOL_EVENTS } from '../data/seed';
 import { eventsOn, evTime } from '../lib/events';
 import { PERIOD, WEEKS } from '../data/seed';
 import { addDays, eachDay, fmtMD, fmtMDW, minToHM, type ISODate } from '../lib/date';
-import { DAY_TYPE_LABEL, dayType } from '../lib/schedule';
+import { DAY_TYPE_LABEL, dayType, isListDay } from '../lib/schedule';
 import { baselineCounter, doneSet, expectedFinish, isCritical, isPlannable, overdueItems, rebuildPlan } from '../lib/planner';
 import { buildDay, groupByCourse } from '../lib/day';
 import type { AppState, CalEvent, Course } from '../types';
@@ -276,6 +276,7 @@ function DayView({ day, setDay }: { day: ISODate; setDay: (d: ISODate) => void }
   const blocks = useMemo(() => buildDay(state, day), [state, day]);
   const byId = useMemo(() => new Map(state.courses.map((c) => [c.id, c])), [state.courses]);
   const [drag, setDrag] = useState<{ key: string; startY: number; orig: number; cur: number } | null>(null);
+  const list = isListDay(day);
   const moved = !!state.blockMoves[day] && Object.keys(state.blockMoves[day]).length > 0;
   const top = Math.min(8 * 60, ...blocks.map((b) => b.start)) - 15;
   const bottom = Math.max(22 * 60, ...blocks.map((b) => b.end)) + 15;
@@ -314,8 +315,17 @@ function DayView({ day, setDay }: { day: ISODate; setDay: (d: ISODate) => void }
         {day !== today && <button className="btn small quiet" onClick={() => setDay(today)}>오늘</button>}
         {moved && <button className="btn small ghost" onClick={() => update((d) => { delete d.blockMoves[day]; })}>원래 시간으로</button>}
       </div>
-      <p className="tiny muted">오른쪽 손잡이로 이동(5분 단위)</p>
-      {blocks.length === 0 ? <div className="card muted">계획 기간 밖</div> : (
+      {!list && <p className="tiny muted">오른쪽 손잡이로 이동(5분 단위)</p>}
+      {blocks.length === 0 ? <div className="card muted">계획 기간 밖</div> : list ? (
+        <div className="card flush list">
+          {blocks.map((b) => (
+            <div key={b.key} style={{ padding: '12px 20px' }}>
+              <p className="strong">{b.label}{b.sub && <span className="muted small" style={{ fontWeight: 400 }}> · {b.sub}</span>}{(b.kind === 'coach' || b.kind === 'event') && <span className="muted small num" style={{ fontWeight: 400 }}> · {b.end - b.start >= 1440 ? '종일' : `${minToHM(b.start)}–${minToHM(b.end)}`}</span>}</p>
+              {b.lectures.length > 0 && <p className="small muted">{groupByCourse(b.lectures).map((g) => `${shortName(byId.get(g.courseId))} ${fmtUnits(byId.get(g.courseId), g.ns)}`).join(', ')}</p>}
+            </div>
+          ))}
+        </div>
+      ) : (
         <div className="card flush">
           <div ref={ref} className="timeline" style={{ height: (bottom - top) * PX }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
             {Array.from({ length: Math.ceil((bottom - top) / 60) + 1 }, (_, i) => Math.ceil(top / 60) * 60 + i * 60).filter((m) => m < bottom).map((m) => (
@@ -336,7 +346,7 @@ function DayView({ day, setDay }: { day: ISODate; setDay: (d: ISODate) => void }
                     if (e.key === 'ArrowDown') { e.preventDefault(); nudge(b.key, b.start, SNAP); }
                   }}>
                   <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
-                    <p className="small"><span className="num muted">{minToHM(start)}–{minToHM(start + b.minutes)}</span> <span className="strong">{b.label}</span>{b.moved ? <span className="tiny muted"> · 옮김</span> : ''}</p>
+                    <p className="small"><span className="num muted">{minToHM(start)}–{minToHM(start + b.minutes)}{b.period ? ` ${b.period}` : ''}</span> <span className="strong">{b.label}</span>{b.moved ? <span className="tiny muted"> · 옮김</span> : ''}</p>
                     {h > 40 && (lectures || b.fallback) && <p className="tiny muted" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lectures || b.fallback}</p>}
                   </div>
                   {b.kind !== 'event' && <span className="tl-grip" aria-hidden onPointerDown={(e) => onDown(e, b.key, b.start)}><Icon name="grip" /></span>}

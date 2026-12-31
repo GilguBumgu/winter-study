@@ -179,6 +179,9 @@ export interface Settings {
   /** 바깥에서 들어온 변경: 'auto' 바로 반영, 'review' 확인 후 반영 */
   inboxMode?: 'auto' | 'review';
   spreadTarget: ISODate;
+  /** 관리형 독서실에 다니는 기간(교시에 맞춰 배치). 끝을 비우면 계속 */
+  hallFrom?: ISODate;
+  hallTo?: ISODate;
 }
 
 /** 내 일정(애플 캘린더 등). busy면 그 시간 공부 블록을 빼고 계획을 다시 짠다 */

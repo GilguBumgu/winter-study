@@ -4,6 +4,7 @@ import {
 } from './data/seed';
 import { buildBaseline, doneSet, rebuildPlan } from './lib/planner';
 import { addDays, todayISO } from './lib/date';
+import { HALL_FROM } from './lib/schedule';
 import { studyDay } from './lib/studyday';
 import type { AppState, Course, CourseProgress } from './types';
 
@@ -77,6 +78,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['audit-1230', ['kickoff-stat', 'crossout', 'ajg-real-concept'], ['critical', 'uploads', 'note']],
   ['crossout-weekly-1230', ['crossout'], ['uploads', 'note']],
   ['sunday-note-1230', [], []],
+  ['hall-0102', [], []],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -97,6 +99,7 @@ function migrate(s: AppState): AppState {
   s.news ??= [];
   // 이미 저장된 강좌에 바뀐 기준을 한 번씩 반영(사용자가 직접 바꾼 강 수·진도는 건드리지 않음)
   s.patches ??= [];
+  let onlyHall = !added;
   let originNew = false, rebase = false, fromToday = false;
   for (const [id, cids, fields] of PATCHES) {
     if (s.patches.includes(id)) continue;
@@ -144,6 +147,12 @@ function migrate(s: AppState): AppState {
       s.settings.startTime = DEFAULT_SETTINGS.startTime;
       for (const e of s.events) if (e.series === 'afterschool-w1') { e.start = AFTERSCHOOL[0].start; e.end = AFTERSCHOOL[0].end; }
     }
+    if (id === 'hall-0102') {
+      // 예전 시간표에서 옮겨 둔 시각은 교시와 안 맞으니 지운다
+      for (const d of Object.keys(s.blockMoves)) if (d >= HALL_FROM) delete s.blockMoves[d];
+      for (const e of AFTERSCHOOL) if (!s.events.some((x) => x.id === e.id)) s.events.push({ ...e });
+      rebase = true;
+    } else onlyHall = false;
     if (id === 'origin-first-1229' || id === 'crossout-weekly-1230') rebase = true;
     if (id === 'audit-1230') {
       for (const t of s.todos) { const x = TODOS.find((y) => y.id === t.id); if (x && t.detail && /(요|니다)\./.test(t.detail)) t.detail = x.detail; }
@@ -187,7 +196,9 @@ function migrate(s: AppState): AppState {
       const ns = rebuildPlan(s, t).days[t]?.['ksr-origin'];
       if (ns) (s.plan.days[t] ??= {})['ksr-origin'] = ns;
     }
-    s.plan = rebuildPlan(s, fromToday ? t : addDays(t, 1), t);
+    const next = addDays(t, 1);
+    // 독서실 시간표는 1/2부터. 그 전 계획은 그대로 둔다
+    s.plan = rebuildPlan(s, fromToday ? t : onlyHall && next < HALL_FROM ? HALL_FROM : next, t);
   }
   return s;
 }

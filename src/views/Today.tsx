@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNow, useStore } from '../store';
 import { buildDay, groupByCourse, type DayBlock } from '../lib/day';
-import { DAY_TYPE_LABEL, dayType } from '../lib/schedule';
+import { DAY_TYPE_LABEL, dayType, isListDay } from '../lib/schedule';
 import { diffDays, fmtLong, fmtMD, fmtMDW, minToHM, type ISODate } from '../lib/date';
 import { EXAMS, PERIOD } from '../data/seed';
 import { overdueItems } from '../lib/planner';
@@ -29,7 +29,8 @@ export default function Today({ go }: { go: (r: string) => void }) {
   // 학원 과제는 영어 숙제 → 영어 코칭 블록에 표시. 둘 다 없는 날은 시간표 아래 따로(단어 블록에는 단어만)
   const hwHost = ['enghw', 'coach'].find((k) => blocks.some((b) => b.key === k));
   const nowMin = new Date(now).getHours() * 60 + new Date(now).getMinutes();
-  const current = blocks.find((b) => b.kind !== 'meal' && nowMin >= b.start && nowMin < b.end);
+  const list = isListDay(today); // 일요일·휴일은 시각 없이 체크만
+  const current = blocks.find((b) => b.kind !== 'meal' && (!list || b.kind === 'coach' || b.kind === 'event') && nowMin >= b.start && nowMin < b.end);
   const overdue = useMemo(() => overdueItems(state, today), [state, today]);
   const byId = useMemo(() => new Map(state.courses.map((c) => [c.id, c])), [state.courses]);
   const [manual, setManual] = useState(false);
@@ -154,20 +155,20 @@ export default function Today({ go }: { go: (r: string) => void }) {
 
       <TodoSection />
 
-      <section className="section" aria-label="오늘 시간표">
+      <section className="section" aria-label={list ? '오늘 체크리스트' : '오늘 시간표'}>
         <div className="section-head">
-          <h2>오늘 시간표</h2>
+          <h2>{list ? '오늘 체크리스트' : '오늘 시간표'}</h2>
           <div className="row" style={{ gap: 16 }}>
             <button className="link-btn" onClick={() => setManual(true)}>공부시간 직접 입력</button>
-            <button className="link-btn" onClick={() => go('plan?view=day')}>시간 옮기기</button>
+            {!list && <button className="link-btn" onClick={() => go('plan?view=day')}>시간 옮기기</button>}
           </div>
         </div>
-        {blocks.length > 0 && <SleepCard />}
+        {blocks.length > 0 && !list && <SleepCard />}
         {manual && <Sheet title="공부시간 직접 입력" onClose={() => setManual(false)}><ManualEntry onDone={() => setManual(false)} /></Sheet>}
         {blocks.length === 0 ? (
           <div className="card"><p className="muted">{today < PERIOD.start ? '12/30(수) 계획 시작' : `${fmtMDW(today)} · 계획 기간(12/30–3/24) 밖`}</p></div>
         ) : (
-          <div className="card flush list">
+          <div className={`card flush list${list ? ' checklist' : ''}`}>
             {blocks.map((b) => {
               const isNow = current?.key === b.key;
               const done = isBlockDone(b);
@@ -183,7 +184,8 @@ export default function Today({ go }: { go: (r: string) => void }) {
               return (
                 <div key={b.key} className={`blk${isNow ? ' now' : ''}`}>
                   <div className="blk-time num small">
-                    {minToHM(b.start)}–{minToHM(b.end)}
+                    {(!list || b.kind === 'coach') && <span>{minToHM(b.start)}–{minToHM(b.end)}</span>}
+                    {b.period && <span className="tiny">{b.period}</span>}
                     {isNow && <span className="tiny strong">지금</span>}
                   </div>
                   <div className="blk-body">

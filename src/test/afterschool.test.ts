@@ -21,7 +21,7 @@ const check = (s: AppState) => {
     for (let i = 1; i < bs.length; i++) expect(bs[i].start, `${d} ${bs[i - 1].label}/${bs[i].label}`).toBeGreaterThanOrEqual(bs[i - 1].end);
     const study = bs.filter((b) => !['meal', 'event', 'coach'].includes(b.kind));
     expect(Math.max(...study.map((b) => b.end)), d).toBeLessThanOrEqual(24 * 60);
-    for (const k of ['vocab', 'math1', 'kor', 'sci', ...(bs.some((b) => b.key === 'enghw') ? [] : ['soc'])]) expect(bs.some((b) => b.key === k), `${d} ${k}`).toBe(true);
+    for (const k of ['vocab', 'math1', 'sci', ...(bs.some((b) => b.key.startsWith('math1~') && b.minutes >= 100) ? [] : ['kor']), ...(bs.some((b) => b.key === 'enghw') ? [] : ['soc'])]) expect(bs.some((b) => b.key === k), `${d} ${k}`).toBe(true);
   }
 };
 
@@ -86,16 +86,18 @@ describe('12/29 기준 변경', () => {
     }
   });
 
-  it('하루 공부는 10시에 시작해 밤 12시 전에 끝나고, 평일 코칭 전에 진도가 끝난다', () => {
+  it('하루 공부는 10시(독서실은 8시)에 시작해 밤 12시(독서실은 10시)에 끝나고, 평일 코칭 전에 진도가 끝난다', () => {
     const s = upgraded();
     expect(s.settings.startTime).toBe('10:00');
     for (const d of eachDay('2026-12-30', '2027-02-02')) {
       const bs = buildDay(s, d);
-      expect(bs[0].start, d).toBe(s.events.some((e) => e.date === d) ? 645 : 600);
+      expect(bs[0].start, d).toBe(s.events.some((e) => e.date === d) ? 645 : isHallDay(d, s.settings) ? 480 : 600);
       expect(bs.at(-1)!.end, d).toBeLessThanOrEqual(1440);
-      if (weekday(d)) expect(bs.at(-1)!.end, d).toBeGreaterThan(1425); // 밤 12시까지 채워져 있다
+      const last = bs.filter((b) => b.key !== 'coach').at(-1)!.end;
+      if (isHallDay(d, s.settings)) expect(last, d).toBeLessThanOrEqual(1320);
+      if (weekday(d)) expect(bs.at(-1)!.end, d).toBeGreaterThan(isHallDay(d, s.settings) ? 1300 : 1425); // 밤 12시까지 채워져 있다
       const evening = bs.filter((b) => b.start >= 1200);
-      for (let i = 1; i < evening.length; i++) expect(evening[i].start - evening[i - 1].end, `${d} ${evening[i].label}`).toBeLessThanOrEqual(isHallDay(d, s.settings) ? 30 : 14); // 독서실은 쉬는 시간 20분, 귀가 30분
+      for (let i = 1; i < evening.length; i++) expect(evening[i].start - evening[i - 1].end, `${d} ${evening[i].label}`).toBeLessThanOrEqual(isHallDay(d, s.settings) ? 20 : 14); // 독서실은 쉬는 시간 20분
       const coach = bs.find((b) => b.key === 'coach');
       if (coach && weekday(d)) expect(bs.filter((b) => b.kind === 'track').every((b) => b.end <= coach.start), d).toBe(true);
       expect(bs.filter((b) => b.kind === 'meal').length, d).toBe(weekday(d) ? 2 : 0);

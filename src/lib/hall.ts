@@ -1,16 +1,15 @@
 // 관리형 독서실 시간표: 공부 덩어리를 교시 안에 넣는다(교시 중에는 드나들 수 없고, 쉬는 시간에는 걸치지 않게)
 import type { Block } from './schedule';
 
-export interface Slot { name: string; start: number; end: number; /** 퇴실 전 자율학습·집: 강의보다 가벼운 것 먼저 */ late?: boolean }
-/** 월~토. 1교시는 쓰지 않음. 22:30 퇴실 뒤 30분은 이동 */
+export interface Slot { name: string; start: number; end: number }
+/** 월~토. 밤 10시(6교시) 뒤에는 공부를 두지 않는다 */
 export const PERIODS: Slot[] = [
+  { name: '1교시', start: 480, end: 580 },
   { name: '2교시', start: 600, end: 720 },
   { name: '3교시', start: 800, end: 900 },
   { name: '4교시', start: 920, end: 1020 },
   { name: '5교시', start: 1100, end: 1200 },
   { name: '6교시', start: 1220, end: 1320 },
-  { name: '자율학습', start: 1320, end: 1350, late: true },
-  { name: '집', start: 1380, end: 1440, late: true },
 ];
 export const HALL_MEALS = [{ key: 'lunch', label: '점심', start: 720, end: 800 }, { key: 'dinner', label: '저녁', start: 1020, end: 1100 }];
 
@@ -29,7 +28,7 @@ export function openSlots(slots: Slot[], taken: { start: number; end: number }[]
 export const partKey = (key: string, n: number) => (n ? `${key.split('~')[0]}~${Number(key.split('~')[1] ?? 1) + n}` : key);
 
 const cache = new Map<string, Block[] | null>();
-/** 전부 들어가면 블록 목록, 안 들어가면 null. 수학은 맨 앞에서 끝날 때까지 이어서, 나머지는 한 교시 안에 통째로 */
+/** 전부 들어가면 블록 목록, 안 들어가면 null. 수학은 한 교시에 다 들어가면 그 교시에, 아니면 맨 앞에서 끝날 때까지 이어서, 나머지는 한 교시 안에 통째로 */
 export function packHall(items: HallItem[], slots: Slot[]): Block[] | null {
   const id = JSON.stringify([items, slots]);
   const hit = cache.get(id);
@@ -51,7 +50,8 @@ function pack(items: HallItem[], slots: Slot[]): Block[] | null {
   const math = items.filter((x) => x.track === 'math'), rest = items.filter((x) => x.track !== 'math');
   for (const it of math) {
     let left = it.want, n = 0;
-    for (const s of free) {
+    const whole = free.find((s) => s.end - s.at >= it.want);
+    for (const s of whole ? [whole] : free) {
       const cap = s.end - s.at;
       if (left <= 0 || cap < SHORT) continue;
       const m = Math.min(left, cap);
@@ -65,7 +65,6 @@ function pack(items: HallItem[], slots: Slot[]): Block[] | null {
   const at: number[] = [];
   const min = room.map(() => 0), want = room.map(() => 0);
   let best: { cost: number; at: number[] } | null = null;
-  const lateCost = (it: HallItem) => (it.key === 'vocab' || it.key === 'enghw' ? 8 : it.kind === 'track' && it.key !== 'mathwb' ? 40 : 0);
   const go = (i: number, cost: number) => {
     if (best && cost >= best.cost) return;
     if (i === rest.length) { best = { cost, at: [...at] }; return; }
@@ -73,7 +72,7 @@ function pack(items: HallItem[], slots: Slot[]): Block[] | null {
     for (let s = 0; s < room.length; s++) {
       if (min[s] + it.min > room[s]) continue;
       const over = (w: number) => Math.max(0, w - room[s]);
-      let c = over(want[s] + it.want) - over(want[s]) + s * 0.1 + (free[s].late ? lateCost(it) : 0);
+      let c = over(want[s] + it.want) - over(want[s]) + s * 0.1;
       for (let j = 0; j < i; j++) if (at[j] > s) c += 1; // 원래 순서를 되도록 지킨다
       min[s] += it.min; want[s] += it.want; at.push(s);
       go(i + 1, cost + c);

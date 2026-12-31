@@ -135,6 +135,29 @@ export function baselineCounter(baseline: PlanDays, initial: Record<string, numb
   };
 }
 
+/**
+ * 수학 본강 하루 분량(분).
+ * 킥오프: 한 번(개념 1강 + 본책 문제)에 2시간, 후반부는 2시간 30분. 문풀 강이 뒤에 없는 개념 강도 본책은 풀므로 한 번으로 친다.
+ * 그 밖의 수학 강좌는 세트(2강)당 settings.mathSetMinutes(기본 165분).
+ */
+export function mathMinutesFor(state: Pick<AppState, 'courses' | 'progress' | 'settings'>, plan: Record<string, number[]>): number | undefined {
+  let total = 0;
+  for (const [cid, ns] of Object.entries(plan)) {
+    const c = state.courses.find((x) => x.id === cid);
+    if (!c || c.track !== 'math') continue;
+    const per = (n: number) => {
+      if (c.setMinutes) {
+        const half = (c.totalLectures ?? 0) / 2;
+        return (n > half ? c.setMinutes[1] : c.setMinutes[0]) / 2;
+      }
+      return (state.settings.mathSetMinutes ?? 165) / 2;
+    };
+    const prob = (n: number) => !!(state.progress[cid]?.prob?.[n] ?? c.probLectures?.includes(n));
+    for (const n of ns) total += per(n) * (c.setMinutes && !prob(n) && !ns.some((x) => x > n && prob(x)) ? 2 : 1);
+  }
+  return total > 0 ? Math.round(total / 5) * 5 : undefined;
+}
+
 export function generatePlan(
   courses: Course[], state: Pick<AppState, 'progress'>, s: Settings, opt: GenerateOptions,
 ): GenerateResult {
@@ -196,9 +219,9 @@ export function generatePlan(
     if (!slot) return 0;
     // 워크북을 시작하기 전 종일 공부하는 날은 워크북 시간까지 써서 2시간쯤, 방과후 등 일정이 있는 날은 원래 국어 시간만큼
     const roomy = isFullDay(dayType(d)) && !finishedBefore('kickoff-algebra', d) && !(!opt.baselineMode && busyRanges(opt.events, d).length);
-    // 독서실은 한 교시(100분) 안에 끝나게. 오후만 쓰는 날은 75분
+    // 독서실은 한 교시(100분) 안에 끝나게. 오후만 쓰는 날은 75분, 영어 숙제까지 있으면 50분
     const out = !opt.baselineMode && busyRanges(opt.events, d).length > 0;
-    const cap = isHallDay(d, s) && isFullDay(dayType(d)) ? (out ? 75 : roomy ? 100 : slot.minutes * 1.4) : roomy ? 125 : slot.minutes * 1.4;
+    const cap = isHallDay(d, s) && isFullDay(dayType(d)) ? (out ? (templateFor(d).some((b) => b.key === 'enghw') ? 50 : 75) : roomy ? 100 : slot.minutes * 1.4) : roomy ? 125 : slot.minutes * 1.4;
     const len = (n: number) => (c.lecMinutes?.[n - 1] ?? c.avgMinutes ?? 60) / (s.speed || 1);
     let used = 0, got = 0;
     while (q[i]?.courseId === c.id) {
@@ -261,6 +284,11 @@ export function generatePlan(
       alive = new Set(bs.map((b) => b.kind === 'catchup' ? 'catchup' : b.track ?? '').filter(Boolean));
     }
     for (const track of TRACKS) {
+      // 독서실: 그날 수학 분량이 정해진 뒤에 남는 자리를 다시 본다
+      if (alive && !fix && track === 'sci' && isHallDay(d, s)) {
+        const mathMinutes = mathMinutesFor({ courses, progress: state.progress, settings: s }, days[d] ?? {});
+        alive = new Set(dayBlocks(d, s, undefined, opt.events, { mathMinutes, must: ['math1', 'sci'] }).map((b) => b.track ?? '').filter(Boolean));
+      }
       if (alive && !alive.has(track)) continue;
       if (track === 'math' || track === 'mathwb' || track === 'sci') {
         const cap = fixedCap(track, type, s, !!opt.baselineMode, d);

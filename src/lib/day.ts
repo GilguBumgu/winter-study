@@ -1,4 +1,5 @@
 // 하루 블록에 '오늘 할 강의 번호'를 붙이는 계산
+import { mathMinutesFor } from './planner';
 import { dayBlocks, isListDay, splitLectures, type Block } from './schedule';
 import type { AppState, Course } from '../types';
 import type { ISODate } from './date';
@@ -29,29 +30,6 @@ function fallbackText(state: AppState, b: Block): string | undefined {
   if (b.track === 'sci') return '문제편 · 복습';
   if (b.kind === 'catchup') return '밀린 강의 없음 · 수학 오답';
   return undefined;
-}
-
-/**
- * 수학 본강 하루 분량(분).
- * 킥오프: 한 번(개념 1강 + 본책 문제)에 2시간, 후반부는 2시간 30분. 문풀 강이 뒤에 없는 개념 강도 본책은 풀므로 한 번으로 친다.
- * 그 밖의 수학 강좌는 세트(2강)당 settings.mathSetMinutes(기본 165분).
- */
-export function mathMinutesFor(state: AppState, plan: Record<string, number[]>): number | undefined {
-  let total = 0;
-  for (const [cid, ns] of Object.entries(plan)) {
-    const c = state.courses.find((x) => x.id === cid);
-    if (!c || c.track !== 'math') continue;
-    const per = (n: number) => {
-      if (c.setMinutes) {
-        const half = (c.totalLectures ?? 0) / 2;
-        return (n > half ? c.setMinutes[1] : c.setMinutes[0]) / 2;
-      }
-      return (state.settings.mathSetMinutes ?? 165) / 2;
-    };
-    const prob = (n: number) => !!(state.progress[cid]?.prob?.[n] ?? c.probLectures?.includes(n));
-    for (const n of ns) total += per(n) * (c.setMinutes && !prob(n) && !ns.some((x) => x > n && prob(x)) ? 2 : 1);
-  }
-  return total > 0 ? Math.round(total / 5) * 5 : undefined;
 }
 
 /** 강 길이를 아는 국어 강의(Origin)의 그날 분량(분, 배속 반영) */

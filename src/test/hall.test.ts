@@ -53,7 +53,7 @@ describe('독서실 시간표(1/2부터)', () => {
       expect(bs.map((b) => b.label).slice(0, 2)).toEqual(['방과후 배구', '점심']);
       expect(bs[2], d).toMatchObject({ key: 'math1', start: HALL_MEALS[0].end });
     }
-    expect(buildDay(s, '2027-01-11')[0].start).toBe(600);
+    expect(buildDay(s, '2027-01-11')[0].start).toBe(480);
   });
 
   it('일요일은 식사·시각 채우기 없이 할 일만, 밀린 강의는 있을 때만', () => {

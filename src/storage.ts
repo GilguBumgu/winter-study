@@ -79,6 +79,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['crossout-weekly-1230', ['crossout'], ['uploads', 'note']],
   ['sunday-note-1230', [], []],
   ['hall-0102', [], []],
+  ['hall-0102b', [], []],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -147,7 +148,7 @@ function migrate(s: AppState): AppState {
       s.settings.startTime = DEFAULT_SETTINGS.startTime;
       for (const e of s.events) if (e.series === 'afterschool-w1') { e.start = AFTERSCHOOL[0].start; e.end = AFTERSCHOOL[0].end; }
     }
-    if (id === 'hall-0102') {
+    if (id === 'hall-0102' || id === 'hall-0102b') {
       // 예전 시간표에서 옮겨 둔 시각은 교시와 안 맞으니 지운다
       for (const d of Object.keys(s.blockMoves)) if (d >= HALL_FROM) delete s.blockMoves[d];
       for (const e of AFTERSCHOOL) if (!s.events.some((x) => x.id === e.id)) s.events.push({ ...e });

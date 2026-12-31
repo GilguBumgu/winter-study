@@ -205,7 +205,7 @@ function listDay(d: ISODate, settings: Settings, busy: Busy): Block[] {
 }
 
 /** 줄일 수 있는 최소 시간(분) */
-const HALL_MIN: Record<string, number> = { vocab: 30, enghw: 60, mathwb: 45, kor: 45, sci: 75, soc: 45, runner: 40, review: 20 };
+const HALL_MIN: Record<string, number> = { vocab: 25, enghw: 60, mathwb: 45, kor: 45, sci: 75, soc: 45, runner: 40, review: 20 };
 export const hallItem = (b: Omit<Block, 'start' | 'end'>, min?: number): HallItem => {
   const { minutes, ...x } = b;
   return { ...x, want: minutes, min: Math.min(minutes, min ?? HALL_MIN[b.key.split('~')[0]] ?? minutes) };
@@ -217,7 +217,7 @@ const HALL_DROP = ['review', 'runner', 'mathwb', 'soc', 'kor', 'sci', 'enghw', '
 export function hallSlots(d: ISODate, settings: Settings, busy: Busy) {
   const am = busy.filter((r) => r.ev.flow && r.start < 720);
   const from = !isFullDay(dayType(d)) ? 1100 : am.length ? 800 : 0;
-  return openSlots(PERIODS.map((p) => (p.name === '집' ? { ...p, end: endOf(settings) } : p)).filter((p) => p.start >= from && p.end > p.start && p.end <= endOf(settings)), busy);
+  return openSlots(PERIODS.filter((p) => p.start >= from && p.end > p.start && p.end <= endOf(settings)), busy);
 }
 
 function hallDay(d: ISODate, settings: Settings, moves: Record<string, number> | undefined, busy: Busy, opts?: BlockOpts): Block[] {

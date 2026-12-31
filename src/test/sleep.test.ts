@@ -3,7 +3,7 @@ import { createInitialState, normalizeState } from '../storage';
 import { applySleep, rangeBack, rangeOf, undoSleep } from '../lib/sleep';
 import { buildDay } from '../lib/day';
 import { doneSet, rebuildPlan } from '../lib/planner';
-import { eachDay, fromISO } from '../lib/date';
+import { addDays, eachDay, fromISO } from '../lib/date';
 import type { AppState } from '../types';
 
 const at = (d: string, min: number) => fromISO(d).getTime() + min * 60000;
@@ -69,6 +69,27 @@ describe('잠 기록', () => {
     expect(keys).toEqual(expect.arrayContaining(['vocab', 'enghw', 'math1']));
     expect(r.moved.length).toBeGreaterThan(0);
     expect(r.todos.every((t) => t.due === '2027-01-10')).toBe(true); // 러너 등은 일요일
+  });
+
+  it('사회부터 미루고, 어제 밀린 과목은 오늘 또 밀지 않는다', () => {
+    const run = (d: string, end: number, prev?: string[]) => {
+      const s = fresh(); s.plan = rebuildPlan(s, d);
+      if (prev) s.sleeps = [{ id: 'z0', date: addDays(d, -1), start: 0, end: 1, pushed: prev }];
+      applySleep(s, d, { start: 840, end }, at(d, end)); tidy(s, d);
+      return s.sleeps!.at(-1)!.pushed ?? [];
+    };
+    let one = 0, swapped = 0; const first: string[] = [];
+    for (const d of eachDay('2027-01-04', '2027-01-15')) for (const end of [960, 990, 1020, 1050, 1080]) {
+      const a = run(d, end);
+      if (a.length !== 1) continue;
+      one++; first.push(a[0]);
+      const b = run(d, end, a); // 어제 같은 과목이 밀렸다면 다른 과목이 대신 밀린다
+      if (!b.includes(a[0])) { expect(b.length).toBeGreaterThan(0); swapped++; }
+      if (a[0] === 'soc') expect(b, d).not.toContain('soc');
+    }
+    expect(one).toBeGreaterThan(5);
+    expect(swapped / one).toBeGreaterThan(0.7); // 남은 시간에 도저히 안 들어가는 날만 예외
+    expect(first).toContain('soc'); // 사회 한 칸이면 되는 날은 국어를 남긴다
   });
 
   it('깨고 한참 뒤에 적어도 지나간 시간에는 넣지 않는다', () => {

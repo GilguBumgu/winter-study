@@ -279,6 +279,8 @@ export interface SleepLog {
   events?: string[];
   /** 취소할 때 되돌릴 값(지난 날은 지움) */
   before?: { blocks: Block[] | null; moves: Record<string, number> | null; plan: Record<string, number[]> | null };
+  /** 다른 날로 밀린 칸(kor·soc 등). 다음 날 같은 과목을 또 밀지 않으려고 남긴다 */
+  pushed?: string[];
 }
 
 export interface DeviceInfo {

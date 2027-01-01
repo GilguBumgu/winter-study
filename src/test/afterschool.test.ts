@@ -3,7 +3,7 @@ import { createInitialState, normalizeState } from '../storage';
 import { AFTERSCHOOL } from '../data/seed';
 import { rebuildPlan } from '../lib/planner';
 import { buildDay } from '../lib/day';
-import { isHallDay } from '../lib/schedule';
+import { isHallDay, isListDay } from '../lib/schedule';
 import { eachDay, weekday } from '../lib/date';
 import type { AppState } from '../types';
 
@@ -21,7 +21,7 @@ const check = (s: AppState) => {
     for (let i = 1; i < bs.length; i++) expect(bs[i].start, `${d} ${bs[i - 1].label}/${bs[i].label}`).toBeGreaterThanOrEqual(bs[i - 1].end);
     const study = bs.filter((b) => !['meal', 'event', 'coach'].includes(b.kind));
     expect(Math.max(...study.map((b) => b.end)), d).toBeLessThanOrEqual(24 * 60);
-    for (const k of ['vocab', 'math1', 'sci', ...(bs.some((b) => b.key.startsWith('math1~') && b.minutes >= 100) ? [] : ['kor']), ...(bs.some((b) => b.key === 'enghw') ? [] : ['soc'])]) expect(bs.some((b) => b.key === k), `${d} ${k}`).toBe(true);
+    for (const k of ['vocab', 'math1', 'sci', ...(bs.some((b) => b.key.startsWith('math1~') && b.minutes >= 100) ? [] : ['kor'])]) expect(bs.some((b) => b.key === k), `${d} ${k}`).toBe(true);
   }
 };
 
@@ -91,7 +91,7 @@ describe('12/29 기준 변경', () => {
     expect(s.settings.startTime).toBe('10:00');
     for (const d of eachDay('2026-12-30', '2027-02-02')) {
       const bs = buildDay(s, d);
-      expect(bs[0].start, d).toBe(s.events.some((e) => e.date === d) ? 645 : isHallDay(d, s.settings) ? 480 : 600);
+      expect(bs[0].start, d).toBe(s.events.some((e) => e.date === d) ? 645 : isHallDay(d, s.settings) || isListDay(d) ? 480 : 600);
       expect(bs.at(-1)!.end, d).toBeLessThanOrEqual(1440);
       const last = bs.filter((b) => b.key !== 'coach').at(-1)!.end;
       if (isHallDay(d, s.settings)) expect(last, d).toBeLessThanOrEqual(1320);

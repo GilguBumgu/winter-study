@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import { Icon, Sheet } from './ui';
 import { WM_KIND_LABEL, lessonKey, parseWmRange, parseWordText, wmKey, wmLeft, wmPick, wmToday, type WmKind } from '../lib/wordmaster';
 import { addDays, fmtMD } from '../lib/date';
+import { applyLessons, lessonText } from '../lib/lessons';
 import {
   HW_APP_URL, STATUS_LABEL, type Assignment, academyLogin, academyLogout, academyRefresh, homeworkFor, isLive, pendingWords, useAcademy,
 } from '../lib/academy';
@@ -230,17 +231,42 @@ function WordMasterSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** 앱을 켜거나 다시 볼 때 숙제와 시간표를 받아, 보강·결강이 바뀌었으면 계획에 반영 */
+export function LessonSync() {
+  const { state, update, today, toast } = useStore();
+  const a = useAcademy();
+  useEffect(() => {
+    const on = () => { if (document.visibilityState === 'visible') void academyRefresh(false); };
+    on();
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+  useEffect(() => {
+    if (!a.data || !a.fetchedAt) return;
+    const msg = applyLessons(structuredClone(state), a.data, a.fetchedAt, today);
+    if (!msg) return;
+    update((d) => { applyLessons(d, a.data, a.fetchedAt!, today); });
+    toast(msg);
+    // 새 자료를 받았을 때와 날짜가 바뀔 때만 본다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [a.data, a.fetchedAt, today]);
+  return null;
+}
+
 /** 오늘 화면: 영어 숙제(또는 코칭) 블록 안 — 학원 과제 */
 export function AcademyHomework({ standalone = false }: { standalone?: boolean }) {
-  const { today } = useStore();
+  const { state, today } = useStore();
   const a = useAcademy();
   if (!a.connected) return null;
   const list = homeworkFor(a.data, today, addDays(today, -14), addDays(today, 3));
+  const lessons = state.events.filter((e) => e.lesson && e.date >= today && e.date <= addDays(today, 14)).sort((x, y) => (x.date < y.date ? -1 : 1));
   const body = (
     <div className="small" style={{ marginTop: standalone ? 0 : 8 }}>
       {a.data && list.length === 0 && <p className="muted">학원 과제 · 남은 것 없음</p>}
       {list.map((x, i) => <AsgLine key={i} x={x} today={today} />)}
-      <div className="row" style={{ gap: 16 }}>
+      {lessons.length > 0 && <p><span className="muted">영어 시간표</span> {lessons.map(lessonText).join(' · ')}</p>}
+      <div className="row wrap" style={{ gap: '4px 16px' }}>
+        <button className="link-btn small" disabled={a.loading} onClick={() => academyRefresh(true)}>{a.loading ? '불러오는 중…' : '숙제·보강 불러오기'}</button>
         <a className="link-btn small" href={HW_APP_URL} target="_blank" rel="noreferrer" style={{ textDecoration: 'none' }}>숙제 앱 열기</a>
         {a.error ? <span className="tiny muted">{a.error}</span> : a.fetchedAt ? <span className="tiny muted">{ago(a.fetchedAt)} 받음</span> : null}
       </div>
@@ -286,7 +312,7 @@ export function AcademySettings() {
       </p>
       {a.error && <p className="small strong" role="alert">{a.error}</p>}
       <div className="row wrap">
-        <button className="btn ghost" disabled={a.loading} onClick={() => academyRefresh(true)}>{a.loading ? '받는 중…' : '지금 새로 받기'}</button>
+        <button className="btn ghost" disabled={a.loading} onClick={() => academyRefresh(true)}>{a.loading ? '불러오는 중…' : '숙제·보강 불러오기'}</button>
         <button className="btn quiet" onClick={async () => { if (confirm('연결 해제? 로그인 정보·받은 과제 삭제')) { await academyLogout(); toast('연결 해제됨'); } }}>연결 해제</button>
       </div>
     </div>

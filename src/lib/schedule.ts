@@ -1,8 +1,8 @@
 // 요일·날짜별 하루 시간표(블록) 만들기
-import { hmToMin, weekday, type ISODate } from './date';
+import { addDays, hmToMin, minToHM, weekday, type ISODate } from './date';
 import type { CalEvent, Settings, SubjectId, TrackId } from '../types';
-import { busyRanges } from './events';
-import { HALL_MEALS, openSlots, packHall, PERIODS, pourHall, type HallItem } from './hall';
+import { busyRanges, eventsOn } from './events';
+import { HALL_MEALS, openSlots, packHall, PERIODS, pourHall, type HallItem, type Slot } from './hall';
 
 export type DayType = 'school' | 'vac' | 'off' | 'sun' | 'febschool' | 'holiday' | 'semester' | 'exam' | 'out';
 
@@ -61,6 +61,9 @@ export interface Block {
   moved?: boolean;
   /** 독서실 교시 */
   period?: string;
+  /** 영어 숙제: 앞 수업이 끝난 뒤(after)부터 다음 수업(by) 전까지 */
+  after?: number;
+  by?: number;
 }
 
 interface Tpl {
@@ -178,10 +181,78 @@ export interface BlockOpts {
   must?: string[];
 }
 
+// ───── 영어 수업(정규 코칭 + 보강)과 숙제 위치 ─────
+const regular = (d: ISODate) => templateFor(d).find((b) => b.kind === 'coach');
+export const hasRegular = (d: ISODate) => !!regular(d);
+export const regularStart = (d: ISODate): number | null => { const r = regular(d); return r ? hmToMin(r.seg as string) : null; };
+const bare = ({ seg: _s, ...b }: Tpl) => { void _s; return b; };
+
+/** 그날 영어 수업. 결강이면 정규 코칭을 빼고, 보강과 겹치면 보강으로 바꾼다 */
+export function lessonsOn(d: ISODate, events?: CalEvent[]): Block[] {
+  const evs = eventsOn(events, d).filter((e) => e.lesson);
+  const out: Block[] = evs.filter((e) => e.lesson === 'extra' && e.start && e.end).map((e) => {
+    const start = hmToMin(e.start!), end = hmToMin(e.end!);
+    return { key: `coach-${e.id}`, label: '영어 보강', ...(e.note ? { sub: e.note } : {}), subject: 'eng', kind: 'coach', minutes: end - start, start, end };
+  });
+  const r = regular(d);
+  if (r && !evs.some((e) => e.lesson === 'cancel')) {
+    const start = hmToMin(r.seg as string), end = start + r.minutes;
+    if (!out.some((b) => b.start < end && b.end > start)) out.push({ ...bare(r), start, end });
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/**
+ * 영어 숙제를 둘 곳. 보통은 수업 전날, 어제도 수업이었으면 오늘 수업 전, 하루에 두 번이면 두 수업 사이.
+ * 전날·당일·다음 날에 보강·결강이 없으면 null(요일 기본 시간표대로).
+ */
+export function homeworkPlan(d: ISODate, events?: CalEvent[]): { after?: number; by?: number }[] | null {
+  const near = [-1, 0, 1].map((n) => addDays(d, n));
+  if (!near.some((x) => eventsOn(events, x).some((e) => e.lesson))) return null;
+  const [prev, now, next] = near.map((x) => lessonsOn(x, events));
+  const out: { after?: number; by?: number }[] = [];
+  now.forEach((l, i) => { if (i) out.push({ after: now[i - 1].end, by: l.start }); else if (prev.length) out.push({ by: l.start }); });
+  if (!now.length && next.length) out.push({});
+  return out;
+}
+export const hasHomework = (d: ISODate, events?: CalEvent[]) => homeworkPlan(d, events)?.length ?? (templateFor(d).some((b) => b.key === 'enghw') ? 1 : 0);
+
+type Hw = { after?: number; by?: number };
+const hwBlock = (w: Hw, i: number, minutes: number) => ({
+  key: i ? `enghw${i + 1}` : 'enghw', label: '영어 숙제', subject: 'eng' as SubjectId, kind: 'task' as BlockKind, minutes,
+  sub: w.by == null ? '내일 수업 대비' : `오늘 ${minToHM(w.by)} 수업 전까지`, ...w,
+});
+/** 시각이 묶인 숙제를 빈 교시에 놓는다. 수업 사이는 앞 수업 바로 뒤부터, 아니면 수업 직전 교시 */
+export function placeHomework<T extends Omit<Block, 'start' | 'end'>>(b: T, slots: Slot[], first: number): (T & { start: number; end: number; period?: string }) | null {
+  const cand = slots.map((s) => ({ ...s, start: Math.max(s.start === first && b.after == null ? s.start + 30 : s.start, b.after ?? 0), end: Math.min(s.end, b.by ?? 1440) })).filter((s) => s.end - s.start >= 30);
+  const ok = cand.filter((s) => s.end - s.start >= Math.min(b.minutes, 80));
+  const s = b.after != null ? ok[0] : ok.at(-1);
+  const pick = s ?? cand.sort((x, y) => y.end - y.start - (x.end - x.start))[0];
+  if (!pick) return null;
+  const cap = pick.end - pick.start, minutes = cap - b.minutes < 25 ? cap : b.minutes;
+  return { ...b, minutes, start: pick.start, end: pick.start + minutes, ...(pick.name ? { period: pick.name } : {}) };
+}
+
 export function dayBlocks(d: ISODate, settings: Settings, moves?: Record<string, number>, events?: CalEvent[], opts?: BlockOpts): Block[] {
-  const busy = busyRanges(events, d);
-  if (isListDay(d)) return listDay(d, settings, busy);
-  if (isHallDay(d, settings)) return hallDay(d, settings, moves, busy, opts);
+  const busy = busyRanges(events, d).filter((r) => !r.ev.lesson), hw = homeworkPlan(d, events), lessons = lessonsOn(d, events);
+  if (isListDay(d)) return listDay(d, settings, busy, lessons, hw);
+  if (isHallDay(d, settings)) return hallDay(d, settings, moves, busy, lessons, hw, opts);
+  return hw ? withLessons(plainDay(d, settings, moves, busy, opts), lessons, hw) : plainDay(d, settings, moves, busy, opts);
+}
+
+/** 독서실에 안 가는 날: 수업·숙제를 제자리에 끼우고 겹친 공부는 뺀다 */
+function withLessons(blocks: Block[], lessons: Block[], hw: Hw[]): Block[] {
+  let out = [...blocks.filter((b) => b.kind !== 'coach' && b.key !== 'enghw' && !lessons.some((l) => b.start < l.end && b.end > l.start)), ...lessons];
+  hw.forEach((w, i) => {
+    const wall = out.filter((b) => b.kind === 'coach' || b.kind === 'event' || b.kind === 'meal');
+    const slots = openSlots([{ name: '', start: w.after ?? 600, end: w.by ?? 1320 }], wall);
+    const b = placeHomework(hwBlock(w, i, 90), slots, -1);
+    if (b) out = [...out.filter((x) => wall.includes(x) || !(x.start < b.end && x.end > b.start)), b];
+  });
+  return out.sort((a, b) => a.start - b.start);
+}
+
+function plainDay(d: ISODate, settings: Settings, moves: Record<string, number> | undefined, busy: Busy, opts?: BlockOpts): Block[] {
   const flow = isFullDay(dayType(d)) ? busy.filter((r) => r.ev.flow) : [];
   const blocks = baseBlocks(d, settings, moves, opts, flow);
   if (!busy.length) return blocks;
@@ -197,15 +268,18 @@ const evBlocks = (busy: Busy): Block[] => busy.map((r, i) => ({
 }));
 
 /** 할 일 목록만 있는 날. 시각은 순서를 정하는 데만 쓰고 화면에는 안 보인다(코칭 제외) */
-function listDay(d: ISODate, settings: Settings, busy: Busy): Block[] {
+function listDay(d: ISODate, settings: Settings, busy: Busy, lessons: Block[], hw: Hw[] | null): Block[] {
   if (busy.some((r) => r.end - r.start >= 1440)) return evBlocks(busy);
-  const blocks = layout(d, settings, undefined, undefined, [], 0).filter((b) => b.kind !== 'meal');
+  const blocks = layout(d, settings, undefined, undefined, [], 0).filter((b) => b.kind !== 'meal' && b.kind !== 'coach' && !(hw && b.key === 'enghw'));
+  if (!blocks.some((b) => b.key === 'vocab')) blocks.push({ key: 'vocab', label: '영어 단어', sub: '매일 시험', subject: 'eng', kind: 'task', minutes: 45, start: 480, end: 525 });
+  blocks.push(...lessons);
+  (hw ?? []).forEach((w, i) => { const start = w.after ?? (w.by != null ? Math.max(481, w.by - 1) : 900); blocks.push({ ...hwBlock(w, i, 90), start, end: start + 90 }); });
   if (dayType(d) === 'sun') blocks.push({ key: 'fill0', label: SUN_FILL[0].label, sub: SUN_FILL[0].sub, subject: SUN_FILL[0].subject, kind: 'task', minutes: 90, start: 1320, end: 1410 });
   return [...blocks, ...evBlocks(busy)].sort((a, b) => a.start - b.start);
 }
 
 /** 줄일 수 있는 최소 시간(분) */
-const HALL_MIN: Record<string, number> = { vocab: 25, enghw: 60, mathwb: 45, kor: 45, sci: 75, soc: 45, runner: 40, review: 20 };
+const HALL_MIN: Record<string, number> = { vocab: 25, enghw: 50, enghw2: 50, mathwb: 45, kor: 45, sci: 75, soc: 45, runner: 40, review: 20 };
 export const hallItem = (b: Omit<Block, 'start' | 'end'>, min?: number): HallItem => {
   const { minutes, ...x } = b;
   return { ...x, want: minutes, min: Math.min(minutes, min ?? HALL_MIN[b.key.split('~')[0]] ?? minutes) };
@@ -220,20 +294,37 @@ export function hallSlots(d: ISODate, settings: Settings, busy: Busy) {
   return openSlots(PERIODS.filter((p) => p.start >= from && p.end > p.start && p.end <= endOf(settings)), busy);
 }
 
-function hallDay(d: ISODate, settings: Settings, moves: Record<string, number> | undefined, busy: Busy, opts?: BlockOpts): Block[] {
+function hallDay(d: ISODate, settings: Settings, moves: Record<string, number> | undefined, busy: Busy, lessons: Block[], hw: Hw[] | null, opts?: BlockOpts): Block[] {
   const full = isFullDay(dayType(d)), out = busy.some((r) => r.ev.flow);
-  let tpl = full && out ? vacationTemplate(weekday(d), false, true) : templateFor(d, !opts?.noWorkbook);
+  let tpl = (full && out ? vacationTemplate(weekday(d), false, true) : templateFor(d, !opts?.noWorkbook)).filter((b) => b.kind !== 'coach' && !(hw && b.key === 'enghw'));
   // 오후만 쓰는 날 영어 숙제가 있으면 여유가 가장 많은 사회를 쉰다
-  if (full && out && tpl.some((b) => b.key === 'enghw')) tpl = tpl.filter((b) => b.key !== 'soc' || opts?.must?.includes('soc'));
+  if (full && out && (hw?.length || tpl.some((b) => b.key === 'enghw'))) tpl = tpl.filter((b) => b.key !== 'soc' || opts?.must?.includes('soc'));
   const fixed: Block[] = evBlocks(busy), items: HallItem[] = [];
+  for (const l of lessons) {
+    const mv = moves?.[l.key];
+    if (typeof mv === 'number') fixed.push({ ...l, start: mv, end: mv + l.minutes, moved: true });
+    else if (l.key !== 'coach' || !busy.some((r) => l.start < r.end && l.end > r.start)) fixed.push(l);
+  }
   const clash = (a: number, e: number) => busy.some((r) => a < r.end && e > r.start);
   if (full) for (const m of HALL_MEALS) {
     // 학교 일정이 점심에 걸치면 끝난 뒤부터
     const mv = moves?.[m.key];
     const start = typeof mv === 'number' ? mv : Math.max(m.start, ...busy.filter((r) => r.start < m.end && r.end > m.start).map((r) => r.end));
     const end = typeof mv === 'number' ? mv + m.end - m.start : m.end;
-    if (end - start >= 20) fixed.push({ key: m.key, label: m.label, subject: null, kind: 'meal', minutes: end - start, start, end, ...(typeof mv === 'number' ? { moved: true } : {}) });
+    // 보강이 식사에 걸치면 남는 쪽 중 긴 쪽
+    const part = typeof mv === 'number' ? [{ start, end }] : openSlots([{ name: '', start, end }], fixed.filter((b) => b.kind === 'coach')).sort((a, b) => b.end - b.start - (a.end - a.start));
+    const at = part[0];
+    if (at && at.end - at.start >= 20) fixed.push({ key: m.key, label: m.label, subject: null, kind: 'meal', minutes: at.end - at.start, start: at.start, end: at.end, ...(typeof mv === 'number' ? { moved: true } : {}) });
   }
+  (hw ?? []).forEach((w, i) => {
+    const b = hwBlock(w, i, full ? 90 : 60), mv = moves?.[b.key];
+    if (typeof mv === 'number') { fixed.push({ ...b, start: mv, end: mv + b.minutes, moved: true }); return; }
+    if (w.by == null) { items.push(hallItem(b)); return; }
+    const all = hallSlots(d, settings, busy), open = openSlots(all, fixed);
+    // 교시 안에 자리가 없으면 두 수업 사이 아무 빈 시간이라도
+    const at = placeHomework(b, open, open[0]?.start ?? -1) ?? placeHomework(b, openSlots([{ name: '', start: w.after ?? 480, end: w.by }], fixed), -1);
+    if (at) fixed.push(at);
+  });
   for (const { seg, ...b } of tpl) {
     let minutes = b.minutes, min: number | undefined = full ? undefined : Math.round(b.minutes * 0.8);
     if (full && b.track === 'math' && opts?.mathMinutes) minutes = Math.max(30, opts.mathMinutes);
@@ -242,9 +333,7 @@ function hallDay(d: ISODate, settings: Settings, moves: Record<string, number> |
     if (at == null) items.push(hallItem({ ...b, minutes }, min));
     else if (typeof mv === 'number' || !clash(at, at + minutes)) fixed.push({ ...b, minutes, start: at, end: at + minutes, ...(typeof mv === 'number' ? { moved: true } : {}) });
   }
-  // 코칭 있는 날은 밤 10시 뒤에 진도를 두지 않는다
-  const coach = fixed.find((b) => b.key === 'coach');
-  const slots = openSlots(hallSlots(d, settings, busy), fixed).filter((s) => !coach || s.start < coach.start);
+  const slots = openSlots(hallSlots(d, settings, busy), fixed);
   // 매일 시험·숙제와 그날 강이 있는 칸은 빼지 않고 줄인다
   const must = new Set(['vocab', 'enghw', ...(opts?.must ?? [])]);
   let queue = items, laid = packHall(queue, slots);
@@ -263,6 +352,9 @@ export function hallFill(d: ISODate, settings: Settings, busy: Busy, blocks: Blo
   const rest = FILL.filter((f) => !fills.some((b) => b.label === f.label));
   let i = 1 + Math.max(-1, ...fills.map((b) => Number(b.key.slice(4))));
   const past = from ? [{ start: 0, end: from }] : [];
+  // 영어 숙제 시간이 짧게 잡힌 날은 남는 시간을 숙제에 먼저 쓴다
+  const hw = blocks.find((b) => b.key === 'enghw' && b.by == null);
+  if (hw && hw.minutes < 80 && isFullDay(dayType(d)) && !fills.some((b) => b.label === hw.label)) rest.unshift({ label: hw.label, sub: '나눠서 하기', subject: 'eng', max: 90 - hw.minutes });
   for (const s of openSlots(hallSlots(d, settings, busy), [...blocks, ...past])) {
     for (let at = s.start; s.end - at >= 15;) {
       const roomLeft = s.end - at;

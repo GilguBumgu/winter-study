@@ -80,6 +80,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['sunday-note-1230', [], []],
   ['hall-0102', [], []],
   ['hall-0102b', [], []],
+  ['vocab-first-0102', [], []],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -153,7 +154,8 @@ function migrate(s: AppState): AppState {
       for (const d of Object.keys(s.blockMoves)) if (d >= HALL_FROM) delete s.blockMoves[d];
       for (const e of AFTERSCHOOL) if (!s.events.some((x) => x.id === e.id)) s.events.push({ ...e });
       rebase = true;
-    } else onlyHall = false;
+    } else if (id === 'vocab-first-0102') rebase = true;
+    else onlyHall = false;
     if (id === 'origin-first-1229' || id === 'crossout-weekly-1230') rebase = true;
     if (id === 'audit-1230') {
       for (const t of s.todos) { const x = TODOS.find((y) => y.id === t.id); if (x && t.detail && /(요|니다)\./.test(t.detail)) t.detail = x.detail; }

@@ -4,7 +4,7 @@ import { HALL_MEALS, PERIODS } from '../lib/hall';
 import { buildDay } from '../lib/day';
 import { applySleep } from '../lib/sleep';
 import { expectedFinish, rebuildPlan } from '../lib/planner';
-import { isHallDay, isListDay } from '../lib/schedule';
+import { dayType, isFullDay, isHallDay, isListDay } from '../lib/schedule';
 import { eachDay, fromISO, weekday } from '../lib/date';
 import type { AppState } from '../types';
 
@@ -37,7 +37,8 @@ describe('독서실 시간표(1/2부터)', () => {
       for (let i = 1; i < bs.length; i++) expect(bs[i].start, `${d} ${bs[i].label}`).toBeGreaterThanOrEqual(bs[i - 1].end);
       expect(new Set(bs.map((b) => b.key)).size, d).toBe(bs.length);
       for (const b of bs) if (b.kind === 'track' || b.kind === 'task') expect(slotOf(b.start, b.end), `${d} ${b.label} ${b.start}-${b.end}`).toBe(true);
-      expect(bs.some((b) => b.key === 'vocab'), d).toBe(true);
+      expect(bs.find((b) => b.kind === 'track' || b.kind === 'task')!.key, `${d} 단어부터`).toBe('vocab');
+      if (isFullDay(dayType(d))) expect(bs.some((b) => b.key.startsWith('vocab') && b.split), `${d} 쪼개짐`).toBe(false);
       if ([1, 3, 6].includes(weekday(d))) expect(bs.some((b) => b.key === 'enghw'), d).toBe(true);
       for (const b of bs) for (const l of b.lectures) expect(by.get(l.courseId)!.track!.slice(0, 3), `${d} ${b.label} ${l.courseId}`).toBe(b.track!.slice(0, 3));
       for (const [c, ns] of Object.entries(s.plan.days[d] ?? {})) for (const x of ns) expect(bs.some((b) => b.lectures.some((l) => l.courseId === c && l.n === x)), `${d} ${c}#${x}`).toBe(true);
@@ -51,7 +52,8 @@ describe('독서실 시간표(1/2부터)', () => {
     for (const d of eachDay('2027-01-04', '2027-01-08')) {
       const bs = buildDay(s, d);
       expect(bs.map((b) => b.label).slice(0, 2)).toEqual(['방과후 배구', '점심']);
-      expect(bs[2], d).toMatchObject({ key: 'math1', start: HALL_MEALS[0].end });
+      expect(bs[2], d).toMatchObject({ key: 'vocab', start: HALL_MEALS[0].end });
+      expect(bs[3], d).toMatchObject({ key: 'math1' });
     }
     expect(buildDay(s, '2027-01-11')[0].start).toBe(480);
   });
@@ -62,6 +64,7 @@ describe('독서실 시간표(1/2부터)', () => {
       const bs = buildDay(s, d);
       expect(isListDay(d)).toBe(true);
       expect(bs.some((b) => b.kind === 'meal' || b.label === '단어 다시 보기'), d).toBe(false);
+      expect(bs[0].key, d).toBe('vocab');
       expect(bs.some((b) => b.kind === 'catchup'), d).toBe(Object.keys(s.plan.days[d] ?? {}).length > 0);
     }
   });

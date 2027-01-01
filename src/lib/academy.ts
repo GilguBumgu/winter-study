@@ -25,7 +25,13 @@ export interface Assignment {
 }
 export interface WordTask { text?: string; passed?: boolean; retry?: number; off?: boolean }
 export interface Reg { cls?: string; days?: string; time?: string; kind?: string; start?: string | null; end?: string | null; words?: WordTask[] }
-export interface Portal { name?: string; org?: string; assignments?: Assignment[]; regs?: Reg[] }
+/** 시간표에 따로 잡힌 수업: extra·normal = 보강, cancel = 결강. at이 없으면 frame[day][slot]의 시각 */
+export interface ExtraLesson { d?: string; day?: string; slot?: number; at?: string | null; dur?: number | null; k?: string; cls?: string; title?: string }
+export interface Portal {
+  name?: string; org?: string; assignments?: Assignment[]; regs?: Reg[]; extras?: ExtraLesson[];
+  frame?: Record<string, { name?: string; time?: string }[]> | null;
+  events?: { start?: string; end?: string | null; title?: string; kind?: string }[];
+}
 
 interface Snapshot {
   connected: boolean;

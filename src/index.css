@@ -170,6 +170,7 @@ button { cursor: pointer; }
 /* ───── 카드 · 섹션 ───── */
 .card { background: var(--canvas); border: 1px solid var(--hair); border-radius: var(--r-lg); padding: 24px; }
 .card.flush { padding: 0; overflow: hidden; }
+.card.flush.table-wrap { overflow-x: auto; }
 .section { display: flex; flex-direction: column; gap: 12px; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .row { display: flex; align-items: center; gap: 12px; }
@@ -623,6 +624,8 @@ textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; 
 .grade-head { padding: 14px 20px; }
 .grade-row { appearance: none; font: inherit; color: var(--ink); background: none; border: 0; border-top: 1px solid var(--hair); width: 100%; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 20px; }
 .grade-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 16px 12px; padding: 14px 20px 18px; border-top: 1px solid var(--hair); }
+.mock-grid > div { min-width: 0; }
 .grade-val { min-width: 76px; text-align: right; }
 @media (hover: hover) { .grade-row:hover { background: var(--hover); } }
 .mock-row { display: grid; grid-template-columns: 60px repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }

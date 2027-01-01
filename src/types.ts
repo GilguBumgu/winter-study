@@ -202,8 +202,10 @@ export interface CalEvent {
   flow?: boolean;
   /** 여러 날 반복되는 일정 묶음 이름 */
   series?: string;
-  source?: 'apple' | 'manual' | 'claude';
+  source?: 'apple' | 'manual' | 'claude' | 'academy';
   note?: string;
+  /** 영어 학원 시간표에서 온 것: 보강 / 정규 수업이 없는 날 */
+  lesson?: 'extra' | 'cancel';
 }
 
 /** 외부(캘린더 AI·Claude)에서 들어온 소식(배송·입고·선생님 공지 등) */
@@ -252,6 +254,8 @@ export interface AppState {
   markFiles?: Record<string, MarkFile>;
   /** 교재마다 채점을 시작할 묶음(그 앞은 이미 채점한 것으로 봄) */
   markFrom?: Record<string, string>;
+  /** 영어 시간표(보강)를 마지막으로 반영한 자료의 시각 */
+  lessonsAt?: number;
   /** 잠 기록 */
   sleeps?: SleepLog[];
   /** 잠 때문에 다시 짠 그날 시간표(있으면 요일 기본 시간표 대신) */

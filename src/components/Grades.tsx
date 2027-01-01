@@ -68,22 +68,24 @@ export function GradesSection() {
       {tab === 'mock' && (mocks.length === 0
         ? <div className="card"><p className="muted small">모의고사 없음</p></div>
         : (
-          <div className="card flush table-wrap">
-            <table className="table">
-              <thead><tr><th>시험</th>{MOCK_SUBJECTS.map((s) => <th key={s.id} className="r">{s.label}</th>)}</tr></thead>
-              <tbody>
-                {mocks.map((m) => (
-                  <tr key={m.id}>
-                    <td style={{ whiteSpace: 'nowrap' }}><button className="link-btn small" onClick={() => setMock(m)} aria-label={`${m.name} 수정`}>{m.name}</button><span className="tiny muted num"> {m.date.slice(2, 4)}년 {fmtMD(m.date)}</span></td>
-                    {MOCK_SUBJECTS.map((s) => {
-                      const v = m.scores[s.id];
-                      return <td key={s.id} className="r num" style={{ whiteSpace: 'nowrap' }}>{v?.grade != null ? <span className="strong">{v.grade}등급</span> : v ? '' : <span className="muted">–</span>}{v?.raw != null && <span className="small muted"> {v.raw}점</span>}{v?.pct != null && <span className="small muted"> · 백 {Math.round(v.pct)}</span>}</td>;
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>{mocks.map((m) => (
+            <div key={m.id} className="card flush" aria-label={m.name}>
+              <div className="row grade-head"><span className="strong">{m.name}</span><span className="small muted num">{m.date.slice(2, 4)}년 {fmtMD(m.date)}</span><span className="spacer" /><button className="link-btn small" onClick={() => setMock(m)} aria-label={`${m.name} 수정`}>수정</button></div>
+              <div className="mock-grid">
+                {MOCK_SUBJECTS.map((s) => {
+                  const v = m.scores[s.id];
+                  const sub = [v?.raw != null ? `${v.raw}점` : '', v?.pct != null ? `백분위 ${Math.round(v.pct)}` : ''].filter(Boolean).join(' · ');
+                  return (
+                    <div key={s.id}>
+                      <p className="small muted">{s.label}</p>
+                      <p className="strong num">{v?.grade != null ? `${v.grade}등급` : '–'}</p>
+                      {sub && <p className="small muted num">{sub}</p>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}</>
         ))}
 
       {edit && <GradeSheet grade={edit === 'new' ? null : edit} lastTerm={grades[grades.length - 1]?.term ?? '1-1'} onClose={() => setEdit(null)} />}

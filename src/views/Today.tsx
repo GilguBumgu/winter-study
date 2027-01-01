@@ -27,7 +27,7 @@ export default function Today({ go }: { go: (r: string) => void }) {
   const now = useNow(true, 1000, timerAnchor(state));
   const blocks = useMemo(() => buildDay(state, today), [state, today]);
   // 학원 과제는 영어 숙제 → 영어 코칭 블록에 표시. 둘 다 없는 날은 시간표 아래 따로(단어 블록에는 단어만)
-  const hwHost = ['enghw', 'coach'].find((k) => blocks.some((b) => b.key === k));
+  const hwHost = (blocks.find((b) => b.key.startsWith('enghw')) ?? blocks.find((b) => b.kind === 'coach'))?.key;
   const nowMin = new Date(now).getHours() * 60 + new Date(now).getMinutes();
   const list = isListDay(today); // 일요일·휴일은 시각 없이 체크만
   const current = blocks.find((b) => b.kind !== 'meal' && (!list || b.kind === 'coach' || b.kind === 'event') && nowMin >= b.start && nowMin < b.end);

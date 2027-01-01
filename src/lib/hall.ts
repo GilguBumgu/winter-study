@@ -28,12 +28,16 @@ export function openSlots(slots: Slot[], taken: { start: number; end: number }[]
 export const partKey = (key: string, n: number) => (n ? `${key.split('~')[0]}~${Number(key.split('~')[1] ?? 1) + n}` : key);
 
 const cache = new Map<string, Block[] | null>();
-/** 전부 들어가면 블록 목록, 안 들어가면 null. 수학은 한 교시에 다 들어가면 그 교시에, 아니면 맨 앞에서 끝날 때까지 이어서, 나머지는 한 교시 안에 통째로 */
+/** 전부 들어가면 블록 목록, 안 들어가면 null. 단어가 맨 처음. 수학은 한 교시에 다 들어가면 그 교시에, 아니면 맨 앞에서 끝날 때까지 이어서, 나머지는 한 교시 안에 통째로 */
 export function packHall(items: HallItem[], slots: Slot[]): Block[] | null {
   const id = JSON.stringify([items, slots]);
   const hit = cache.get(id);
   if (hit !== undefined) return hit && hit.map((b) => ({ ...b }));
-  const res = pack(items, slots);
+  // 자리가 모자라면 단어 시간부터 조금씩 줄여 본다
+  const v = items.find((x) => x.key === 'vocab');
+  const lens = v ? [...new Set([v.want, Math.max(v.min, Math.min(v.want, 35)), v.min])] : [0];
+  let res: Block[] | null = null;
+  for (const m of lens) if ((res = pack(items.map((x) => (x === v ? { ...x, want: m } : x)), slots))) break;
   if (cache.size > 400) cache.clear();
   cache.set(id, res);
   return res && res.map((b) => ({ ...b }));
@@ -47,7 +51,10 @@ function pack(items: HallItem[], slots: Slot[]): Block[] | null {
     out.push({ ...b, key, minutes, start: s.at, end: s.at + minutes, period: s.name });
     s.at += minutes;
   };
-  const math = items.filter((x) => x.track === 'math'), rest = items.filter((x) => x.track !== 'math');
+  // 공부 시작은 항상 영어 단어
+  const first = items.find((x) => x.key === 'vocab');
+  if (first) { if (!free[0] || free[0].end - free[0].at < first.want) return null; put(first, free[0], first.want); }
+  const math = items.filter((x) => x.track === 'math'), rest = items.filter((x) => x.track !== 'math' && x !== first);
   for (const it of math) {
     let left = it.want, n = 0;
     const whole = free.find((s) => s.end - s.at >= it.want);

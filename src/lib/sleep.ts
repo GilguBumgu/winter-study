@@ -2,7 +2,7 @@
 import { addDays, fromISO, hmToMin, weekday, type ISODate } from './date';
 import { buildDay, type DayBlock, type LecItem } from './day';
 import { doneSet, expectedFinish, rebuildPlan } from './planner';
-import { fillEvening, hallFill, hallItem, hallSlots, isHallDay, type Block } from './schedule';
+import { fillEvening, hallFill, hallItem, hallSlots, isHallDay, placeHomework, type Block } from './schedule';
 import { openSlots, packHall } from './hall';
 import { busyRanges } from './events';
 import { pauseTimer } from './actions';
@@ -28,7 +28,7 @@ export function rangeBack(minutes: number, wake: string): { start: number; end: 
 export const minuteNow = (day: ISODate, now: number) => Math.floor((now - fromISO(day).getTime()) / 60000);
 
 /** 자리가 모자랄 때 남기는 순서(작을수록 먼저). 매일 시험·숙제 → 수학 → 과학 → 국어 → 사회 → 워크북. 완강까지 여유가 가장 많은 사회부터 미룬다 */
-const KEEP: Record<string, number> = { vocab: 0, enghw: 0, math1: 1, sci: 2, catchup: 2, kor: 3, soc: 4, mathwb: 5, review: 8 };
+const KEEP: Record<string, number> = { vocab: 0, enghw: 0, enghw2: 0, math1: 1, sci: 2, catchup: 2, kor: 3, soc: 4, mathwb: 5, review: 8 };
 /** 어제 밀린 과목(prev)은 수학 바로 다음으로 올려 이틀 연속 밀리지 않게 한다 */
 const keep = (b: Block, prev: Set<string>) => {
   const k = KEEP[b.key.split('~')[0]] ?? (b.key.startsWith('note') ? 3 : 6);
@@ -36,7 +36,7 @@ const keep = (b: Block, prev: Set<string>) => {
 };
 const TRACKS = ['sci', 'kor', 'soc', 'mathwb'];
 /** 다시 넣을 곳이 없어 할 일로 남기는 것 */
-const asTodo = (k: string) => k.includes('~') || k === 'vocab' || k === 'enghw' || k === 'runner' || k.startsWith('note');
+const asTodo = (k: string) => k.includes('~') || k === 'vocab' || k.startsWith('enghw') || k === 'runner' || k.startsWith('note');
 const isFill = (b: Block) => b.key.startsWith('fill');
 
 export interface SleepDraft {
@@ -133,11 +133,20 @@ export function applySleep(d: AppState, day: ISODate, range: { start: number; en
   };
   const out: Block[] = [];
   const hall = isHallDay(day, d.settings), busy = busyRanges(d.events, day);
-  let laid: Block[] | null;
+  let laid: Block[] | null, hwLaid: Block[] = [];
   if (hall) {
     // 독서실: 깬 뒤 남은 교시 안에만 다시 넣는다. 식사는 정해진 시각 그대로, 자다가 놓쳤으면 깬 뒤 40분
     stay.push(...meals.map((m) => (m.start >= from ? m : { ...m, start: from, end: from + 40, minutes: 40 })));
-    const slots = openSlots(hallSlots(day, d.settings, busy), [...stay, { start: 0, end: from }]);
+    const open = () => openSlots(hallSlots(day, d.settings, busy), [...stay, { start: 0, end: from }]);
+    // 수업 전에 끝내야 하는 영어 숙제부터. 수업 전에 자리가 없으면 할 일로
+    const early: Block[] = [];
+    for (const b of queue.filter((x) => x.by != null)) {
+      queue.splice(queue.indexOf(b), 1);
+      const at = placeHomework(b, open(), -1);
+      if (at) { stay.push(at); early.push(at); } else out.push(b);
+    }
+    hwLaid = early;
+    const slots = open();
     // 나뉘어 있던 수학은 다시 하나로
     let q: Block[] = queue.filter((b) => !(b.key.includes('~') && queue.some((x) => x !== b && x.key === b.key.split('~')[0])))
       .map((b) => ({ ...b, minutes: queue.filter((x) => x === b || (!b.key.includes('~') && x.key.startsWith(`${b.key}~`))).reduce((s, x) => s + x.minutes, 0), period: undefined }));
@@ -150,7 +159,7 @@ export function applySleep(d: AppState, day: ISODate, range: { start: number; en
     }
     laid ??= [];
     // 뺀 것 중에 남은 자리에 들어가는 것은 다시 넣는다
-    for (const b of [...out].sort((x, y) => keep(x, prev) - keep(y, prev))) {
+    for (const b of out.filter((x) => x.by == null).sort((x, y) => keep(x, prev) - keep(y, prev))) {
       const more: Block[] = [...q, b].sort((x, y) => x.start - y.start), again = packHall(items(more), slots);
       if (again) { laid = again; q = more; out.splice(out.indexOf(b), 1); }
     }
@@ -192,7 +201,7 @@ export function applySleep(d: AppState, day: ISODate, range: { start: number; en
   const plan = d.plan.days[day];
   for (const it of gone) { plan[it.courseId] = plan[it.courseId].filter((n) => n !== it.n); if (!plan[it.courseId].length) delete plan[it.courseId]; }
   const tmr = addDays(day, 1), sunday = addDays(day, 7 - weekday(day));
-  const todos = out.filter((b) => asTodo(b.key)).map((b) => ({ label: b.label, due: b.key === 'vocab' || b.key === 'enghw' ? tmr : sunday, key: b.key }));
+  const todos = out.filter((b) => asTodo(b.key)).map((b) => ({ label: b.label, due: b.key === 'vocab' || b.key.startsWith('enghw') ? tmr : sunday, key: b.key }));
   for (const t of todos) d.todos.push({ id: `${id}-${t.key}`, text: `${t.label} 못 한 것`, due: t.due, done: false });
 
   (d.dayFix ??= {})[day] = blocks;
@@ -211,7 +220,7 @@ export function applySleep(d: AppState, day: ISODate, range: { start: number; en
   const fills = (bs: Block[]) => bs.filter((b) => isFill(b)).reduce((s, b) => s + b.minutes, 0);
   const was = new Map(old.map((b) => [b.key, b.start]));
   return {
-    shifted: laid.filter((b) => was.has(b.key) && was.get(b.key) !== b.start).sort((x, y) => x.start - y.start).map((b) => ({ label: b.label, from: was.get(b.key)!, to: b.start, minutes: b.minutes })),
+    shifted: [...laid, ...hwLaid].filter((b) => was.has(b.key) && was.get(b.key) !== b.start).sort((x, y) => x.start - y.start).map((b) => ({ label: b.label, from: was.get(b.key)!, to: b.start, minutes: b.minutes })),
     moved: gone.map((it) => ({ ...it, to: firstDay(it) })),
     todos: todos.map(({ label, due }) => ({ label, due })),
     missed, lessReview: Math.max(0, fills(old) - fills(blocks)), timerStopped,

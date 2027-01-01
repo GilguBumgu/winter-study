@@ -1,5 +1,5 @@
 // 하루 블록에 '오늘 할 강의 번호'를 붙이는 계산
-import { mathMinutesFor } from './planner';
+import { mathMinutesFor, mustKeys, originMinutes } from './planner';
 import { dayBlocks, isListDay, splitLectures, type Block } from './schedule';
 import type { AppState, Course } from '../types';
 import type { ISODate } from './date';
@@ -32,16 +32,6 @@ function fallbackText(state: AppState, b: Block): string | undefined {
   return undefined;
 }
 
-/** 강 길이를 아는 국어 강의(Origin)의 그날 분량(분, 배속 반영) */
-function originMinutes(state: AppState, plan: Record<string, number[]>): number | undefined {
-  let m = 0;
-  for (const [cid, ns] of Object.entries(plan)) {
-    const c = state.courses.find((x) => x.id === cid);
-    if (c?.bothUntil && c.lecMinutes) for (const n of ns) m += (c.lecMinutes[n - 1] ?? 0) / (state.settings.speed || 1);
-  }
-  return m ? Math.ceil(m / 5) * 5 : undefined;
-}
-
 /** 그날까지 워크북(실모 포함)을 하나도 시작하지 않는 날 */
 function beforeWorkbook(state: AppState, date: ISODate): boolean {
   const ids = new Set(state.courses.filter((c) => c.track === 'mathwb').map((c) => c.id));
@@ -56,18 +46,12 @@ function fixedBlocks(state: AppState, date: ISODate, fix: Block[]): Block[] {
   const idOf = (k: string) => k.replace(/^ev-/, '').replace(/-\d+$/, '');
   const seen = new Set((state.sleeps ?? []).filter((l) => l.date === date).flatMap((l) => l.events ?? []));
   const added = evs.filter((r) => !seen.has(r.ev.id)).map((r): Block => ({ key: `ev-${r.ev.id}-9`, label: r.ev.title, sub: r.ev.calendar ? `내 일정 · ${r.ev.calendar}` : '내 일정', subject: null, kind: 'event', minutes: r.end - r.start, start: r.start, end: r.end }));
+  const off = state.events.some((e) => e.lesson === 'cancel' && e.date === date), les = new Set(evs.map((r) => `coach-${r.ev.id}`));
   return [...fix
+    .filter((b) => b.kind !== 'coach' || (b.key === 'coach' ? !off : les.has(b.key)))
     .filter((b) => b.kind !== 'event' || b.key.startsWith('ev-sleep-') || has.has(idOf(b.key)))
     .map((b) => { const m = state.blockMoves[date]?.[b.key]; return typeof m === 'number' ? { ...b, start: m, end: m + b.minutes, moved: true } : b; })
     .filter((b) => b.kind === 'event' || !added.some((r) => b.start < r.end && b.end > r.start)), ...added].sort((x, y) => x.start - y.start);
-}
-
-/** 그날 강이 배정된 칸 */
-function mustKeys(state: AppState, plan: Record<string, number[]>): string[] {
-  return Object.keys(plan).filter((id) => plan[id].length).map((id) => {
-    const t = state.courses.find((c) => c.id === id)?.track;
-    return t === 'math' ? 'math1' : t?.startsWith('kor') ? 'kor' : t ?? '';
-  });
 }
 
 export function buildDay(state: AppState, date: ISODate): DayBlock[] {

@@ -41,7 +41,7 @@ export function applyInboxItem(d: AppState, it: InboxItem, today: ISODate): stri
       if (c.range && isDate(c.range.from) && isDate(c.range.to)) {
         const r = c.range;
         const before = d.events.length;
-        d.events = d.events.filter((e) => !(e.source !== 'manual' && e.date >= r.from && e.date <= r.to && (!r.calendar || e.calendar === r.calendar)));
+        d.events = d.events.filter((e) => !(e.source !== 'manual' && !e.lesson && e.date >= r.from && e.date <= r.to && (!r.calendar || e.calendar === r.calendar)));
         if (d.events.length !== before) touched.push(r.from);
       }
       let n = 0;

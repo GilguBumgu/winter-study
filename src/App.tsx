@@ -3,6 +3,7 @@ import { StoreProvider, useNow, useStore } from './store';
 import { Icon, type IconName } from './components/ui';
 import Today from './views/Today';
 import { InboxImport, SyncBadge } from './components/Sync';
+import { LessonSync } from './components/Academy';
 import { MARK_SUBJECTS, markSubject } from './lib/marksubject';
 import { LongSessionGuard, YtDock } from './components/Timer';
 
@@ -129,6 +130,7 @@ function Shell() {
         ))}
       </nav>
       <LongSessionGuard />
+      <LessonSync />
       <YtDock />
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </div>

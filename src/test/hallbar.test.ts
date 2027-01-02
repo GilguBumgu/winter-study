@@ -11,7 +11,7 @@ it('독서실 시간표대로 집중·쉬는·식사시간과 남은 시간', ()
   expect(at(12, 0)).toEqual([false, '점심시간', '집중시간', '1:20:00']);
   expect(at(16, 50)).toEqual([true, '집중시간', '저녁시간', '10:00']);
   expect(at(18, 19, 30)).toEqual([false, '저녁시간', '집중시간', '00:30']);
-  expect(at(21, 0)).toEqual([true, '집중시간', '자율학습', '1:00:00']);
-  expect(at(22, 0)).toEqual([false, '자율학습', '퇴실', '1:00:00']);
-  expect(at(23, 0)).toBeNull();
+  expect(at(21, 0)).toEqual([true, '집중시간', '퇴실', '1:00:00']);
+  expect(at(21, 59, 59)).toEqual([true, '집중시간', '퇴실', '00:01']);
+  expect(at(22, 0)).toBeNull();
 });

@@ -175,15 +175,14 @@ export function pourHall(items: HallItem[], slots: Slot[]): Block[] {
   return out;
 }
 
-/** 입실 07:00, 퇴실 23:00 */
-const OPEN = 420, CLOSE = 1380;
+/** 입실 07:00, 퇴실 22:00(6교시 끝) */
+const OPEN = 420, CLOSE = PERIODS[PERIODS.length - 1].end;
 export interface HallNow { focus: boolean; name: string; period?: string; next: string; left: number }
 /** 지금 독서실이 집중시간인지 쉬는·식사시간인지, 다음 시간까지 몇 초인지. sec = 그날 0시부터 지난 초 */
 export function hallNow(sec: number): HallNow | null {
   if (sec < OPEN * 60 || sec >= CLOSE * 60) return null;
-  const restAt = (m: number) => HALL_MEALS.find((x) => x.start === m)?.label.concat('시간') ?? (m === PERIODS[PERIODS.length - 1].end ? '자율학습' : '쉬는시간');
+  const restAt = (m: number) => HALL_MEALS.find((x) => x.start === m)?.label.concat('시간') ?? (m === CLOSE ? '퇴실' : '쉬는시간');
   const i = PERIODS.findIndex((p) => sec < p.end * 60);
-  if (i < 0) return { focus: false, name: '자율학습', next: '퇴실', left: CLOSE * 60 - sec };
   const p = PERIODS[i];
   if (sec >= p.start * 60) return { focus: true, name: '집중시간', period: p.name, next: restAt(p.end), left: p.end * 60 - sec };
   return { focus: false, name: i ? restAt(PERIODS[i - 1].end) : '입실시간', next: '집중시간', left: p.start * 60 - sec };

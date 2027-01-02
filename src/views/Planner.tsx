@@ -7,6 +7,7 @@ import { eventsOn, evTime } from '../lib/events';
 import { PERIOD, WEEKS } from '../data/seed';
 import { addDays, eachDay, fmtMD, fmtMDW, minToHM, type ISODate } from '../lib/date';
 import { DAY_TYPE_LABEL, dayType, isListDay } from '../lib/schedule';
+import { addTodayEvent, dropTodayEvent } from '../lib/sleep';
 import { baselineCounter, doneSet, expectedFinish, isCritical, isPlannable, overdueItems, rebuildPlan } from '../lib/planner';
 import { buildDay, groupByCourse } from '../lib/day';
 import type { AppState, CalEvent, Course } from '../types';
@@ -142,8 +143,16 @@ function EventSheet({ ev, onClose }: { ev?: CalEvent; onClose: () => void }) {
     if (!f.title.trim() || !f.date || badTime) return;
     update((d) => {
       const next = { title: f.title.trim(), start: f.start || undefined, end: f.end || undefined, calendar: f.calendar || undefined, busy: f.busy, flow: f.busy && f.flow && !!f.start };
-      if (ev) for (const x of d.events) { if (hit(x)) Object.assign(x, next, x.id === ev.id ? { date: f.date } : {}); }
-      else d.events.push({ id: `e${Date.now()}`, date: f.date, ...next, source: 'manual' });
+      if (ev && dropTodayEvent(d, ev.id, today)) {
+        const x: CalEvent = { ...ev, ...next, date: f.date };
+        if (f.date === today && !x.flow && addTodayEvent(d, x, today, Date.now())) return;
+        d.events.push(x);
+      } else if (ev) for (const x of d.events) { if (hit(x)) Object.assign(x, next, x.id === ev.id ? { date: f.date } : {}); }
+      else {
+        const x: CalEvent = { id: `e${Date.now()}`, date: f.date, ...next, source: 'manual' };
+        if (f.date === today && !x.flow && addTodayEvent(d, x, today, Date.now())) return;
+        d.events.push(x);
+      }
       replan(d, hadToday);
     });
     toast(ev ? '일정 수정 · 계획 재배치됨' : f.busy ? '일정 추가 · 계획 재배치됨' : '일정 추가됨');
@@ -151,7 +160,7 @@ function EventSheet({ ev, onClose }: { ev?: CalEvent; onClose: () => void }) {
   };
   const remove = () => {
     if (!window.confirm(all && mates > 1 ? `'${ev!.title}' 일정 ${mates}개 모두 삭제?` : `'${ev!.title}' 일정 삭제?`)) return;
-    update((d) => { d.events = d.events.filter((x) => !hit(x)); replan(d, hadToday); });
+    update((d) => { if (ev && dropTodayEvent(d, ev.id, today)) return; d.events = d.events.filter((x) => !hit(x)); replan(d, hadToday); });
     toast('일정 삭제 · 계획 재배치됨');
     onClose();
   };

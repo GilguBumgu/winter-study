@@ -94,10 +94,12 @@ describe('채점 순서', () => {
     const self = { ...g[2], items: [{ ...g[2].items[0], no: '9', kind: 'self' as const }] };
     expect(gradeGroup(self, { 9: '?' }, undefined, 't').wrong).toEqual(['9']);
   });
-  it('과학은 소단원마다 개념편 → 문제편', () => {
+  it('과학은 문제편만, 본책으로 정해 둔 시작 자리는 같은 차례 문제편으로', () => {
     const mk = (part: string, n: number): AnswerGroup => ({ id: `${part}-${n}`, part, title: '', sub: '', kind: 'set', items: [{ id: '', no: '1', kind: 'choice', ans: '1', segs: [] }] });
     const s = [mk('개념편', 1), mk('개념편', 2), mk('문제편', 1), mk('문제편', 2)];
-    expect(markQueue('jnb', s).map((x) => x.id)).toEqual(['개념편-1', '문제편-1', '개념편-2', '문제편-2']);
+    expect(markQueue('jnb', s).map((x) => x.id)).toEqual(['문제편-1', '문제편-2']);
+    expect(markPlan('jnb', s, {}, '개념편-2').now?.id).toBe('문제편-2');
+    expect(markPlan('jnb', s, {}, '문제편-2').next).toEqual([]);
   });
 });
 

@@ -10,7 +10,8 @@ const dateText = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? fmtMD(s) : s);
 export function SleepCard() {
   const { state, update, today, toast } = useStore();
   const [open, setOpen] = useState(false);
-  const logs = (state.sleeps ?? []).filter((l) => l.date === today);
+  const last = state.sleeps?.filter((l) => l.date === today).at(-1);
+  const logs = (state.sleeps ?? []).filter((l) => l.date === today && !l.ev);
   return (
     <div className="card row wrap" style={{ gap: 12 }} role="group" aria-label="잠 기록">
       <div style={{ flex: '1 1 130px', minWidth: 0 }}>
@@ -19,7 +20,7 @@ export function SleepCard() {
           ? <p className="small muted">잔 시간만큼 뒤로 밀고, 남는 건 다른 날로</p>
           : logs.map((l) => <p key={l.id} className="small muted num">{minToHM(l.start)}–{minToHM(l.end)} · {durText(l.end - l.start)}</p>)}
       </div>
-      {logs.at(-1)?.before && (
+      {last?.before && !last.ev && (
         <button className="btn quiet small" onClick={() => { update((d) => undoSleep(d, today)); toast('마지막 잠 기록 취소 · 시간표 되돌림'); }}>기록 취소</button>
       )}
       <button className="btn" onClick={() => setOpen(true)}><Icon name="moon" />잤음</button>
@@ -44,7 +45,7 @@ function SleepSheet({ onClose }: { onClose: () => void }) {
   const range = ready ? (mode === 'dur' ? rangeBack(len, wake) : rangeOf(from, wake)) : null;
   const error = !range ? null
     : range.end - range.start > 16 * 60 ? '16시간 넘음 · 시각 확인'
-      : (state.sleeps ?? []).some((l) => l.date === today && l.start < range.end && l.end > range.start) ? '이미 기록한 잠과 겹침' : null;
+      : (state.sleeps ?? []).some((l) => !l.ev && l.date === today && l.start < range.end && l.end > range.start) ? '이미 기록한 잠과 겹침' : null;
   const key = range && !error ? `${range.start}-${range.end}` : '';
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const view = useMemo(() => (key ? previewSleep(state, today, range!, now) : null), [key, state, today, now]);

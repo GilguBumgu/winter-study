@@ -277,6 +277,8 @@ export interface AppState {
 
 export interface SleepLog {
   id: string;
+  /** 잠이 아니라 새로 생긴 일정 때문에 다시 짠 기록(일정 id) */
+  ev?: string;
   /** 공부일 */
   date: ISODate;
   /** 그날 0시 기준 분. 전날 밤부터면 음수, 자정을 넘기면 1440 이상 */

@@ -260,11 +260,10 @@ export const targets = (g: AnswerGroup): Answer[] => {
   return sub.length ? sub : g.items;
 };
 
-/** 채점 순서. 킥오프: 단원마다 예제 밑 문제 → 단원 마무리(개념 Check 제외), 본책이 끝나면 워크북. 과학: 소단원마다 개념편 → 문제편 */
+/** 채점 순서. 킥오프: 단원마다 예제 밑 문제 → 단원 마무리(개념 Check 제외), 본책이 끝나면 워크북. 과학: 문제편만(본책 개념편은 채점 안 함) */
 export function markQueue(key: string, groups: AnswerGroup[]): AnswerGroup[] {
   if (key !== 'jnb') return groups.filter((g) => g.kind !== 'check' && g.kind !== 'again');
-  const a = groups.filter((g) => g.part === '개념편'), b = groups.filter((g) => g.part === '문제편');
-  return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i], b[i]]).flat().filter(Boolean);
+  return groups.filter((g) => g.part === '문제편');
 }
 
 /** 다 채점했거나 '다음으로' 넘긴 묶음 */
@@ -272,7 +271,10 @@ export const isMarked = (g: AnswerGroup, r: MarkRec | undefined) => !!r && (!!r.
 
 /** 지금 채점할 차례와 그 뒤, 이미 끝난 것 */
 export function markPlan(key: string, groups: AnswerGroup[], recs: Record<string, MarkRec> = {}, from = MARK_START[key]) {
-  const q = markQueue(key, groups), at = Math.max(0, q.findIndex((g) => g.id === from));
+  const q = markQueue(key, groups);
+  // 본책을 빼기 전에 본책으로 정해 둔 시작 자리는 같은 차례의 문제편으로
+  const book = key === 'jnb' ? groups.filter((g) => g.part === '개념편').findIndex((g) => g.id === from) : -1;
+  const at = Math.max(0, book >= 0 ? Math.min(book, q.length - 1) : q.findIndex((g) => g.id === from));
   const todo = q.filter((g, i) => i >= at && !isMarked(g, recs[g.id]));
   const done = q.filter((g) => !todo.includes(g));
   return { now: todo[0] as AnswerGroup | undefined, next: todo.slice(1), done };

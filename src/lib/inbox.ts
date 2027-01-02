@@ -2,6 +2,7 @@
 // 같은 항목을 두 기기가 동시에 처리해도 결과가 같도록(id 기준으로 덮어쓰기) 만든다.
 import { applyUpdate, diffUpdate, isProgressUpdate } from './progressUpdate';
 import { rebuildPlan } from './planner';
+import { addTodayEvent } from './sleep';
 import type { ISODate } from './date';
 import type { AppState, CalEvent, MarkFile, NewsItem } from '../types';
 
@@ -35,16 +36,17 @@ export function applyInboxItem(d: AppState, it: InboxItem, today: ISODate): stri
   if (!p || typeof p !== 'object') throw new Error('내용 없음');
   let summary = '';
   switch (it.type) {
+    case 'today': // 오늘 갑자기 생긴 일정(이 처리를 모르는 예전 버전은 반영하지 않게 이름을 나눔)
     case 'calendar': {
       const c = p as CalendarPayload;
-      const touched: ISODate[] = [];
+      const touched: ISODate[] = [], had = new Map(d.events.map((e) => [e.id, e]));
       if (c.range && isDate(c.range.from) && isDate(c.range.to)) {
         const r = c.range;
         const before = d.events.length;
         d.events = d.events.filter((e) => !(e.source !== 'manual' && !e.lesson && e.date >= r.from && e.date <= r.to && (!r.calendar || e.calendar === r.calendar)));
         if (d.events.length !== before) touched.push(r.from);
       }
-      let n = 0;
+      let n = 0, fixed = 0;
       for (const raw of c.events ?? []) {
         if (!raw || !raw.title || !isDate(raw.date)) continue;
         const ev: CalEvent = {
@@ -57,6 +59,8 @@ export function applyInboxItem(d: AppState, it: InboxItem, today: ISODate): stri
           busy: raw.busy !== false, source: 'apple',
           ...(raw.note ? { note: String(raw.note).slice(0, 200) } : {}),
         };
+        // 오늘 새로 생긴 일정은 지나간 칸을 건드리지 않고 겹친 것만 옮긴다
+        if (ev.date === today && !had.has(ev.id) && addTodayEvent(d, ev, today, Date.now())) { n++; fixed++; continue; }
         const i = d.events.findIndex((e) => e.id === ev.id);
         if (i >= 0) d.events[i] = ev; else d.events.push(ev);
         touched.push(ev.date); n++;
@@ -68,7 +72,7 @@ export function applyInboxItem(d: AppState, it: InboxItem, today: ISODate): stri
       }
       const future = touched.some((x) => x >= today);
       if (future) d.plan = rebuildPlan(d, today, today);
-      summary = `캘린더 일정 ${n}개 반영${del ? ` · ${del}개 삭제` : ''}${future ? ' · 겹친 공부는 다른 날로 다시 배치' : ''}`;
+      summary = `캘린더 일정 ${n}개 반영${del ? ` · ${del}개 삭제` : ''}${future || fixed ? ' · 겹친 공부는 다른 날로 다시 배치' : ''}`;
       break;
     }
     case 'news': {
@@ -120,7 +124,7 @@ export function applyInboxItem(d: AppState, it: InboxItem, today: ISODate): stri
       throw new Error(`알 수 없는 종류: ${it.type}`);
   }
   // 반영 기록을 '새 소식'에 남긴다
-  const kind: NewsItem['kind'] = it.type === 'calendar' ? 'calendar' : it.type === 'progress' ? 'progress' : 'note';
+  const kind: NewsItem['kind'] = it.type === 'calendar' || it.type === 'today' ? 'calendar' : it.type === 'progress' ? 'progress' : 'note';
   if (!d.news.some((x) => x.id === it.id)) d.news.push({ id: it.id, at: it.at ?? new Date().toISOString(), kind, title: summary, detail: it.from ? `보낸 곳: ${it.from}` : undefined });
   return summary;
 }

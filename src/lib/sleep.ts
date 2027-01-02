@@ -2,11 +2,11 @@
 import { addDays, fromISO, hmToMin, weekday, type ISODate } from './date';
 import { buildDay, type DayBlock, type LecItem } from './day';
 import { doneSet, expectedFinish, rebuildPlan } from './planner';
-import { fillEvening, hallFill, hallItem, hallSlots, isHallDay, placeHomework, type Block } from './schedule';
+import { fillEvening, hallFill, hallItem, hallSlots, isHallDay, isListDay, placeHomework, type Block } from './schedule';
 import { openSlots, packHall } from './hall';
 import { busyRanges } from './events';
 import { pauseTimer } from './actions';
-import type { AppState, SleepLog } from '../types';
+import type { AppState, CalEvent, SleepLog } from '../types';
 
 const DAY_EDGE = 5 * 60; // 새벽 5시 전은 전날 공부에 붙는다
 
@@ -85,13 +85,13 @@ function place(queue: Block[], meals: Block[], fixed: { start: number; end: numb
 const text = (f: ReturnType<typeof expectedFinish>) => (f === 'done' ? '완강' : f === 'overflow' ? '3/24 이후' : f ?? '–');
 
 /** draft를 직접 고친다. 화면 미리보기는 복사본에 돌려서 같은 결과를 보여 준다 */
-export function applySleep(d: AppState, day: ISODate, range: { start: number; end: number }, now: number): SleepDraft {
+export function applySleep(d: AppState, day: ISODate, range: { start: number; end: number }, now: number, ev?: CalEvent): SleepDraft {
   const { start: a, end: e } = range;
   const old = buildDay(d, day);
   const before = { ...d, plan: structuredClone(d.plan) };
   const id = `z${now}`;
   const log: SleepLog = {
-    id, date: day, start: a, end: e, events: busyRanges(d.events, day).map((r) => r.ev.id),
+    id, date: day, start: a, end: e, events: [...busyRanges(d.events, day).map((r) => r.ev.id), ...(ev ? [ev.id] : [])], ...(ev ? { ev: ev.id } : {}),
     before: { blocks: d.dayFix?.[day] ?? null, moves: d.blockMoves[day] ?? null, plan: structuredClone(d.plan.days[day] ?? null) },
   };
   const prev = new Set((d.sleeps ?? []).filter((l) => l.date === addDays(day, -1)).flatMap((l) => l.pushed ?? []));
@@ -192,7 +192,7 @@ export function applySleep(d: AppState, day: ISODate, range: { start: number; en
     laid = [...laid, ...extra];
   }
   const hit = (b: Block, xs: Block[]) => xs.some((x) => b.start < x.end && b.end > x.start);
-  const sleepRow: Block = { key: `ev-sleep-${id}`, label: '잠', sub: durText(e - a), subject: null, kind: 'event', minutes: e - a, start: Math.max(0, a), end: e };
+  const sleepRow: Block = ev ? { key: `ev-${ev.id}-0`, label: ev.title, sub: ev.calendar ? `내 일정 · ${ev.calendar}` : '내 일정', subject: null, kind: 'event', minutes: e - a, start: a, end: e } : { key: `ev-sleep-${id}`, label: '잠', sub: durText(e - a), subject: null, kind: 'event', minutes: e - a, start: Math.max(0, a), end: e };
   const base = [...stay, ...laid, sleepRow];
   const all = [...base, ...early.filter((b) => !hit(b, base))].sort((x, y) => x.start - y.start);
   const blocks = hall ? hallFill(day, d.settings, busy, all, undefined, from) : fillEvening(day, d.settings, all, undefined, { from, all: out.length > 0 });
@@ -217,7 +217,7 @@ export function applySleep(d: AppState, day: ISODate, range: { start: number; en
 
   // 켜 둔 타이머는 잠든 시각에서 멈춘다
   const at = fromISO(day).getTime() + a * 60000;
-  const timerStopped = !!d.timer?.runningSince && d.timer.runningSince < at && at < now;
+  const timerStopped = !ev && !!d.timer?.runningSince && d.timer.runningSince < at && at < now;
   if (timerStopped) { pauseTimer(d, at); d.timer = null; }
 
   const firstDay = (it: LecItem) => Object.keys(d.plan.days).filter((k) => k >= tmr && d.plan.days[k][it.courseId]?.includes(it.n)).sort()[0] ?? null;
@@ -233,6 +233,23 @@ export function applySleep(d: AppState, day: ISODate, range: { start: number; en
       return x === y ? [] : [{ courseId: c.id, before: x, after: y }];
     }) : [],
   };
+}
+
+/** 오늘 새로 생긴 일정: 지나간 칸은 그대로 두고, 겹친 공부만 남은 시간이나 다른 날로 옮긴다. 이미 끝난 시각이거나 오늘이 아니면 false */
+export function addTodayEvent(d: AppState, ev: CalEvent, day: ISODate, now: number): boolean {
+  const r = ev.busy === false || !ev.start ? undefined : busyRanges([ev], day)[0];
+  if (!r || isListDay(day) || r.end <= minuteNow(day, now) || d.events.some((x) => x.id === ev.id)) return false;
+  applySleep(d, day, { start: r.start, end: r.end }, now, ev);
+  d.events.push(ev);
+  return true;
+}
+
+/** 방금 그 일정 때문에 바꾼 시간표면 되돌린다(일정을 고치거나 지울 때) */
+export function dropTodayEvent(d: AppState, id: string, day: ISODate): boolean {
+  if (d.sleeps?.filter((l) => l.date === day).at(-1)?.ev !== id) return false;
+  d.events = d.events.filter((x) => x.id !== id);
+  undoSleep(d, day);
+  return true;
 }
 
 /** 저장 전 미리보기 */

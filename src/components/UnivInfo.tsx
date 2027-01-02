@@ -51,7 +51,7 @@ export function JungsiFind() {
     <section className="section" aria-label="정시 검색">
       <p className="small muted">{m ? <>{m.name} 국·수·탐 평균 백분위 <span className="strong num">{f1(simpleMean(m))}</span> 기준</> : '모의고사 백분위 입력 시 판정 표시'}</p>
       <Seg value={q.csat ? 'csat' : 'all'} onChange={(v) => set({ csat: v === 'csat' })} label="정시 반영 방식" options={CSAT_OPT} />
-      {q.csat && <p className="small muted">2028 정시가 수능 100% 또는 수능 + 출결뿐인 대학 {data.univs.filter((u) => csatOnly(u.u)).length}곳(인제대만 2027 기준) · 실기 있는 예체능과 면접 있는 학과 제외 · 원문 미확보 {data.univs.filter((u) => csatOnly(u.u) == null).length}곳은 확인 전이라 빠짐</p>}
+      {q.csat && <p className="small muted">2028 정시가 수능 100% 또는 수능 + 출결뿐인 대학 {data.univs.filter((u) => csatOnly(u.u)).length}곳 · 실기 있는 예체능과 면접 있는 학과 제외 · 원문 미확보 {data.univs.filter((u) => csatOnly(u.u) == null).length}곳은 확인 전이라 빠짐</p>}
       <Seg value={q.field} onChange={(field) => set({ field })} label="계열" options={FIELDS} />
       {q.field === 'rec' && <p className="small muted">추천 = 제약·신약 먼저, 이어서 생명·바이오 · 약학과는 따로 · 다른 계열은 옆에서 선택</p>}
       <div className="find-form">

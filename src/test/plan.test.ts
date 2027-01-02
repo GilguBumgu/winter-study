@@ -53,7 +53,7 @@ describe('2028 산출방식', () => {
     for (const a of [...UNIVS, ...MIXED]) expect(ruleText(a.jungsi).join(' '), a.name).not.toMatch(/undefined|NaN/);
     expect(data.lines.find((l) => l.u === '인하대' && l.h === '첨단바이오의약학과')!.years[2]).toMatchObject({ 4: 86.67 });
     expect(planOf('경기대(서울)').same).toBe('경기대');
-    expect(has28('인제대')).toBe(false); expect(planOf('인제대').plan?.y27).toBe(true);
+    expect(has28('인제대')).toBe(true); expect(planOf('인제대').plan?.y27).toBeFalsy(); expect(planOf('인제대').plan?.page).toBe(19);
     expect(data.univs.filter((u) => u.plan).length).toBeGreaterThan(90);
   });
 });

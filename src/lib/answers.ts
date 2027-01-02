@@ -1,4 +1,5 @@
 // 해설지 PDF의 글자 위치에서 '문항 번호 · 정답 · 해설이 있는 자리'를 찾는다.
+import { noteInfo, readNote } from './notebook';
 // 교재 내용은 저장소에 넣지 않는다: 여기엔 읽는 규칙만 있고, 답은 내 기기에 넣은 PDF에서만 나온다.
 export interface TextItem { s: string; x: number; y: number; h: number; w: number }
 export interface TextPage { w: number; h: number; items: TextItem[] }
@@ -15,6 +16,9 @@ export interface Answer {
   /** choice = '3' 또는 '34'(복수 정답), number = '-7', self = 원문(직접 비교) */
   ans: string;
   segs: Seg[];
+  /** 배점 · 원문항/변형(주간 오답) */
+  pt?: number;
+  tag?: '원문항' | '변형';
 }
 /** again 책에 다시 실린 문제(순서에서 뺌) · check 개념 확인 · ex 필수 예제(밑의 문제 = n-1) · end 단원 마무리 · set 그 밖의 한 묶음 */
 export type GroupKind = 'check' | 'ex' | 'end' | 'set' | 'again';
@@ -232,6 +236,8 @@ const hash = (s: string) => {
 type Known = { key: string; name: string };
 /** 규칙을 아는 교재면 이름과 고정 열쇠 */
 function known(layout: Layout | null, groups: AnswerGroup[]): Known | null {
+  const note = noteInfo(groups);
+  if (note) return { key: `note-${note.subject}-${hash(groups[0].part)}-${note.round}`, name: note.name };
   if (layout === 'jnb') return { key: 'jnb', name: 'J&B 통합과학 개념완성' };
   if (layout !== 'kick') return null;
   const first = groups[0]?.title ?? '';
@@ -327,6 +333,8 @@ export function gradeGroup(g: AnswerGroup, mine: Record<string, string>, prev: M
 }
 
 export function readAnswers(pages: TextPage[]): AnswerGroup[] {
+  const note = readNote(pages);
+  if (note) return note;
   const layout = layoutOf(pages);
   const marks = layout === 'kick' ? kickMarks(pages) : layout === 'jnb' ? jnbMarks(pages) : plainMarks(pages);
   const groups: AnswerGroup[] = [];

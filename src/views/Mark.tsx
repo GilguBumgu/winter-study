@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../store';
 import { Icon, Seg, Sheet } from '../components/ui';
 import { PdfView } from '../components/PdfView';
-import { MARK_SUBJECTS, markSubject } from '../lib/marksubject';
+import { isNoteView, MARK_MENU, MARK_SUBJECTS, markMenu, markSubject } from '../lib/marksubject';
+import { isNote, noteInfo, noteScore } from '../lib/notebook';
 import { gradeGroup, isMarked, manualGroup, markPlan, targets, UNKNOWN, type Answer, type AnswerGroup, type MarkRec } from '../lib/answers';
 import { MAX_SHARE, dropShared, runBookSync, useBookSync, type SyncCtx } from '../lib/booksync';
 import { getFbConfig } from '../lib/fbconfig';
@@ -20,7 +21,7 @@ const place = (g: AnswerGroup) => {
   return [g.pages ? `${g.part} ${g.pages}쪽` : g.part, g.pages || q.length < 2 ? null : `${q[0].no}–${q[q.length - 1].no}번`, `${q.length}문항`].filter(Boolean).join(' · ');
 };
 const nameOf = (g: AnswerGroup) => [g.title, kindName(g)].filter(Boolean).join(' · ');
-const url = (s: string, b: string, x: Record<string, string | number> = {}) => `mark?${new URLSearchParams({ s, b, ...Object.fromEntries(Object.entries(x).map(([k, v]) => [k, String(v)])) })}`;
+const url = (s: string, b: string, x: Record<string, string | number> = {}) => `mark?${new URLSearchParams({ ...(isNote(b) ? { v: 'note' } : {}), s, b, ...Object.fromEntries(Object.entries(x).map(([k, v]) => [k, String(v)])) })}`;
 
 export default function Mark({ params, go }: { params: URLSearchParams; go: Go }) {
   const subject = markSubject(params);
@@ -34,28 +35,43 @@ export default function Mark({ params, go }: { params: URLSearchParams; go: Go }
   const ctx = useMemo(() => ({ update, subject: () => live.current }), [update]);
   const roots = JSON.stringify(Object.values(state.markFiles ?? {}).map((f) => [f.root, f.gone])), ready = sync.enabled && sync.status === 'ok';
   useEffect(() => { if (ready) void runBookSync(ctx); }, [ready, roots, ctx]);
-  const mine = (books ?? []).filter((b) => subjectOf(b) === subject);
-  const book = mine.find((b) => b.id === params.get('b')) ?? mine[0];
+  const note = isNoteView(params);
+  const round = (b: BookFile) => noteInfo(b.groups)?.round ?? 0;
+  const mine = (books ?? []).filter((b) => isNote(b.id) === note && subjectOf(b) === subject).sort((a, b) => (note ? round(b) - round(a) : 0));
+  // 오답은 아직 다 안 채점한 회차 중 가장 앞, 다 했으면 최근 회차. 한 번 고른 회차는 채점이 끝나도 붙잡아 둔다
+  const todo = note ? [...mine].reverse().find((b) => b.groups[0] && !isMarked(b.groups[0], state.marks?.[b.id]?.[b.groups[0].id])) : undefined;
+  const [stay, setStay] = useState<string | null>(null);
+  const book = mine.find((b) => b.id === params.get('b')) ?? mine.find((b) => b.id === stay) ?? todo ?? mine[0];
+  const noteId = note ? book?.id : undefined;
+  useEffect(() => { if (noteId) setStay(noteId); }, [noteId]);
   const page = Number(params.get('p')) || 0;
 
   return (
     <div className="page fade-in">
       <div className="page-head"><h1>채점 · 해설</h1></div>
-      <div className="mark-subj"><Seg label="과목" value={subject} onChange={(v) => go(`mark?s=${v}`)} options={MARK_SUBJECTS} /></div>
+      <div className="mark-subj"><Seg label="채점 메뉴" value={markMenu(params)} onChange={(v) => go(MARK_MENU.find((m) => m.value === v)!.to)} options={MARK_MENU} /></div>
+      {note && !page && <Seg label="오답노트 과목" value={subject} onChange={(v) => go(`mark?v=note&s=${v}`)} options={MARK_SUBJECTS} />}
       {fail && <p className="bad small">이 브라우저에서 답지 보관 불가 · 비공개 창이면 일반 창으로 열기</p>}
-      {mine.length > 1 && !page && <Seg label="교재" value={book.id} onChange={(b) => go(url(subject, b))} options={mine.map((b) => ({ value: b.id, label: b.name.replace(/^킥오프 /, '') }))} />}
+      {!note && mine.length > 1 && !page && <Seg label="교재" value={book.id} onChange={(b) => go(url(subject, b))} options={mine.map((b) => ({ value: b.id, label: b.name.replace(/^킥오프 /, '') }))} />}
       {book && page > 0
         ? <Reader book={book} page={page} onPage={(p) => go(url(subject, book.id, { p, ...(params.get('g') ? { g: params.get('g')! } : {}) }))} onBack={() => go(url(subject, book.id, params.get('g') ? { g: params.get('g')! } : {}))} />
         : book && <BookView key={book.id} book={book} subject={subject} g={params.get('g')} go={go} refresh={refresh} />}
-      {books && !page && <Files subject={subject} books={mine} ctx={ctx} onAdded={(b) => { void refresh().then(() => runBookSync(ctx)); go(url(subjectOf(b), b.id)); }} refresh={refresh} />}
+      {note && books && !book && <div className="card"><p className="strong">아직 넣은 회차 없음</p></div>}
+      {note && !page && mine.length > 1 && (
+        <section className="section" aria-label="다른 회차">
+          <h2>다른 회차</h2>
+          <div className="card flush list">{mine.filter((b) => b.id !== book?.id).map((b) => <NoteRow key={b.id} book={b} rec={state.marks?.[b.id]?.note} onOpen={() => go(url(subject, b.id))} />)}</div>
+        </section>
+      )}
+      {books && !page && <Files note={note} subject={subject} books={mine} ctx={ctx} onAdded={(b) => { void refresh().then(() => runBookSync(ctx)); go(url(subjectOf(b), b.id)); }} refresh={refresh} />}
     </div>
   );
 }
 
 /* ───── 답지 넣기 · 관리 ───── */
-function Files({ subject, books, refresh, onAdded, ctx }: { subject: SubjectId; books: BookFile[]; ctx: SyncCtx; refresh: () => Promise<void>; onAdded: (b: BookFile) => void }) {
+function Files({ note, subject, books, refresh, onAdded, ctx }: { note: boolean; subject: SubjectId; books: BookFile[]; ctx: SyncCtx; refresh: () => Promise<void>; onAdded: (b: BookFile) => void }) {
   const { state, toast } = useStore(), sync = useSync(), bs = useBookSync();
-  const coming = Object.entries(state.markFiles ?? {}).filter(([id, f]) => !f.gone && f.subject === subject && !books.some((b) => b.id === id));
+  const coming = Object.entries(state.markFiles ?? {}).filter(([id, f]) => !f.gone && isNote(id) === note && f.subject === subject && !books.some((b) => b.id === id));
   const link = (id: string, size = 0) => (bs.busy?.id === id ? bs.busy.text : bs.errors[id] ? `연동 실패 · ${bs.errors[id]}` : !sync.enabled ? '이 기기에만 있음' : state.markFiles?.[id] && !state.markFiles[id].gone ? '모든 기기에 연동됨' : size > MAX_SHARE ? '150MB 초과 · 이 기기에만 있음' : '연동 대기');
   const input = useRef<HTMLInputElement>(null), stop = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState<string | null>(null), [err, setErr] = useState<string[]>([]), [del, setDel] = useState<string | null>(null);
@@ -86,7 +102,7 @@ function Files({ subject, books, refresh, onAdded, ctx }: { subject: SubjectId; 
 
   return (
     <section className="section" aria-label="답지 파일">
-      <h2>답지 PDF</h2>
+      <h2>{note ? '오답 해설 PDF' : '답지 PDF'}</h2>
       <div className="card stack">
         {books.map((b) => (
           <div key={b.id} className="row wrap" style={{ gap: '4px 12px' }}>
@@ -107,7 +123,7 @@ function Files({ subject, books, refresh, onAdded, ctx }: { subject: SubjectId; 
         <p className="small muted">{sync.enabled ? '한 기기에 넣으면 연결된 기기에 자동 연동 · 내 Firebase에만 보관' : '동기화 꺼짐 · 설정에서 켜면 다른 기기에 자동 연동'}</p>
         {err.map((e) => <p key={e} className="small bad">{e}</p>)}
         <div className="row wrap">
-          <button className="btn small" disabled={!!busy} onClick={() => input.current?.click()}><Icon name="plus" />답지 PDF 넣기</button>
+          <button className="btn small" disabled={!!busy} onClick={() => input.current?.click()}><Icon name="plus" />{note ? '오답 해설 PDF 넣기' : '답지 PDF 넣기'}</button>
           {busy && <><p className="small num" role="status" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{busy}</p><button className="link-btn small" onClick={() => stop.current?.abort()}>멈추기</button></>}
         </div>
         <input ref={input} type="file" accept="application/pdf,.pdf" multiple hidden aria-label="답지 PDF 선택" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void add(f); }} />
@@ -124,7 +140,7 @@ function BookView({ book, subject, g, go, refresh }: { book: BookFile; subject: 
   // 채점을 마치면 차례가 넘어가지만, '다음'을 누를 때까지 결과 화면을 붙잡아 둔다
   const [hold, setHold] = useState<string | null>(null);
   const [more, setMore] = useState(false), [old, setOld] = useState(false), [rep, setRep] = useState(false);
-  const cur = book.groups.find((x) => x.id === (g ?? hold)) ?? plan.now;
+  const cur = book.groups.find((x) => x.id === (g ?? hold)) ?? plan.now ?? (isNote(book.id) ? book.groups[0] : undefined);
   const upcoming = [plan.now, ...plan.next].filter((x): x is AnswerGroup => !!x && x.id !== cur?.id);
   const checks = book.groups.filter((x) => x.kind === 'check' && x.id !== cur?.id), again = book.groups.filter((x) => x.kind === 'again' && x.id !== cur?.id);
   const open = (x: AnswerGroup) => { setHold(null); go(url(subject, book.id, { g: x.id })); };
@@ -179,6 +195,18 @@ function BookView({ book, subject, g, go, refresh }: { book: BookFile; subject: 
   );
 }
 
+/** 오답노트의 다른 회차 한 줄 */
+function NoteRow({ book, rec, onOpen }: { book: BookFile; rec?: MarkRec; onOpen: () => void }) {
+  const g = book.groups[0], s = g && rec ? noteScore(g, rec.mine, rec.wrong) : null;
+  return (
+    <button className="mark-list" onClick={onOpen}>
+      <span style={{ flex: 1, minWidth: 0 }}><span className="strong" style={{ display: 'block' }}>{book.name}</span><span className="small muted num">{g?.items.length ?? 0}문항</span></span>
+      <span className="small num">{s ? `${s.got}/${s.full}점 · 틀림 ${rec!.wrong.length}` : <span className="muted">채점 전</span>}</span>
+      <Icon name="chev-r" />
+    </button>
+  );
+}
+
 /* ───── 채점판 ───── */
 const draftKey = (b: string, g: string) => `rime:mark:${b}:${g}`;
 const readDraft = (k: string): Record<string, string> => { try { return JSON.parse(localStorage.getItem(k) ?? '{}'); } catch { return {}; } };
@@ -212,7 +240,7 @@ function Sheetlet({ book, g, rec, next, now, onGraded, onNext, openBook, startHe
   const wrong = items.filter((q) => rec?.wrong.includes(q.no)), right = rec ? items.filter((q) => q.no in rec.mine && !rec.wrong.includes(q.no)).length : 0;
   const unknown = wrong.filter((q) => rec!.mine[q.no] === UNKNOWN).length;
   const left = rec ? items.filter((q) => !(q.no in rec.mine)).length : 0;
-  const rows = only && !retry ? wrong : items;
+  const rows = only && !retry ? wrong : items, score = rec && isNote(book.id) ? noteScore(g, rec.mine, rec.wrong) : null;
   const dunno = (q: Answer, v: string) => <button type="button" className="dunno" aria-label={`${q.no}번 모름`} aria-pressed={v === UNKNOWN} onClick={() => set(q, v === UNKNOWN ? '' : UNKNOWN)}>모름</button>;
   const shown = g.items.find((q) => q.no === sol);
 
@@ -229,7 +257,7 @@ function Sheetlet({ book, g, rec, next, now, onGraded, onNext, openBook, startHe
         </div>
         {rec && !retry && (
           <div className="mark-foot" role="status">
-            <p className="num" style={{ flex: '1 1 200px' }}><span className="strong">맞음 {right}</span> · <span className={wrong.length ? 'bad' : ''}>틀림 {wrong.length}</span>{unknown ? ` (모름 ${unknown})` : ''}{left ? ` · 남음 ${left}` : ''}</p>
+            <p className="num" style={{ flex: '1 1 200px' }}>{score && <><span className="strong">{score.got}/{score.full}점</span> · </>}<span className="strong">맞음 {right}</span> · <span className={wrong.length ? 'bad' : ''}>틀림 {wrong.length}</span>{unknown ? ` (모름 ${unknown})` : ''}{left ? ` · 남음 ${left}` : ''}{score && score.same + score.varied > 0 && <span className="small muted" style={{ display: 'block' }}>원문항 {score.same}개 · 변형 {score.varied}개 틀림</span>}</p>
             {wrong.length > 0 && <Seg label="보기" value={only ? 'wrong' : 'all'} onChange={(v) => setOnly(v === 'wrong')} options={[{ value: 'all', label: '전체' }, { value: 'wrong', label: '틀린 문제' }]} />}
           </div>
         )}
@@ -243,7 +271,7 @@ function Sheetlet({ book, g, rec, next, now, onGraded, onNext, openBook, startHe
             const lock = locked(q), v = val(q), bad = lock && rec!.wrong.includes(q.no);
             return (
               <div key={q.no} className={`q${lock ? '' : ' free'}`} data-no={q.no}>
-                <span className="q-no">{q.no}</span>
+                <span className="q-no">{q.no}{q.pt && <span className="tiny muted" style={{ display: 'block', fontWeight: 400 }}>{q.pt}점</span>}</span>
                 {q.kind === 'self'
                   ? rec
                     ? <div className="picks ox" role="group" aria-label={`${q.no}번 직접 확인`}>{[['o', '맞음'], ['x', '틀림'], [UNKNOWN, '모름']].map(([o, t]) => <button key={o} type="button" aria-pressed={v === o} onClick={() => self(q, o)}>{t}</button>)}</div>
@@ -279,7 +307,7 @@ function Solution({ book, g, q, rec, list, onPick, onClose }: { book: BookFile; 
   return (
     <Sheet title={`${q.no}번 해설`} onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
-        <p className="small muted">{nameOf(g)} · 답지 {q.segs[0]?.p}쪽</p>
+        <p className="small muted">{nameOf(g)}{q.tag && ` · ${q.tag}`}{q.pt && ` · ${q.pt}점`} · 답지 {q.segs[0]?.p}쪽</p>
         {q.kind !== 'self' && <p>{mine && <><span className="muted">내 답</span> {show(q, mine)} · </>}<span className="muted">정답</span> <span className="strong">{show(q, q.ans)}</span></p>}
         {q.segs.map((s) => <PdfView key={`${q.no}-${s.p}-${s.x0}-${s.y0}`} book={book.id} at={s} label={`${q.no}번 해설 · 답지 ${s.p}쪽`} />)}
         {list.length > 1 && (

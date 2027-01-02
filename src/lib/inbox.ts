@@ -84,6 +84,7 @@ export function applyInboxItem(d: AppState, it: InboxItem, today: ISODate): stri
       if (i >= 0) d.news[i] = { ...n, read: d.news[i].read }; else d.news.push(n);
       return `소식: ${n.title}`;
     }
+    case 'notes': // 주간 오답 해설(읽을 줄 모르는 예전 버전은 받지 않게 이름을 나눔)
     case 'answers': {
       // Claude가 내 Firebase에 올려 둔 답지 PDF를 목록에 등록(파일은 채점 화면을 열 때 받음)
       const names: string[] = [];

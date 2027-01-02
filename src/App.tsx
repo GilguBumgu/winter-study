@@ -5,7 +5,7 @@ import Today from './views/Today';
 import { InboxImport, SyncBadge } from './components/Sync';
 import { HallPill } from './components/HallPill';
 import { LessonSync } from './components/Academy';
-import { MARK_SUBJECTS, markSubject } from './lib/marksubject';
+import { MARK_MENU, markMenu } from './lib/marksubject';
 import { LongSessionGuard, YtDock } from './components/Timer';
 
 const Curriculum = lazy(() => import('./views/Curriculum'));
@@ -113,8 +113,8 @@ function Shell() {
             <button className="nav-item" aria-current={route === r.id ? 'page' : undefined} onClick={() => go(r.id)}>
               <Icon name={r.icon} />{r.label}
             </button>
-            {r.id === 'mark' && MARK_SUBJECTS.map((m) => (
-              <button key={m.value} className="nav-sub" aria-current={route === 'mark' && markSubject(params) === m.value ? 'page' : undefined} onClick={() => go(`mark?s=${m.value}`)}>{m.label}</button>
+            {r.id === 'mark' && MARK_MENU.map((m) => (
+              <button key={m.value} className="nav-sub" aria-current={route === 'mark' && markMenu(params) === m.value ? 'page' : undefined} onClick={() => go(m.to)}>{m.label}</button>
             ))}
           </Fragment>
         ))}

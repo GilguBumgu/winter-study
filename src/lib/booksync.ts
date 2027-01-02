@@ -6,6 +6,7 @@ import { getFbConfig } from './fbconfig';
 import { currentState, syncOn } from './sync';
 import { getFile, importBook, listBooks, removeBook, saveBook, type BookFile } from './pdfbook';
 import { readIndex } from './answers';
+import { isNote } from './notebook';
 import type { AppState, MarkFile, SubjectId } from '../types';
 
 /** 조각 크기(바이트). base64로 약 96만 글자라 문서 한도(100만) 안 */
@@ -71,12 +72,15 @@ export async function runBookSync(ctx: SyncCtx): Promise<void> {
   const cfg = getFbConfig();
   if (!cfg || !syncOn()) return;
   running = true;
-  const failed = new Set<string>();
+  const failed = new Set<string>(), reread = new Set<string>();
   set({ errors: {} });
   try {
     const fb = await import('./fb');
     for (let guard = 0; guard < 60 && syncOn(); guard++) {
       again = false;
+      // 오답 해설을 못 읽던 예전 버전이 받아 둔 것은 다시 받아 읽는다
+      const stale = (await listBooks()).find((b) => isNote(b.id) && b.groups[0]?.id !== 'note' && files()[b.id] && !reread.has(b.id));
+      if (stale) { reread.add(stale.id); await removeBook(stale.id); }
       const j = syncJobs(await listBooks(), files(), ctx.subject());
       const link = j.link[0], idx = j.index.find((b) => !failed.has(b.id)), drop = j.drop[0], down = j.down.find(([id]) => !failed.has(id)), up = j.up.find((b) => !failed.has(b.id));
       if (link) { await saveBook({ ...link, root: files()[link.id].root, up: undefined }); set({ rev: snap.rev + 1 }); continue; }

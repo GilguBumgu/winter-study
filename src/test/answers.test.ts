@@ -131,6 +131,8 @@ describe('따로 받은 목차', () => {
     expect(readIndex(raw(), 1)).toBeNull();
     expect(readIndex({ groups: [raw().groups[0], raw().groups[0]] }, 5)).toBeNull();
     expect(readIndex(null, 5)).toBeNull();
+    const q = readIndex(raw({ ans: '3', alt: '5' }), 5)!.groups[0].items[0];
+    expect(['3', '5', '4', '35'].map((v) => grade(q, v))).toEqual([true, true, false, false]); // 복수정답은 하나만 골라도 맞음
   });
   it('열쇠가 다르면 받고 같으면 그대로', () => {
     const b = { id: 'f1', name: '', file: '', size: 1, pages: 5, groups: [], at: '', root: 'r' }, f = { name: '', file: '', size: 1, chunks: 1, root: 'r', subject: 'kor' as const, at: '', index: 'k' };

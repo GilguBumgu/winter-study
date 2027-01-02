@@ -277,7 +277,7 @@ function Sheetlet({ book, g, rec, next, now, onGraded, onNext, openBook, startHe
                     ? <div className="picks ox" role="group" aria-label={`${q.no}번 직접 확인`}>{[['o', '맞음'], ['x', '틀림'], [UNKNOWN, '모름']].map(([o, t]) => <button key={o} type="button" aria-pressed={v === o} onClick={() => self(q, o)}>{t}</button>)}</div>
                     : <span className="small muted">서술 답 · 정답 보고 직접 확인</span>
                   : lock
-                    ? <span>{bad ? <><span className="bad">틀림</span> <span className="muted">내 답</span> {show(q, v)} · <span className="muted">정답</span> <span className="strong">{show(q, q.ans)}</span></> : <><span className="strong">맞음</span> <span className="muted">{show(q, v)}</span></>}</span>
+                    ? <span>{bad ? <><span className="bad">틀림</span> <span className="muted">내 답</span> {show(q, v)} · <span className="muted">정답</span> <span className="strong">{show(q, q.ans)}{q.alt && ` 또는 ${show(q, q.alt)}`}</span></> : <><span className="strong">맞음</span> <span className="muted">{show(q, v)}</span></>}</span>
                     : q.kind === 'choice'
                       ? <div className="picks" role="group" aria-label={`${q.no}번 답`}>{[...'12345'].map((c) => <button key={c} type="button" aria-pressed={v.includes(c)} aria-label={`${q.no}번 ${c}`} onClick={() => set(q, q.ans.length > 1 ? (v.includes(c) ? v.replace(c, '') : [...v.replace(UNKNOWN, '') + c].sort().join('')) : v === c ? '' : c)}>{c}</button>)}{dunno(q, v)}</div>
                       : <div className="picks"><input className="input num" inputMode="numeric" autoComplete="off" enterKeyHint="next" aria-label={`${q.no}번 답`} placeholder={v === UNKNOWN ? '모름' : '숫자'} value={v === UNKNOWN ? '' : v} onChange={(e) => set(q, e.target.value.replace(/[^\d−–-]/g, ''))} />{dunno(q, v)}</div>}
@@ -308,7 +308,7 @@ function Solution({ book, g, q, rec, list, onPick, onClose }: { book: BookFile; 
     <Sheet title={`${q.no}번 해설`} onClose={onClose}>
       <div className="stack" style={{ gap: 12 }}>
         <p className="small muted">{nameOf(g)}{q.tag && ` · ${q.tag}`}{q.pt && ` · ${q.pt}점`} · 답지 {q.segs[0]?.p}쪽</p>
-        {q.kind !== 'self' && <p>{mine && <><span className="muted">내 답</span> {show(q, mine)} · </>}<span className="muted">정답</span> <span className="strong">{show(q, q.ans)}</span></p>}
+        {q.kind !== 'self' && <p>{mine && <><span className="muted">내 답</span> {show(q, mine)} · </>}<span className="muted">정답</span> <span className="strong">{show(q, q.ans)}{q.alt && ` 또는 ${show(q, q.alt)}`}</span></p>}
         {q.segs.map((s) => <PdfView key={`${q.no}-${s.p}-${s.x0}-${s.y0}`} book={book.id} at={s} label={`${q.no}번 해설 · 답지 ${s.p}쪽`} />)}
         {list.length > 1 && (
           <div className="row">

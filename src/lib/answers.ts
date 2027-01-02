@@ -14,7 +14,7 @@ export interface Answer {
   no: string;
   kind: AnswerKind;
   /** choice = '3' 또는 '34'(복수 정답), number = '-7', self = 원문(직접 비교) */
-  ans: string;
+  ans: string; /** 복수정답 처리된 문항에서 함께 맞는 번호 */ alt?: string;
   segs: Seg[];
   /** 배점 · 원문항/변형(주간 오답) */
   pt?: number;
@@ -57,11 +57,11 @@ export function classify(raw: string): { kind: AnswerKind; ans: string } {
 }
 
 /** 내가 쓴 답이 맞는지. self는 직접 맞음/틀림을 고르므로 null */
-export function grade(a: Pick<Answer, 'kind' | 'ans'>, mine: string): boolean | null {
+export function grade(a: Pick<Answer, 'kind' | 'ans' | 'alt'>, mine: string): boolean | null {
   if (a.kind === 'self') return null;
   const t = mine.replace(/[\s,]/g, '').replace(/[−–－]/g, '-').replace(/[①②③④⑤]/g, (c) => String(CIRCLED.indexOf(c) + 1));
   if (!t) return null;
-  if (a.kind === 'choice') return [...t].sort().join('') === a.ans;
+  if (a.kind === 'choice') return [...t].sort().join('') === a.ans || (!!a.alt && t === a.alt);
   return /^-?\d+$/.test(t) && String(Number(t)) === a.ans;
 }
 
@@ -307,7 +307,7 @@ export function readIndex(raw: unknown, pages: number): { name?: string; groups:
     const kinds: AnswerKind[] = ['choice', 'number', 'self'];
     if (!g.items.every((q) => str(q.no) && kinds.includes(q.kind) && typeof q.ans === 'string' && (q.kind !== 'choice' || /^[1-5]+$/.test(q.ans)) && Array.isArray(q.segs) && q.segs.length > 0 && q.segs.every(seg))) return null;
     const kind: GroupKind = (['check', 'ex', 'end', 'set', 'again'] as const).find((k) => k === g.kind) ?? 'set';
-    groups.push({ id: g.id, part: str(g.part), title: str(g.title), sub: str(g.sub), kind, ...(g.pages ? { pages: str(g.pages) } : {}), items: g.items.map((q) => ({ id: `${g.id}.${q.no}`, no: q.no, kind: q.kind, ans: q.ans, segs: q.segs.map(({ p, x0, x1, y0, y1 }) => ({ p, x0, x1, y0, y1 })) })) });
+    groups.push({ id: g.id, part: str(g.part), title: str(g.title), sub: str(g.sub), kind, ...(g.pages ? { pages: str(g.pages) } : {}), items: g.items.map((q) => ({ id: `${g.id}.${q.no}`, no: q.no, kind: q.kind, ans: q.ans, ...(q.kind === 'choice' && typeof q.alt === 'string' && /^[1-5]$/.test(q.alt) ? { alt: q.alt } : {}), segs: q.segs.map(({ p, x0, x1, y0, y1 }) => ({ p, x0, x1, y0, y1 })) })) });
   }
   return groups.length ? { ...(str(r.name) ? { name: str(r.name) } : {}), groups } : null;
 }

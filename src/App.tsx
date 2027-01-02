@@ -3,6 +3,7 @@ import { StoreProvider, useNow, useStore } from './store';
 import { Icon, type IconName } from './components/ui';
 import Today from './views/Today';
 import { InboxImport, SyncBadge } from './components/Sync';
+import { HallBar, useHallNow } from './components/HallBar';
 import { LessonSync } from './components/Academy';
 import { MARK_SUBJECTS, markSubject } from './lib/marksubject';
 import { LongSessionGuard, YtDock } from './components/Timer';
@@ -79,6 +80,9 @@ function Shell() {
   useTheme();
   const [{ route, params }, setLoc] = useState(parseHash);
   const { toastMsg } = useStore();
+  const hall = useHallNow();
+  const hasHall = !!hall;
+  useEffect(() => { document.documentElement.classList.toggle('has-hall', hasHall); }, [hasHall]);
 
   useEffect(() => {
     const on = () => { setLoc(parseHash()); window.scrollTo({ top: 0 }); };
@@ -103,6 +107,8 @@ function Shell() {
   }
 
   return (
+    <>
+    {hall && <HallBar now={hall} />}
     <div className="app">
       <nav className="sidebar" aria-label="주 메뉴">
         <div className="brand"><img className="brand-mark" src={`${import.meta.env.BASE_URL}icons/logo-mark.png`} alt="" width={40} height={40} /><div>Rime<span>12/30 – 2/28 · 3/24 학평</span></div></div>
@@ -134,6 +140,7 @@ function Shell() {
       <YtDock />
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </div>
+    </>
   );
 }
 

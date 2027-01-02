@@ -3,7 +3,7 @@ import { StoreProvider, useNow, useStore } from './store';
 import { Icon, type IconName } from './components/ui';
 import Today from './views/Today';
 import { InboxImport, SyncBadge } from './components/Sync';
-import { HallBar, useHallNow } from './components/HallBar';
+import { HallPill } from './components/HallPill';
 import { LessonSync } from './components/Academy';
 import { MARK_SUBJECTS, markSubject } from './lib/marksubject';
 import { LongSessionGuard, YtDock } from './components/Timer';
@@ -42,7 +42,7 @@ export function fmt12(ts: number): { ampm: string; hm: string } {
   return { ampm: h < 12 ? '오전' : '오후', hm: `${((h + 11) % 12) + 1}:${String(d.getMinutes()).padStart(2, '0')}` };
 }
 
-function TopBar() {
+function TopBar({ hall }: { hall: boolean }) {
   const { state, update } = useStore();
   const now = useNow(true, 1000);
   const t = fmt12(now);
@@ -50,6 +50,7 @@ function TopBar() {
   const dark = document.documentElement.dataset.theme === 'dark';
   return (
     <div className="topbar">
+      {hall && <HallPill />}
       <time className="clock num" dateTime={new Date(now).toISOString()} aria-label={`현재 시각 ${t.ampm} ${t.hm}`}><span>{t.ampm}</span>{t.hm}</time>
       <button className="icon-btn" aria-label={dark ? '밝은 화면으로' : '어두운 화면으로'} title={theme === 'system' ? '지금은 기기 설정을 따름' : undefined}
         onClick={() => update((d) => { d.settings.theme = dark ? 'light' : 'dark'; })}>
@@ -80,9 +81,6 @@ function Shell() {
   useTheme();
   const [{ route, params }, setLoc] = useState(parseHash);
   const { toastMsg } = useStore();
-  const hall = useHallNow();
-  const hasHall = !!hall;
-  useEffect(() => { document.documentElement.classList.toggle('has-hall', hasHall); }, [hasHall]);
 
   useEffect(() => {
     const on = () => { setLoc(parseHash()); window.scrollTo({ top: 0 }); };
@@ -107,8 +105,6 @@ function Shell() {
   }
 
   return (
-    <>
-    {hall && <HallBar now={hall} />}
     <div className="app">
       <nav className="sidebar" aria-label="주 메뉴">
         <div className="brand"><img className="brand-mark" src={`${import.meta.env.BASE_URL}icons/logo-mark.png`} alt="" width={40} height={40} /><div>Rime<span>12/30 – 2/28 · 3/24 학평</span></div></div>
@@ -125,7 +121,7 @@ function Shell() {
         <SyncBadge />
       </nav>
       <main className="main">
-        <TopBar />
+        <TopBar hall={route === 'today'} />
         <Suspense fallback={<div className="page" aria-busy="true" />}>{view}</Suspense>
       </main>
       <nav className="tabbar" aria-label="주 메뉴">
@@ -140,7 +136,6 @@ function Shell() {
       <YtDock />
       {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
     </div>
-    </>
   );
 }
 

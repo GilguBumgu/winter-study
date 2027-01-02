@@ -126,25 +126,9 @@ button { cursor: pointer; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ───── 앱 뼈대 ───── */
-/* 독서실 교시 안내: 모든 화면 맨 위 */
-:root { --hall-h: 0px; --hall-bg: #e8f1fb; --hall-ink: #0b4a8c; --focus-bg: #faebea; --focus-ink: #8c2b26; }
-:root[data-theme='dark'] { --hall-bg: #11263c; --hall-ink: #a9cfff; --focus-bg: #351c1b; --focus-ink: #ffb9b3; }
-:root.has-hall { --hall-h: calc(40px + env(safe-area-inset-top)); scroll-padding-top: var(--hall-h); }
-.hallbar {
-  position: sticky; top: 0; z-index: 25; height: var(--hall-h); padding: env(safe-area-inset-top) 16px 0;
-  display: flex; align-items: center; justify-content: center; gap: 0 28px; white-space: nowrap;
-  background: var(--hall-bg); color: var(--hall-ink); font-size: 14px; line-height: 1.4; transition: background var(--t) ease, color var(--t) ease;
-}
-.hallbar.focus { background: var(--focus-bg); color: var(--focus-ink); }
-.hallbar b { font-size: 16px; margin-left: 4px; }
-.hallbar-p { font-weight: 700; margin-right: 8px; }
-@media (max-width: 599px) {
-  :root.has-hall { --hall-h: calc(54px + env(safe-area-inset-top)); }
-  .hallbar { flex-direction: column; }
-}
-.app { min-height: calc(100dvh - var(--hall-h)); display: flex; }
+.app { min-height: 100dvh; display: flex; }
 .sidebar {
-  position: sticky; top: var(--hall-h); height: calc(100dvh - var(--hall-h)); width: 216px; flex: none;
+  position: sticky; top: 0; height: 100dvh; width: 216px; flex: none;
   padding: 28px 14px; border-right: 1px solid var(--hair); background: var(--parchment);
   display: flex; flex-direction: column; gap: 2px;
 }
@@ -538,6 +522,17 @@ button.mcal-day { cursor: pointer; border-top: 0; border-left: 0; border-radius:
 
 /* 상단 줄: 현재 시각(12시간제) · 테마 */
 .topbar { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin: -8px 0 8px; min-height: 44px; }
+/* 독서실 교시 안내: 오늘 화면 시계 왼쪽, 은은하게 */
+.hallpill {
+  flex: 1; min-width: 0; min-height: 36px; margin-right: 8px; padding: 0 20px; border-radius: 18px;
+  display: flex; align-items: center; justify-content: center; gap: 24px; white-space: nowrap; overflow: hidden;
+  background: #f0f3f7; color: #48617d; font-size: 13px;
+}
+.hallpill.focus { background: #f6efef; color: #86544f; }
+:root[data-theme='dark'] .hallpill { background: #12181f; color: #8fa8c4; }
+:root[data-theme='dark'] .hallpill.focus { background: #1e1514; color: #c29a96; }
+.hallpill b { font-weight: 600; margin-left: 2px; }
+@media (max-width: 719px) { .hallpill { padding: 0 12px; gap: 8px; } .hallpill .wide { display: none; } }
 .topbar .clock { font-size: 15px; font-weight: 600; color: var(--ink); padding: 0 8px; }
 .topbar .clock span { color: var(--ink-56); font-weight: 400; margin-right: 4px; }
 .week-nav { display: flex; align-items: center; gap: 8px; }
@@ -756,7 +751,7 @@ textarea.input.textarea { min-height: 96px; resize: vertical; line-height: 1.5; 
 .paper { background: #fff; border: 1px solid var(--hair); border-radius: var(--r-sm); overflow: hidden; }
 .paper canvas { display: block; width: 100%; }
 .paper.scroll { overflow: auto; }
-.pdf-bar { position: sticky; top: var(--hall-h); z-index: 5; background: var(--parchment); padding: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pdf-bar { position: sticky; top: 0; z-index: 5; background: var(--parchment); padding: 8px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 @media (max-width: 599px) {
   .mark-head, .mark-foot { padding-left: 16px; padding-right: 16px; }
   .q { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 8px 12px 8px 16px; gap: 4px 6px; }

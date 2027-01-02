@@ -34,10 +34,12 @@ export function packHall(items: HallItem[], slots: Slot[]): Block[] | null {
   const hit = cache.get(id);
   if (hit !== undefined) return hit && hit.map((b) => ({ ...b }));
   // 자리가 모자라면 단어 시간부터 조금씩 줄여 본다
-  const v = items.find((x) => x.key === 'vocab');
-  const lens = v ? [...new Set([v.want, Math.max(v.min, Math.min(v.want, 35)), v.min])] : [0];
+  const v = items.find((x) => x.key === 'vocab'), p = items.find((x) => x.key === 'sciprob');
+  const less = (it: HallItem | undefined) => (it ? [...new Set([it.want, Math.max(it.min, Math.min(it.want, 35)), it.min])] : [0]);
   let res: Block[] | null = null;
-  for (const m of lens) if ((res = pack(items.map((x) => (x === v ? { ...x, want: m } : x)), slots))) break;
+  for (const pm of p ? [...new Set([p.want, p.min])] : [0]) for (const m of less(v)) {
+    res ??= pack(items.map((x) => (x === v ? { ...x, want: m } : x === p ? { ...x, want: pm } : x)), slots);
+  }
   if (cache.size > 400) cache.clear();
   cache.set(id, res);
   return res && res.map((b) => ({ ...b }));
@@ -54,7 +56,10 @@ function pack(items: HallItem[], slots: Slot[]): Block[] | null {
   // 공부 시작은 항상 영어 단어
   const first = items.find((x) => x.key === 'vocab');
   if (first) { if (!free[0] || free[0].end - free[0].at < first.want) return null; put(first, free[0], first.want); }
-  const math = items.filter((x) => x.track === 'math'), rest = items.filter((x) => x.track !== 'math' && x !== first);
+  const math = items.filter((x) => x.track === 'math'), prob = items.find((x) => x.key === 'sciprob');
+  // 통합과학 소단원: 개념 → 문제편을 사이에 다른 과목 없이 이어서
+  const chain = prob ? [...items.filter((x) => x.key === 'sci'), prob] : [];
+  const rest = items.filter((x) => x.track !== 'math' && x !== first && !chain.includes(x));
   for (const it of math) {
     let left = it.want, n = 0;
     const whole = free.find((s) => s.end - s.at >= it.want);
@@ -68,12 +73,60 @@ function pack(items: HallItem[], slots: Slot[]): Block[] | null {
     }
     if (left > 0) return null;
   }
+  if (!chain.length) { const r = packRest(rest, free, Infinity); return r && [...out, ...r.blocks].sort((a, b) => a.start - b.start); }
+  let best: { cost: number; blocks: Block[] } | null = null;
+  for (let k = 0; k < free.length; k++) {
+    const c = putChain(chain, free, k);
+    if (!c) continue;
+    const r = packRest(rest, c.free, (best as { cost: number } | null)?.cost ?? Infinity, c.cost);
+    if (r) best = { cost: r.cost, blocks: [...out, ...c.blocks, ...r.blocks] };
+  }
+  return best && best.blocks.sort((a, b) => a.start - b.start);
+}
+
+type Free = Slot & { at: number };
+const strip = (it: HallItem) => { const { want: _w, min: _m, ...b } = it; void _w; void _m; return b; };
+
+/** k번째 빈 교시부터 이어서 놓는다. 쉬는 시간은 괜찮고, 식사·수업이 끼면 비용을 더한다 */
+function putChain(chain: HallItem[], free0: Free[], k: number): { blocks: Block[]; free: Free[]; cost: number } | null {
+  const free = free0.map((s) => ({ ...s })), blocks: Block[] = [];
+  let i = k, cost = k * 0.1;
+  if (free[i].end - free[i].at < SHORT) return null;
+  for (const it of chain) {
+    let left = it.want, n = 0;
+    while (left > 0) {
+      const s = free[i];
+      if (!s) return null;
+      const cap = s.end - s.at;
+      if (cap < SHORT) {
+        const last = blocks.at(-1);
+        if (cap > 0 && last && last.end === s.at) { last.end += cap; last.minutes += cap; s.at += cap; } // 자투리는 앞 칸에 붙인다
+        if (!free[i + 1]) return null;
+        const gap = free[i + 1].start - s.end;
+        if (gap > 20) cost += 6 + gap / 30;
+        i++;
+        continue;
+      }
+      let m = Math.min(left, cap);
+      if (left - m > 0 && left - m < 15) left = m; // 15분도 안 남으면 여기서 끝낸다
+      if (m < SHORT) m = Math.min(SHORT, cap);
+      blocks.push({ ...strip(it), ...(n ? { sub: '이어서' } : {}), key: partKey(it.key, n++), minutes: m, start: s.at, end: s.at + m, period: s.name });
+      s.at += m; left -= m;
+    }
+  }
+  return { blocks, free, cost };
+}
+
+/** 나머지 과목: 한 교시 안에 통째로 */
+function packRest(rest: HallItem[], free0: Free[], limit: number, base = 0): { blocks: Block[]; cost: number } | null {
+  const free = free0.map((s) => ({ ...s })), out: Block[] = [];
+  const put = (it: HallItem, s: Free, minutes: number) => { out.push({ ...strip(it), minutes, start: s.at, end: s.at + minutes, period: s.name }); s.at += minutes; };
   const room = free.map((s) => s.end - s.at);
   const at: number[] = [];
   const min = room.map(() => 0), want = room.map(() => 0);
   let best: { cost: number; at: number[] } | null = null;
   const go = (i: number, cost: number) => {
-    if (best && cost >= best.cost) return;
+    if (cost >= (best?.cost ?? limit)) return;
     if (i === rest.length) { best = { cost, at: [...at] }; return; }
     const it = rest[i];
     for (let s = 0; s < room.length; s++) {
@@ -86,7 +139,7 @@ function pack(items: HallItem[], slots: Slot[]): Block[] | null {
       at.pop(); min[s] -= it.min; want[s] -= it.want;
     }
   };
-  go(0, 0);
+  go(0, base);
   if (!best) return null;
   const pick = (best as { at: number[] }).at;
   free.forEach((s, k) => {
@@ -101,7 +154,7 @@ function pack(items: HallItem[], slots: Slot[]): Block[] | null {
     } else if (cap - sum < 30) len[len.indexOf(Math.max(...len))] += cap - sum; // 자투리는 가장 긴 것에
     mine.forEach((x, i) => put(x, s, len[i]));
   });
-  return out.sort((a, b) => a.start - b.start);
+  return { blocks: out, cost: (best as { cost: number }).cost };
 }
 
 /** 꼭 해야 하는 것만 남았는데도 통째로 안 들어갈 때: 같은 비율로 줄여 순서대로 나눠 넣는다 */

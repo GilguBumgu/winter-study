@@ -218,7 +218,7 @@ function CourseRow({ c }: { c: Course; go: (r: string) => void }) {
                 ? '소단원의 마지막 강([문제편] 바로 앞) 선택 · 완료 후 계획표 → 자동 재배치'
                 : c.unitEnds?.length
                   ? `소단원 ${c.unitEnds.length}개 지정됨 · 과학 시간마다 소단원 하나씩 배치(오른쪽 굵은 선 = 소단원 끝)`
-                  : '소단원 미지정 · 하루 2강 기준'}
+                  : c.probLectures?.length ? '한 번에 소단원 하나 · 개념 강 → [문제편]' : '소단원 미지정 · 하루 2강 기준'}
             </p>
           )}
           {c.track === 'sci' && unitMode && <UnitPaste c={c} onDone={() => setUnitMode(false)} />}

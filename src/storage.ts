@@ -81,6 +81,7 @@ const PATCHES: [string, string[], (keyof Course)[]][] = [
   ['hall-0102', [], []],
   ['hall-0102b', [], []],
   ['vocab-first-0102', [], []],
+  ['sci-unit-0102', [], []],
 ];
 
 /** 저장된 상태에 새 버전의 seed 항목(새 강좌·교재·할 일)이 빠져 있으면 채운다 */
@@ -154,6 +155,14 @@ function migrate(s: AppState): AppState {
       for (const d of Object.keys(s.blockMoves)) if (d >= HALL_FROM) delete s.blockMoves[d];
       for (const e of AFTERSCHOOL) if (!s.events.some((x) => x.id === e.id)) s.events.push({ ...e });
       rebase = true;
+    } else if (id === 'sci-unit-0102') {
+      rebase = true;
+      // 오늘 과학이 소단원 중간에서 끊겨 있으면 문제편까지 이어 붙인다
+      const t = studyDay(Date.now()), c = s.courses.find((x) => x.id === 'jnb-master'), ns = s.plan.days[t]?.['jnb-master'];
+      if (c && ns?.length) {
+        const end = (c.probLectures ?? []).find((n) => n >= Math.max(...ns)) ?? c.totalLectures ?? 0;
+        for (let n = Math.max(...ns) + 1; n <= end; n++) if (!s.progress[c.id]?.done[n]) ns.push(n);
+      }
     } else if (id === 'vocab-first-0102') rebase = true;
     else onlyHall = false;
     if (id === 'origin-first-1229' || id === 'crossout-weekly-1230') rebase = true;

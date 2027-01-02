@@ -102,7 +102,6 @@ function vacationTemplate(w: number, wb = true, out = false): Tpl[] {
       t('kor', '유대종', 'kor', 'track', 55, 0, { track: 'kor-ydj' }),
       t('sci', '통합과학', 'sci', 'track', 90, 0, { track: 'sci' }),
       t('soc', '통합사회', 'soc', 'track', 55, 0, { track: 'soc' }),
-      ...(w === 6 ? [t('runner', '러너 독서', 'kor', 'task', 50, 0)] : []),
     ];
   }
   // 화·목·금
@@ -124,7 +123,7 @@ function sundayTemplate(): Tpl[] {
     t('note-sci', '오답노트 · 과학·사회', 'sci', 'task', 90, '15:10', { sub: '틀린 이유 한 줄 + 다시 풀기' }),
     t('catchup', '밀린 강의', null, 'catchup', 120, '16:40'),
     t('note-lang', '오답노트 · 국어·영어', 'kor', 'task', 60, '20:00', { sub: '지문 근거 다시 찾기' }),
-    t('runner', '러너 문학', 'kor', 'task', 50, '21:00'),
+    t('runner', '러너 문학·독서', 'kor', 'task', 50, '21:00'),
   ];
 }
 
@@ -175,6 +174,8 @@ export interface BlockOpts {
   mathMinutes?: number;
   /** 그날 국어 블록 길이(분): 강의가 길면 늘인다 */
   korMinutes?: number;
+  /** 통합과학 소단원 하나: 개념 강의 시간, 문제편 시간(분) */
+  sci?: { concept: number; prob: number };
   /** 아직 워크북을 시작하기 전이면 true: 워크북 칸을 뺀다 */
   noWorkbook?: boolean;
   /** 그날 배정된 강이 있어 빼면 안 되는 칸 */
@@ -279,7 +280,7 @@ function listDay(d: ISODate, settings: Settings, busy: Busy, lessons: Block[], h
 }
 
 /** 줄일 수 있는 최소 시간(분) */
-const HALL_MIN: Record<string, number> = { vocab: 25, enghw: 50, enghw2: 50, mathwb: 45, kor: 45, sci: 75, soc: 45, runner: 40, review: 20 };
+const HALL_MIN: Record<string, number> = { vocab: 25, enghw: 50, enghw2: 50, mathwb: 45, kor: 45, sci: 75, sciprob: 40, soc: 45, runner: 40, review: 20 };
 export const hallItem = (b: Omit<Block, 'start' | 'end'>, min?: number): HallItem => {
   const { minutes, ...x } = b;
   return { ...x, want: minutes, min: Math.min(minutes, min ?? HALL_MIN[b.key.split('~')[0]] ?? minutes) };
@@ -329,6 +330,12 @@ function hallDay(d: ISODate, settings: Settings, moves: Record<string, number> |
     let minutes = b.minutes, min: number | undefined = full ? undefined : Math.round(b.minutes * 0.8);
     if (full && b.track === 'math' && opts?.mathMinutes) minutes = Math.max(30, opts.mathMinutes);
     if (full && b.key === 'kor' && opts?.korMinutes) { minutes = Math.min(100, Math.max(minutes, opts.korMinutes)); min = Math.min(100, Math.max(45, opts.korMinutes)); }
+    if (full && b.key === 'sci' && opts?.sci) {
+      const { concept, prob } = opts.sci, pb = { ...b, key: 'sciprob', label: '통합과학 문제편', sub: '개념 강의 바로 이어서', minutes: prob }, pm = moves?.sciprob;
+      if (typeof pm === 'number') fixed.push({ ...pb, start: pm, end: pm + prob, moved: true }); else items.push(hallItem(pb));
+      if (!concept) continue;
+      minutes = concept; min = concept;
+    }
     const mv = moves?.[b.key], at = typeof mv === 'number' ? mv : typeof seg === 'string' ? hmToMin(seg) : null;
     if (at == null) items.push(hallItem({ ...b, minutes }, min));
     else if (typeof mv === 'number' || !clash(at, at + minutes)) fixed.push({ ...b, minutes, start: at, end: at + minutes, ...(typeof mv === 'number' ? { moved: true } : {}) });
@@ -340,7 +347,7 @@ function hallDay(d: ISODate, settings: Settings, moves: Record<string, number> |
   while (!laid) {
     const key = HALL_DROP.find((k) => !must.has(k) && queue.some((x) => x.key === k)) ?? (must.has('math1') ? undefined : queue.find((x) => x.key === 'math1')?.key);
     if (!key) { laid = pourHall(queue, slots); break; }
-    queue = queue.filter((x) => x.key !== key);
+    queue = queue.filter((x) => x.key !== key && !(key === 'sci' && x.key === 'sciprob'));
     laid = packHall(queue, slots);
   }
   return hallFill(d, settings, busy, [...fixed, ...laid], moves);
@@ -373,7 +380,7 @@ const endOf = (s: Settings) => hmToMin(s.endTime || '00:00') || 1440;
 /** 저녁 뒤 남는 시간을 끝내는 시각까지 채우는 공부(앞에서부터) */
 const FILL: { label: string; sub: string; subject: SubjectId; max: number }[] = [
   { label: '수학 오답', sub: '본책 틀린 문제 다시 풀기', subject: 'math', max: 90 },
-  { label: '통합과학 문제편', sub: '오늘 들은 단원', subject: 'sci', max: 60 },
+  { label: '통합과학 오답', sub: '문제편 틀린 문제 다시 풀기', subject: 'sci', max: 60 },
   { label: '국어 복습', sub: '오늘 강의 지문 다시 읽기', subject: 'kor', max: 60 },
   { label: '통합사회 복습', sub: '개념 다시 보기 · 문제', subject: 'soc', max: 60 },
 ];

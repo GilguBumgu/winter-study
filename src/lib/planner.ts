@@ -3,7 +3,7 @@ import { addDays, diffDays, eachDay, weekday, type ISODate } from './date';
 import { dayBlocks, dayType, hasHomework, homeworkPlan, isFullDay, isHallDay, templateFor, type DayType } from './schedule';
 import { busyRanges } from './events';
 import { INITIAL_DONE, PERIOD } from '../data/seed';
-import type { AppState, CalEvent, Course, Plan, PlanDays, Settings, TrackId } from '../types';
+import type { AppState, CalEvent, Course, CourseProgress, Plan, PlanDays, Settings, TrackId } from '../types';
 
 export const TRACKS: TrackId[] = ['math', 'mathwb', 'sci', 'soc', 'kor-ksr', 'kor-ydj'];
 export const TRACK_NAME: Record<TrackId, string> = {
@@ -158,6 +158,19 @@ export function mathMinutesFor(state: Pick<AppState, 'courses' | 'progress' | 's
   return total > 0 ? Math.round(total / 5) * 5 : undefined;
 }
 
+/** 통합과학 소단원 하나: 개념 강은 배속 반영한 길이, 문제편은 풀이 + 필요한 해설까지 1시간 */
+export function sciMinutesFor(state: Pick<AppState, 'courses' | 'progress' | 'settings'>, plan: Record<string, number[]>): { concept: number; prob: number } | undefined {
+  for (const [id, ns] of Object.entries(plan)) {
+    const c = state.courses.find((x) => x.id === id);
+    if (c?.track !== 'sci' || !c.probLectures?.length || !ns.length) continue;
+    const concept = ns.filter((n) => !isProbOf(c, state.progress[id], n)).length;
+    return { concept: Math.round((concept * (c.avgMinutes ?? 50)) / (state.settings.speed || 1) / 5) * 5, prob: 60 };
+  }
+  return undefined;
+}
+/** 문풀(문제편) 강인지: 직접 표시한 것 우선, 없으면 사이트 강의 목록 기준 */
+export const isProbOf = (c: Course, p: CourseProgress | undefined, n: number) => !!(p?.prob?.[n] ?? c.probLectures?.includes(n));
+
 /** 강 길이를 아는 국어 강의(Origin)의 그날 분량(분, 배속 반영) */
 export function originMinutes(state: Pick<AppState, 'courses' | 'settings'>, plan: Record<string, number[]>): number | undefined {
   let m = 0;
@@ -288,12 +301,23 @@ export function generatePlan(
   };
   const unitSize = (c: Course, first: number) => {
     const ends = (c.unitEnds ?? []).filter((e) => e >= first).sort((a, b) => a - b);
-    if (!ends.length) return s.sciPerDay;
-    return Math.min(5, ends[0] - first + 1);
+    // 개념 강 전부 + 바로 뒤 문제편까지 한 번에. 소단원을 직접 나눴으면 그 끝 강 기준
+    if (!ends.length && !c.probLectures?.length) return s.sciPerDay;
+    const total = c.totalLectures ?? first;
+    let end = ends[0] ?? first;
+    if (!ends.length) while (end < total && !isProb(c, end)) end++;
+    while (end < total && isProb(c, end + 1) && !ends.slice(1).includes(end)) end++;
+    return Math.min(8, end - first + 1);
   };
 
+  const st = { courses, progress: state.progress, settings: s };
   for (const d of eachDay(opt.from, to)) {
     const type = dayType(d);
+    /** 이 강들이 그날 교시에 쪼개지지 않고 들어가는지 */
+    const fits = (v: Record<string, number[]>) => !dayBlocks(d, s, undefined, opt.events, {
+      mathMinutes: mathMinutesFor(st, v), korMinutes: originMinutes(st, v), sci: sciMinutesFor(st, v), must: mustKeys(st, v),
+      noWorkbook: !Object.keys(v).some((id) => byId.get(id)?.track === 'mathwb'),
+    }).some((b) => b.key.split('~')[0] === 'vocab' && b.split);
     // 일정 때문에 그 트랙 블록이 통째로 빠진 날은 그 트랙을 건너뜀
     let alive: Set<string> | null = null;
     const fix = opt.baselineMode ? undefined : opt.dayFix?.[d];
@@ -318,6 +342,15 @@ export function generatePlan(
         } else if (track === 'math' && isFullDay(type)) {
           for (let k = 0; k < cap / 2; k++) if (!takeChunk('math', d, mathSize)) break;
         } else if (track === 'sci' && isFullDay(type)) {
+          const it = queues.sci.find((x) => available(byId.get(x.courseId)!, x.n, d)), c = it && byId.get(it.courseId)!;
+          if (it && c?.probLectures?.length && !opt.baselineMode && !fix && isHallDay(d, s)) {
+            const v = days[d] ?? {}, unit = Array.from({ length: unitSize(c, it.n) }, (_, k) => it.n + k);
+            if (!fits({ ...v, [c.id]: unit })) {
+              // 소단원 하나가 안 들어가는 날은 과학을 쉬고 그 시간에 국어
+              if (alive) alive = new Set(dayBlocks(d, s, undefined, opt.events, { mathMinutes: mathMinutesFor(st, v), must: ['math1', 'kor'] }).map((b) => b.track ?? '').filter(Boolean));
+              continue;
+            }
+          }
           takeChunk('sci', d, unitSize);
         } else take(track, d, cap, () => true);
         continue;
@@ -336,18 +369,19 @@ export function generatePlan(
       }
       if (got === 0) take(track, d, 1, (c) => c.mode !== 'spread' && !c.bothUntil);
     }
-    // 독서실에서 시간이 모자란 날: 잘게 쪼개지 않고 여유 있는 과목부터 다음 날로 넘긴다
-    if (alive && !fix && isHallDay(d, s)) {
-      const st = { courses, progress: state.progress, settings: s };
-      for (const track of ['soc', 'kor', 'mathwb', 'sci']) {
-        const v = days[d] ?? {};
-        const bs = dayBlocks(d, s, undefined, opt.events, { mathMinutes: mathMinutesFor(st, v), korMinutes: originMinutes(st, v), must: mustKeys(st, v) });
-        if (!bs.some((b) => b.key.split('~')[0] === 'vocab' && b.split)) break;
-        for (const id of Object.keys(v).filter((x) => byId.get(x)?.track?.startsWith(track))) {
-          queues[byId.get(id)!.track!].unshift(...v[id].map((n) => ({ courseId: id, n })));
-          assignedCount.set(id, (assignedCount.get(id) ?? 0) - v[id].length);
-          delete v[id];
+    // 독서실에서 시간이 모자란 날: 소단원을 쪼개지 않고, 여유 있는 과목을 통째로 다음 날로 넘긴다
+    if (!opt.baselineMode && !fix && isHallDay(d, s) && isFullDay(type) && days[d]) {
+      const on = (id: string, out: string[]) => out.some((t) => byId.get(id)?.track?.split('-')[0] === t);
+      for (const out of [[], ['soc'], ['mathwb'], ['soc', 'mathwb'], ['kor'], ['soc', 'kor'], ['sci'], ['soc', 'sci'], ['soc', 'kor', 'mathwb'], ['kor', 'sci'], ['soc', 'kor', 'mathwb', 'sci']]) {
+        const v = Object.fromEntries(Object.entries(days[d]).filter(([id]) => !on(id, out)));
+        if (out.length < 4 && !fits(v)) continue;
+        for (const id of Object.keys(days[d]).filter((x) => on(x, out)).reverse()) {
+          const ns = days[d][id];
+          queues[byId.get(id)!.track!].unshift(...ns.map((n) => ({ courseId: id, n })));
+          assignedCount.set(id, (assignedCount.get(id) ?? 0) - ns.length);
         }
+        days[d] = v;
+        break;
       }
     }
     // 일요일 보충: 기준선보다 뒤처진 강좌만, 우선순위 순으로
@@ -363,6 +397,7 @@ export function generatePlan(
           if (base == null) continue;
           const projected = doneSet(state, c.id).size + (assignedCount.get(c.id) ?? 0);
           if (projected >= base) continue;
+          if (track === 'sci' && c.probLectures?.length && (k > 0 || unitSize(c, it.n) > 3)) continue;
           // 일요일 보충은 2시간: 킥오프는 소단원 하나가 들어갈 때만, 그것 하나만
           if (c.setMinutes && (k > 0 || mathSize(c, it.n) > 2)) continue;
           const p = priorityOf(c, it.n, s);
@@ -370,9 +405,10 @@ export function generatePlan(
         }
         if (!best) break;
         const q = queues[best.track], i = q.indexOf(best.it), c = byId.get(best.it.courseId)!;
-        const size = c.setMinutes ? mathSize(c, best.it.n) : 1;
+        const unit = !!c.setMinutes || (best.track === 'sci' && !!c.probLectures?.length);
+        const size = c.setMinutes ? mathSize(c, best.it.n) : unit ? unitSize(c, best.it.n) : 1;
         for (let g = 0; g < size && q[i]?.courseId === c.id; g++) put(d, q.splice(i, 1)[0]);
-        if (c.setMinutes) break;
+        if (unit) break;
       }
     }
   }

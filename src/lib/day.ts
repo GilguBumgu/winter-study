@@ -1,5 +1,5 @@
 // 하루 블록에 '오늘 할 강의 번호'를 붙이는 계산
-import { mathMinutesFor, mustKeys, originMinutes } from './planner';
+import { isProbOf, mathMinutesFor, mustKeys, originMinutes, sciMinutesFor } from './planner';
 import { dayBlocks, isListDay, splitLectures, type Block } from './schedule';
 import type { AppState, Course } from '../types';
 import type { ISODate } from './date';
@@ -57,7 +57,7 @@ function fixedBlocks(state: AppState, date: ISODate, fix: Block[]): Block[] {
 export function buildDay(state: AppState, date: ISODate): DayBlock[] {
   const plan = state.plan.days[date] ?? {};
   const fix = state.dayFix?.[date];
-  const blocks = fix ? fixedBlocks(state, date, fix) : dayBlocks(date, state.settings, state.blockMoves[date], state.events, { mathMinutes: mathMinutesFor(state, plan), noWorkbook: beforeWorkbook(state, date), korMinutes: originMinutes(state, plan), must: mustKeys(state, plan) });
+  const blocks = fix ? fixedBlocks(state, date, fix) : dayBlocks(date, state.settings, state.blockMoves[date], state.events, { mathMinutes: mathMinutesFor(state, plan), noWorkbook: beforeWorkbook(state, date), korMinutes: originMinutes(state, plan), must: mustKeys(state, plan), sci: sciMinutesFor(state, plan) });
   const byId = new Map(state.courses.map((c) => [c.id, c]));
   const items: LecItem[] = [];
   for (const [cid, ns] of Object.entries(plan)) for (const n of ns) items.push({ courseId: cid, n });
@@ -73,7 +73,16 @@ export function buildDay(state: AppState, date: ISODate): DayBlock[] {
     // 두 국어 시간을 같이 쓰는 강좌(Origin)는 그날 있는 국어 블록으로
     const mine = items.filter((it) => { const c = byId.get(it.courseId); return c?.track === track || (track.startsWith('kor') && (!!c?.bothUntil || (c?.track === 'kor-ksr' && !trackBlocks.has('kor-ksr')))); });
     mine.forEach((it) => used.add(it));
-    if (bs.length > 1 && bs.every((b) => b.split)) {
+    const probs = bs.filter((b) => b.key.startsWith('sciprob'));
+    if (probs.length) {
+      // 과학: 개념 강은 강의 칸에, 문제편 강은 문제편 칸에
+      const isP = (it: LecItem) => isProbOf(byId.get(it.courseId)!, state.progress[it.courseId], it.n);
+      const con = bs.filter((b) => !probs.includes(b)).sort((a, b) => a.start - b.start);
+      const parts = splitLectures(mine.filter((it) => !isP(it)), con);
+      for (const b of con) b.lectures = parts.get(b.key) ?? [];
+      probs[0].lectures = mine.filter((it) => isP(it) || !con.length);
+      if (con[0]) con[0].sub = '소단원 하나 끝까지';
+    } else if (bs.length > 1 && bs.every((b) => b.split)) {
       const parts = splitLectures(mine, [...bs].sort((a, b) => a.start - b.start));
       for (const b of bs) b.lectures = parts.get(b.key) ?? [];
     } else {

@@ -28,7 +28,7 @@ export function rangeBack(minutes: number, wake: string): { start: number; end: 
 export const minuteNow = (day: ISODate, now: number) => Math.floor((now - fromISO(day).getTime()) / 60000);
 
 /** 자리가 모자랄 때 남기는 순서(작을수록 먼저). 매일 시험·숙제 → 수학 → 과학 → 국어 → 사회 → 워크북. 완강까지 여유가 가장 많은 사회부터 미룬다 */
-const KEEP: Record<string, number> = { vocab: 0, enghw: 0, enghw2: 0, math1: 1, sci: 2, catchup: 2, kor: 3, soc: 4, mathwb: 5, review: 8 };
+const KEEP: Record<string, number> = { vocab: 0, enghw: 0, enghw2: 0, math1: 1, sci: 2, sciprob: 2, catchup: 2, kor: 3, soc: 4, mathwb: 5, review: 8 };
 /** 어제 밀린 과목(prev)은 수학 바로 다음으로 올려 이틀 연속 밀리지 않게 한다 */
 const keep = (b: Block, prev: Set<string>) => {
   const k = KEEP[b.key.split('~')[0]] ?? (b.key.startsWith('note') ? 3 : 6);
@@ -37,6 +37,7 @@ const keep = (b: Block, prev: Set<string>) => {
 const TRACKS = ['sci', 'kor', 'soc', 'mathwb'];
 /** 다시 넣을 곳이 없어 할 일로 남기는 것 */
 const asTodo = (k: string) => k.includes('~') || k === 'vocab' || k.startsWith('enghw') || k === 'runner' || k.startsWith('note');
+const isSci = (b: Block) => /^sci/.test(b.key);
 const isFill = (b: Block) => b.key.startsWith('fill');
 
 export interface SleepDraft {
@@ -154,14 +155,17 @@ export function applySleep(d: AppState, day: ISODate, range: { start: number; en
     laid = packHall(items(q), slots);
     while (!laid && q.length) {
       const last = q.reduce((w, b) => (keep(b, prev) >= keep(w, prev) ? b : w));
-      out.push(last); q = q.filter((b) => b !== last);
+      const gone = q.filter((b) => b === last || (isSci(b) && isSci(last))); // 과학 소단원은 통째로
+      out.push(...gone); q = q.filter((b) => !gone.includes(b));
       laid = packHall(items(q), slots);
     }
     laid ??= [];
     // 뺀 것 중에 남은 자리에 들어가는 것은 다시 넣는다
     for (const b of out.filter((x) => x.by == null).sort((x, y) => keep(x, prev) - keep(y, prev))) {
-      const more: Block[] = [...q, b].sort((x, y) => x.start - y.start), again = packHall(items(more), slots);
-      if (again) { laid = again; q = more; out.splice(out.indexOf(b), 1); }
+      if (!out.includes(b)) continue;
+      const set = isSci(b) ? out.filter(isSci) : [b];
+      const more: Block[] = [...q, ...set].sort((x, y) => x.start - y.start), again = packHall(items(more), slots);
+      if (again) { laid = again; q = more; for (const x of set) out.splice(out.indexOf(x), 1); }
     }
   } else laid = place(queue, meals, stay, from, dayEnd, true);
   if (!laid) {
@@ -195,7 +199,7 @@ export function applySleep(d: AppState, day: ISODate, range: { start: number; en
 
   // 오늘 못 넣은 강은 오늘 계획에서 빼고 내일부터 다시 배치(일요일 보충 포함)
   const gone: LecItem[] = [];
-  for (const b of out) for (const it of old.find((x) => x.key === b.key)!.lectures) if (!doneSet(d, it.courseId).has(it.n)) gone.push(it);
+  for (const b of out) for (const it of old.filter((x) => x.key === b.key || (hall && x.key.startsWith(`${b.key}~`))).flatMap((x) => x.lectures)) if (!doneSet(d, it.courseId).has(it.n)) gone.push(it);
   const pushed = out.filter((b) => TRACKS.includes(b.key)).map((b) => b.key);
   if (pushed.length) log.pushed = pushed;
   const plan = d.plan.days[day];

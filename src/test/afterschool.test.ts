@@ -75,12 +75,12 @@ describe('12/29 기준 변경', () => {
     expect(bs.filter((b) => b.kind === 'track').every((b) => b.end <= 22 * 60)).toBe(true);
   });
 
-  it('러너는 토·일에만, 워크북 칸은 대수 본강이 끝난 다음 날부터', () => {
+  it('러너는 일요일에만, 워크북 칸은 대수 본강이 끝난 다음 날부터', () => {
     const s = upgraded();
     const last = Object.keys(s.plan.days).filter((d) => s.plan.days[d]['kickoff-algebra']).sort().at(-1)!;
     for (const d of eachDay('2026-12-30', '2027-02-02')) {
       const bs = buildDay(s, d);
-      expect(bs.some((b) => b.key === 'runner'), d).toBe([0, 6].includes(weekday(d)));
+      expect(bs.some((b) => b.key === 'runner'), d).toBe(weekday(d) === 0);
       if (d <= last) expect(bs.some((b) => b.key === 'mathwb'), d).toBe(false);
       for (let i = 1; i < bs.length; i++) expect(bs[i].start, `${d} ${bs[i].label}`).toBeGreaterThanOrEqual(bs[i - 1].end);
     }
